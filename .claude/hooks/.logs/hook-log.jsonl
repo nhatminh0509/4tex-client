@@ -1,0 +1,12 @@
+{"ts":"2026-11-13T03:13:04.861Z","hook":"session-init","event":"SessionStart","tool":"","target":"","note":"startup","dur":226,"status":"ok","exit":0,"error":""}
+{"ts":"2026-11-13T03:13:04.966Z","hook":"usage-quota-cache-refresh","event":"UserPromptSubmit","tool":"","target":"","note":"runtime-override","dur":2,"status":"warn","exit":0,"error":""}
+{"ts":"2026-11-13T03:13:05.048Z","hook":"secret-output-guardrail","event":"UserPromptSubmit","tool":"","target":"","note":"skipped","dur":71,"status":"skip","exit":0,"error":""}
+{"ts":"2026-11-13T03:13:05.161Z","hook":"dev-rules-reminder","event":"UserPromptSubmit","tool":"","target":"","note":"context-injected","dur":120,"status":"ok","exit":0,"error":""}
+{"ts":"2026-11-13T03:13:13.735Z","hook":"context-firewall","event":"PreToolUse","tool":"Bash","target":"","note":"","dur":38,"status":"ok","exit":0,"error":""}
+{"ts":"2026-11-13T03:13:13.738Z","hook":"privacy-block","event":"PreToolUse","tool":"Bash","target":"","note":"","dur":5,"status":"ok","exit":0,"error":""}
+{"ts":"2026-11-13T03:13:13.738Z","hook":"scout-block","event":"PreToolUse","tool":"Bash","target":"","note":"","dur":4,"status":"ok","exit":0,"error":""}
+{"ts":"2026-11-13T03:13:14.868Z","hook":"usage-quota-cache-refresh","event":"PostToolUse","tool":"mcp__ccd_turn__update_plan","target":"","note":"throttled","dur":0,"status":"skip","exit":0,"error":""}
+{"ts":"2026-11-13T03:13:16.352Z","hook":"usage-quota-cache-refresh","event":"PostToolUse","tool":"Bash","target":"","note":"throttled","dur":0,"status":"skip","exit":0,"error":""}
+{"ts":"2026-11-13T03:13:38.383Z","hook":"usage-quota-cache-refresh","event":"PostToolUse","tool":"AskUserQuestion","target":"","note":"throttled","dur":0,"status":"skip","exit":0,"error":""}
+{"ts":"2026-11-13T03:14:47.396Z","hook":"usage-quota-cache-refresh","event":"PostToolUse","tool":"AskUserQuestion","target":"","note":"throttled","dur":1,"status":"skip","exit":0,"error":""}
+{"ts":"2026-11-13T03:15:14.189Z","hook":"usage-quota-cache-refresh","event":"PostToolUse","tool":"AskUserQuestion","target":"","note":"throttled","dur":0,"status":"skip","exit":0,"error":""}
