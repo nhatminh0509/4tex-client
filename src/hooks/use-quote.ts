@@ -3,9 +3,10 @@ import { useQuery } from '@tanstack/react-query'
 import { usePublicClient } from 'wagmi'
 import type { Hex } from 'viem'
 import { getV4Chain } from '../v4/chains'
-import { poolIdOf, type PoolKey } from '../v4/pool-key'
-import { quoteSingle, type Quote } from '../v4/quote'
+import type { Quote } from '../v4/quote'
 import type { SwapMode } from '../v4/router'
+import type { PoolRef } from '../pools/pool-ref'
+import { quotePool } from '../pools/swap'
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value)
@@ -16,17 +17,17 @@ function useDebounced<T>(value: T, ms: number): T {
   return v
 }
 
-type QuoteArgs = { poolKey: PoolKey; zeroForOne: boolean; mode: SwapMode; amount?: bigint; hookData: Hex }
+type QuoteArgs = { zeroForOne: boolean; mode: SwapMode; amount?: bigint; hookData: Hex }
 
 /** Identifies the inputs a quote was computed for, so a quote is never applied to different inputs. */
-export const quoteInputsKey = (a: QuoteArgs) =>
-  [poolIdOf(a.poolKey), a.zeroForOne, a.mode, a.amount?.toString() ?? '', a.hookData.toLowerCase()].join('|')
+export const quoteInputsKey = (pool: PoolRef, a: QuoteArgs) =>
+  [pool.version, pool.id.toLowerCase(), a.zeroForOne, a.mode, a.amount?.toString() ?? '', a.hookData.toLowerCase()].join('|')
 
 export type TaggedQuote = Quote & { inputsKey: string }
 
-export function useQuote(chainId: number, args: QuoteArgs) {
+export function useQuote(chainId: number, pool: PoolRef, args: QuoteArgs) {
   const client = usePublicClient({ chainId })
-  const key = quoteInputsKey(args)
+  const key = quoteInputsKey(pool, args)
   // Debounce the string key (stable identity), and only query once the inputs have settled, so the
   // query always runs with the arguments of the current render.
   const settled = useDebounced(key, 400) === key
@@ -36,7 +37,7 @@ export function useQuote(chainId: number, args: QuoteArgs) {
     retry: false,
     refetchInterval: 15_000,
     queryFn: async (): Promise<TaggedQuote> => ({
-      ...(await quoteSingle(client!, getV4Chain(chainId), { ...args, amount: args.amount! })),
+      ...(await quotePool(client!, getV4Chain(chainId), pool, { ...args, amount: args.amount! })),
       inputsKey: key,
     }),
   })

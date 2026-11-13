@@ -21,6 +21,20 @@ describe('V4_CHAINS', () => {
     }
   })
 
+  it('has v2/v3 contracts exactly on the chains Uniswap documents, all checksummed', () => {
+    const withV2 = V4_CHAINS.filter((c) => c.v2Factory).map((c) => c.chain.id).sort((a, b) => a - b)
+    const withV3 = V4_CHAINS.filter((c) => c.v3Factory).map((c) => c.chain.id).sort((a, b) => a - b)
+    // Sepolia is excluded: its router uses a different v2 factory than the one in Uniswap's docs.
+    expect(withV2).toEqual([1, 10, 56, 130, 137, 143, 196, 480, 4217, 4326, 4663, 8453, 42161, 43114, 7777777])
+    expect(withV3).toEqual([1, 10, 56, 130, 137, 143, 196, 480, 1301, 4217, 4326, 4663, 8453, 42161, 42220, 43114, 84532, 421614, 7777777, 11155111])
+    for (const c of V4_CHAINS) {
+      expect(getAddress(c.wrappedNative)).toBe(c.wrappedNative)
+      if (c.v3Factory) expect(c.v3QuoterV2, `${c.chain.name} QuoterV2`).toBeDefined()
+      for (const a of [c.v2Factory, c.v3Factory, c.v3QuoterV2]) if (a) expect(getAddress(a)).toBe(a)
+    }
+    expect(V4_CHAINS.filter((c) => c.nativeWrap === false).map((c) => c.chain.id)).toEqual([42220, 4217])
+  })
+
   it('uses the original Universal Router on Base', () => {
     expect(getV4Chain(8453).universalRouter).toBe('0x6fF5693b99212Da76ad316178A184AB56D299b43')
   })

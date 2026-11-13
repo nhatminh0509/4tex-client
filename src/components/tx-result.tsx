@@ -1,6 +1,7 @@
 import { formatUnits, type Hex, type TransactionReceipt } from 'viem'
 import { formatFrame, type RevertFrame } from '../v4/errors'
-import type { SwapEvent } from '../v4/result'
+import type { PoolSwapEvent } from '../pools/swap'
+import type { TokenInfo } from '../v4/tokens'
 import type { SwapMode } from '../v4/router'
 import type { SelectedPool } from './pool-picker'
 import { CopyButton, Icon, shortHex } from './ui'
@@ -15,7 +16,10 @@ export type TxOutcome =
     zeroForOne: boolean
     mode: SwapMode
     requested: bigint
-    swaps: SwapEvent[]
+    /** What the user paid and received (native currency when the router wrapped or unwrapped). */
+    tokenIn: TokenInfo
+    tokenOut: TokenInfo
+    swaps: PoolSwapEvent[]
     deltaIn?: bigint
     deltaOut?: bigint
     frames: RevertFrame[]
@@ -45,7 +49,7 @@ export function TxResult({ outcome, pool, explorer }: { outcome: TxOutcome; pool
   }
 
   const { receipt, hash, swaps } = outcome
-  const [tokIn, tokOut] = outcome.zeroForOne ? [pool.token0, pool.token1] : [pool.token1, pool.token0]
+  const { tokenIn: tokIn, tokenOut: tokOut } = outcome
   const ok = receipt.status === 'success'
   const requestedTok = outcome.mode === 'exactIn' ? tokIn : tokOut
 
@@ -82,9 +86,9 @@ export function TxResult({ outcome, pool, explorer }: { outcome: TxOutcome; pool
             <div className="rows" style={{ marginTop: 'var(--space-2)' }}>
               <div className="row-kv"><span>amount0</span><span>{signed(s.amount0, pool.token0.decimals)} {pool.token0.symbol}</span></div>
               <div className="row-kv"><span>amount1</span><span>{signed(s.amount1, pool.token1.decimals)} {pool.token1.symbol}</span></div>
-              <div className="row-kv"><span>Tick after</span><span>{s.tick}</span></div>
-              <div className="row-kv"><span>Fee</span><span>{s.fee}</span></div>
-              <div className="row-kv"><span>Liquidity</span><span>{s.liquidity.toString()}</span></div>
+              {s.tick !== undefined && <div className="row-kv"><span>Tick after</span><span>{s.tick}</span></div>}
+              {s.fee !== undefined && <div className="row-kv"><span>Fee (pips)</span><span>{s.fee}</span></div>}
+              {s.liquidity !== undefined && <div className="row-kv"><span>Liquidity</span><span>{s.liquidity.toString()}</span></div>}
             </div>
           </div>
         ))}

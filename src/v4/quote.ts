@@ -7,7 +7,8 @@ import type { SwapMode } from './router'
 export type Quote = {
   /** exactIn: amount out; exactOut: amount in. */
   amount: bigint
-  gasEstimate: bigint
+  /** Gas estimate from an on-chain quoter; absent for quotes computed off-chain (v2). */
+  gasEstimate?: bigint
 }
 
 /**

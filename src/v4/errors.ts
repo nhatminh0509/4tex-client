@@ -56,6 +56,18 @@ export const KNOWN_ERRORS_ABI = parseAbi([
   'error UnsupportedAction(uint256 action)',
   'error V4TooLittleReceived(uint256 minAmountOutReceived, uint256 amountReceived)',
   'error V4TooMuchRequested(uint256 maxAmountInRequested, uint256 amountRequested)',
+  // Universal Router v2/v3 modules and payments (commit 5aefc7e).
+  'error V2TooLittleReceived()',
+  'error V2TooMuchRequested()',
+  'error V2InvalidPath()',
+  'error InvalidReserves()',
+  'error InvalidPath()',
+  'error V3InvalidSwap()',
+  'error V3TooLittleReceived()',
+  'error V3TooMuchRequested()',
+  'error V3InvalidAmountOut()',
+  'error V3InvalidCaller()',
+  'error SliceOutOfBounds()',
   // V4Quoter (BaseV4Quoter, QuoterRevert): non-quote reverts are wrapped in UnexpectedRevertBytes.
   'error UnexpectedRevertBytes(bytes revertData)',
   'error NotEnoughLiquidity(bytes32 poolId)',

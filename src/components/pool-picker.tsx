@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePublicClient } from 'wagmi'
-import { isHex, zeroAddress, type Address, type Hex } from 'viem'
+import { zeroAddress, type Address } from 'viem'
 import { getV4Chain } from '../v4/chains'
-import { normalizePoolKey, poolIdOf, poolKeyFromId, validatePoolKey, type LogScanProgress, type PoolKey } from '../v4/pool-key'
-import { fetchTokenInfo, type TokenInfo } from '../v4/tokens'
-import { loadRecentPools, saveRecentPool, type RecentPool } from '../lib/recent-pools'
+import { normalizePoolKey, poolIdOf, validatePoolKey, type LogScanProgress, type PoolKey } from '../v4/pool-key'
+import { fetchTokenInfo } from '../v4/tokens'
+import { detectPool, poolFeeLabel, type PoolRef } from '../pools/pool-ref'
+import { loadRecentPools, recentPoolId, saveRecentPool, type RecentPool } from '../lib/recent-pools'
 import { Icon } from './ui'
 
-export type SelectedPool = { chainId: number; key: PoolKey; poolId: Hex; token0: TokenInfo; token1: TokenInfo; source: string }
+/** The pool the swap card works on; any Uniswap version. */
+export type SelectedPool = PoolRef
 
 type KeyForm = { currency0: string; currency1: string; fee: string; tickSpacing: string; hooks: string }
 const emptyForm: KeyForm = { currency0: zeroAddress, currency1: '', fee: '3000', tickSpacing: '60', hooks: zeroAddress }
@@ -41,35 +43,36 @@ export function PoolPicker({ chainId, onSelect, onClose }: { chainId: number; on
   })
   const keyErrors = mode === 'key' ? validatePoolKey(formKey()) : []
 
-  async function finish(key: PoolKey, source: string, id: number) {
+  /** A v4 pool from a known PoolKey (no lookup). */
+  async function fromKey(key: PoolKey, source: string): Promise<PoolRef> {
     if (!client) throw new Error('No RPC client for this chain')
     const v4 = getV4Chain(chainId)
-    const [token0, token1] = await Promise.all([
-      fetchTokenInfo(client, v4.chain, key.currency0),
-      fetchTokenInfo(client, v4.chain, key.currency1),
-    ])
-    if (id !== requestId.current) return
-    const feeLabel = key.fee === 0x800000 ? 'dynamic' : `${key.fee / 10_000}%`
-    setRecent(saveRecentPool(chainId, { label: `${token0.symbol}/${token1.symbol} ${feeLabel}`, key }))
-    onSelect({ chainId, key, poolId: poolIdOf(key), token0, token1, source })
+    const [token0, token1] = await Promise.all([fetchTokenInfo(client, v4.chain, key.currency0), fetchTokenInfo(client, v4.chain, key.currency1)])
+    return { version: 'v4', chainId, id: poolIdOf(key), key, token0, token1, source }
   }
 
-  async function load(target?: { key: PoolKey }) {
+  async function load(target?: RecentPool) {
     const id = ++requestId.current
     setError('')
     setProgress(undefined)
     setBusy(true)
     try {
-      if (target) return await finish(normalizePoolKey(target.key), 'recent', id)
-      if (mode === 'key') {
-        if (keyErrors.length) throw new Error(keyErrors.join('\n'))
-        return await finish(normalizePoolKey(formKey()), 'pool key', id)
-      }
-      const poolId = poolIdInput.trim()
-      if (!isHex(poolId) || poolId.length !== 66) throw new Error('PoolId must be a 32-byte hex string')
       if (!client) throw new Error('No RPC client for this chain')
-      const found = await poolKeyFromId(client, getV4Chain(chainId), poolId as Hex, (p) => id === requestId.current && setProgress(p))
-      await finish(found.key, found.source, id)
+      const v4 = getV4Chain(chainId)
+      const onProgress = (p: LogScanProgress) => { if (id === requestId.current) setProgress(p) }
+      let ref: PoolRef
+      if (target?.key) ref = await fromKey(normalizePoolKey(target.key), 'recent')
+      else if (target?.id) ref = await detectPool(client, v4, target.id, onProgress)
+      else if (mode === 'key') {
+        if (keyErrors.length) throw new Error(keyErrors.join('\n'))
+        ref = await fromKey(normalizePoolKey(formKey()), 'pool key')
+      } else ref = await detectPool(client, v4, poolIdInput, onProgress)
+      if (id !== requestId.current) return
+      const label = `${ref.token0.symbol}/${ref.token1.symbol} ${ref.version} ${poolFeeLabel(ref)}`
+      setRecent(saveRecentPool(chainId, ref.version === 'v4'
+        ? { label, version: 'v4', key: ref.key }
+        : { label, version: ref.version, id: ref.id }))
+      onSelect(ref)
     } catch (e) {
       if (id === requestId.current) setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -85,8 +88,8 @@ export function PoolPicker({ chainId, onSelect, onClose }: { chainId: number; on
         <h2 className="card-title" id="pool-title">Choose a pool</h2>
         <div className="cluster">
           <div className="segmented" role="group" aria-label="Pool input">
-            <button aria-pressed={mode === 'id'} onClick={() => setMode('id')}>Pool ID</button>
-            <button aria-pressed={mode === 'key'} onClick={() => setMode('key')}>Pool key</button>
+            <button aria-pressed={mode === 'id'} onClick={() => setMode('id')}>Paste</button>
+            <button aria-pressed={mode === 'key'} onClick={() => setMode('key')}>v4 pool key</button>
           </div>
           {onClose && <button className="btn btn-ghost btn-icon" aria-label="Close pool picker" onClick={onClose}><Icon.close /></button>}
         </div>
@@ -94,9 +97,9 @@ export function PoolPicker({ chainId, onSelect, onClose }: { chainId: number; on
       <form className="stack" onSubmit={(e) => { e.preventDefault(); load() }}>
         {mode === 'id' ? (
           <div className="field">
-            <label className="field-label" htmlFor="pool-id">Pool ID</label>
-            <input id="pool-id" className="input mono" value={poolIdInput} onChange={(e) => setPoolIdInput(e.target.value)} placeholder="0x96d4b53a38337a57…" autoComplete="off" spellCheck={false} />
-            <span className="subtle">Looked up with PositionManager.poolKeys, then Initialize logs if needed.</span>
+            <label className="field-label" htmlFor="pool-id">v4 PoolId or v2/v3 pool address</label>
+            <input id="pool-id" className="input mono" value={poolIdInput} onChange={(e) => setPoolIdInput(e.target.value)} placeholder="0x… (32-byte PoolId or 20-byte pool address)" autoComplete="off" spellCheck={false} />
+            <span className="subtle">A PoolId is looked up in the v4 PositionManager, then Initialize logs. A pool address is read on-chain and must come from the official Uniswap v2 or v3 factory.</span>
           </div>
         ) : (
           <div className="grid-2">
@@ -122,7 +125,7 @@ export function PoolPicker({ chainId, onSelect, onClose }: { chainId: number; on
           <span className="field-label">Recent pools</span>
           <div className="chip-row">
             {recent.map((p) => (
-              <button key={poolIdOf(p.key)} className="chip" title={poolIdOf(p.key)} disabled={busy} onClick={() => load({ key: p.key })}>{p.label}</button>
+              <button key={recentPoolId(p)} className="chip" title={p.id ?? (p.key ? poolIdOf(p.key) : '')} disabled={busy} onClick={() => load(p)}>{p.version ? p.label : `${p.label} (v4)`}</button>
             ))}
           </div>
         </div>

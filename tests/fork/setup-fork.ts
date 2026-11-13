@@ -35,20 +35,29 @@ const initializeAbi = [{
   outputs: [{ name: 'tick', type: 'int24' }],
 }] as const
 
-export async function setupFork(rpcUrl: string) {
-  // A fresh account per run. anvil's default accounts have public keys and, on Base mainnet, carry
-  // EIP-7702 delegations to sweeper contracts that forward any ETH they receive, which the fork inherits.
+/**
+ * A fork client with a fresh, funded account. anvil's default accounts have public keys and, on Base
+ * mainnet, carry EIP-7702 delegations to sweeper contracts that forward any ETH they receive, which the
+ * fork inherits, so they are never used.
+ */
+export async function createForkAccount(rpcUrl: string) {
   const account = privateKeyToAccount(generatePrivateKey())
   const client = createTestClient({ chain: base, mode: 'anvil', transport: http(rpcUrl), account })
     .extend(publicActions)
     .extend(walletActions)
+  await client.setBalance({ address: account.address, value: parseEther('100000') })
+  return { client, account }
+}
+
+export type ForkClient = Awaited<ReturnType<typeof createForkAccount>>['client']
+
+export async function setupFork(rpcUrl: string) {
+  const { client, account } = await createForkAccount(rpcUrl)
   const v4real = getV4Chain(base.id)
   const forkBlock = await client.getBlockNumber()
   // Pools are created after the fork block, so the Initialize scan can start there. This keeps the
   // fallback path under test without replaying months of Base history through the upstream RPC.
   const v4: V4Chain = { ...v4real, poolManagerDeployBlock: forkBlock }
-
-  await client.setBalance({ address: account.address, value: parseEther('100000') })
 
   const deploy = async (file: string, name: string, args: unknown[] = []) => {
     const a = artifact(file, name)

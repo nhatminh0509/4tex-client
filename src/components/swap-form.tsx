@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAccount, usePublicClient, useSwitchChain, useWalletClient } from 'wagmi'
-import { formatUnits, isHex, parseUnits, type Abi, type Hex } from 'viem'
+import { formatUnits, isHex, parseUnits, zeroAddress, type Abi, type Hex } from 'viem'
 import { getV4Chain } from '../v4/chains'
-import { balanceOf } from '../v4/tokens'
-import { applySlippage, swapCurrencies, type SwapMode, type SwapRequest } from '../v4/router'
-import { buildExecute, deadlineIn } from '../v4/execute'
+import { balanceOf, type TokenInfo } from '../v4/tokens'
+import { applySlippage, type SwapMode } from '../v4/router'
+import { deadlineIn, executeCall } from '../v4/execute'
 import { decodeRevert, revertDataOf, type RevertFrame } from '../v4/errors'
-import { revertDataOfTx, swapEventsFor, userDelta } from '../v4/result'
+import { revertDataOfTx, userDelta } from '../v4/result'
+import { buildSwapPlan, canUseNative, poolSwapEvents, type SwapIntent } from '../pools/swap'
 import { useQuote } from '../hooks/use-quote'
 import { useApprovals } from '../hooks/use-approvals'
 import { loadHookAbiText, parseHookAbi, saveHookAbiText } from '../lib/hook-abi-store'
@@ -61,17 +62,31 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
   const [slippagePct, setSlippagePct] = useState('0.5')
   const [deadlineMin, setDeadlineMin] = useState('20')
   const [hookData, setHookData] = useState('0x')
-  const [hookAbiText, setHookAbiText] = useState(() => loadHookAbiText(chainId, pool.key.hooks))
+  const isV4 = pool.version === 'v4'
+  const hooks = pool.version === 'v4' ? pool.key.hooks : zeroAddress
+  // v2/v3 pools holding the wrapped native token: pay or receive native currency (router wraps/unwraps).
+  const [useNative, setUseNative] = useState(true)
+  const [hookAbiText, setHookAbiText] = useState(() => loadHookAbiText(chainId, hooks))
   const [busy, setBusy] = useState('')
   const [outcome, setOutcome] = useState<TxOutcome>()
 
   useEffect(() => {
-    setHookAbiText(loadHookAbiText(chainId, pool.key.hooks))
+    setHookAbiText(loadHookAbiText(chainId, hooks))
     setOutcome(undefined)
-  }, [chainId, pool.poolId, pool.key.hooks])
+    if (!isV4) setHookData('0x')
+  }, [chainId, pool.id, hooks, isV4])
 
-  const { currencyIn, currencyOut } = swapCurrencies(pool.key, zeroForOne)
-  const [tokIn, tokOut] = zeroForOne ? [pool.token0, pool.token1] : [pool.token1, pool.token0]
+  // Pool-side tokens, then what the user actually pays and receives (native instead of wrapped native).
+  const [poolIn, poolOut] = zeroForOne ? [pool.token0, pool.token1] : [pool.token1, pool.token0]
+  const nativeToken: TokenInfo = { address: zeroAddress, symbol: v4.chain.nativeCurrency.symbol, decimals: v4.chain.nativeCurrency.decimals }
+  const nativeInPossible = canUseNative(v4, pool, poolIn.address)
+  const nativeOutPossible = canUseNative(v4, pool, poolOut.address)
+  const payNative = nativeInPossible && useNative
+  const receiveNative = nativeOutPossible && useNative
+  const tokIn = payNative ? nativeToken : poolIn
+  const tokOut = receiveNative ? nativeToken : poolOut
+  const currencyIn = tokIn.address
+  const currencyOut = tokOut.address
   const exactTok = mode === 'exactIn' ? tokIn : tokOut
   const limitTok = mode === 'exactIn' ? tokOut : tokIn
 
@@ -83,7 +98,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
   const hookAbi = useMemo(() => parseHookAbi(hookAbiText), [hookAbiText])
   const extraAbis: Abi[] = hookAbi.abi ? [hookAbi.abi] : []
 
-  const quote = useQuote(chainId, { poolKey: pool.key, zeroForOne, mode, amount, hookData: hookDataValid ? (hookData as Hex) : '0x' })
+  const quote = useQuote(chainId, pool, { zeroForOne, mode, amount, hookData: isV4 && hookDataValid ? (hookData as Hex) : '0x' })
   // When the Quoter reverts (for example a hook that rejects the Quoter as caller), the user can set the
   // limit by hand; the router call is still simulated before sending.
   const manualLimit = quote.error && manualLimitText.trim() ? parseLimit(manualLimitText, limitTok.decimals) : undefined
@@ -105,9 +120,9 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
   const blockers = [
     !address && 'Connect a wallet',
     wrongChain && `Switch your wallet to chain ${chainId}`,
-    disabled && 'Pool is not initialized',
+    disabled && (pool.version === 'v2' ? 'This pair has no reserves' : 'Pool is not initialized'),
     !amount && 'Enter an amount',
-    !hookDataValid && 'hookData must be even-length hex starting with 0x',
+    isV4 && !hookDataValid && 'hookData must be even-length hex starting with 0x',
     !slippageValid && 'Slippage must be between 0 and 100%',
     !deadlineValid && 'Deadline must be positive',
     amount && !quote.data && !quote.error && 'Waiting for quote',
@@ -118,8 +133,9 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
     balance.data !== undefined && maxIn !== undefined && balance.data < maxIn && `Insufficient ${tokIn.symbol} balance`,
   ].filter(Boolean) as string[]
 
-  const request = (): SwapRequest => ({
-    poolKey: pool.key, zeroForOne, mode, amount: amount!, limit: limit!, hookData: hookData as Hex, recipient: address!,
+  const intent = (): SwapIntent => ({
+    zeroForOne, mode, amount: amount!, limit: limit!, hookData: isV4 ? (hookData as Hex) : '0x', recipient: address!,
+    payNative, receiveNative,
   })
 
   async function approve(step: NonNullable<typeof approvals.data>[number]) {
@@ -140,10 +156,10 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
   async function swap(force: boolean) {
     if (!wallet || !client || !address || blockers.length) return
     setOutcome(undefined)
-    const swapped = { zeroForOne, mode, requested: amount! }
+    const swapped = { zeroForOne, mode, requested: amount!, tokenIn: tokIn, tokenOut: tokOut }
     let call
     try {
-      call = buildExecute(v4, request(), deadlineIn(Number(deadlineMin)))
+      call = executeCall(v4, buildSwapPlan(pool, intent()), deadlineIn(Number(deadlineMin)))
     } catch (e) {
       setOutcome({ kind: 'send-failed', message: message(e) })
       return
@@ -182,7 +198,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
       ])
       setOutcome({
         kind: 'mined', hash, receipt, ...swapped,
-        swaps: swapEventsFor(receipt, v4.poolManager, pool.poolId),
+        swaps: poolSwapEvents(pool, v4, receipt),
         deltaIn, deltaOut, frames,
       })
       onSwapped()
@@ -230,7 +246,18 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
             : blockers.length ? { label: blockers[0], enabled: false }
               : { label: 'Swap', onClick: () => swap(false), enabled: true }
 
-  const customHookData = hookDataValid && hookData !== '0x'
+  const customHookData = isV4 && hookDataValid && hookData !== '0x'
+  const nativeToggle = (side: 'pay' | 'receive') => {
+    const possible = side === 'pay' ? nativeInPossible : nativeOutPossible
+    if (!possible) return null
+    const wrapped = side === 'pay' ? poolIn.symbol : poolOut.symbol
+    return (
+      <div className="segmented" role="group" aria-label={`${side === 'pay' ? 'Pay' : 'Receive'} as`}>
+        <button aria-pressed={useNative} onClick={() => setUseNative(true)}>{nativeToken.symbol}</button>
+        <button aria-pressed={!useNative} onClick={() => setUseNative(false)}>{wrapped}</button>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -239,7 +266,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
           <div className="cluster">
             <h2 className="card-title">Swap</h2>
             {customHookData && <span className="tag tag-accent" title={hookData}>hookData set</span>}
-            {!hookDataValid && <span className="tag tag-danger">Invalid hookData</span>}
+            {isV4 && !hookDataValid && <span className="tag tag-danger">Invalid hookData</span>}
           </div>
           <div className="popover-anchor" ref={settings.ref}>
             <button className="btn btn-ghost btn-sm" aria-expanded={settings.open} aria-haspopup="dialog" onClick={() => settings.setOpen(!settings.open)}>
@@ -262,12 +289,12 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
                   <input id="deadline" className="input num" inputMode="numeric" value={deadlineMin} onChange={(e) => setDeadlineMin(e.target.value)} />
                   {!deadlineValid && <span className="field-error">Must be more than 0.</span>}
                 </div>
-                <div className="field">
+                {isV4 && <div className="field">
                   <label className="field-label" htmlFor="hookdata">hookData (hex)</label>
                   <input id="hookdata" className="input mono" spellCheck={false} value={hookData} onChange={(e) => setHookData(e.target.value.trim())} />
                   {!hookDataValid && <span className="field-error">Even-length hex starting with 0x.</span>}
-                </div>
-                <div className="field">
+                </div>}
+                {isV4 && <div className="field">
                   <label className="field-label" htmlFor="hookabi">
                     Hook ABI for error names {hookAbi.abi ? `(${hookAbi.abi.filter((i) => i.type === 'error').length} errors)` : ''}
                   </label>
@@ -275,10 +302,10 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
                     id="hookabi" className="input mono" rows={3} spellCheck={false}
                     value={hookAbiText}
                     placeholder='[{"type":"error","name":"Blocked","inputs":[]}]'
-                    onChange={(e) => { setHookAbiText(e.target.value); saveHookAbiText(chainId, pool.key.hooks, e.target.value) }}
+                    onChange={(e) => { setHookAbiText(e.target.value); saveHookAbiText(chainId, hooks, e.target.value) }}
                   />
                   {hookAbi.error && <span className="field-error">{hookAbi.error}</span>}
-                </div>
+                </div>}
               </div>
             )}
           </div>
@@ -295,7 +322,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
             <span className="token-pill"><TokenAvatar chainId={chainId} symbol={tokIn.symbol} address={tokIn.address} />{tokIn.symbol}</span>
           </div>
           <div className="swap-panel-foot">
-            <span>{mode === 'exactOut' && quoting ? 'Fetching quote…' : ''}</span>
+            <span className="cluster">{nativeToggle('pay')}{mode === 'exactOut' && quoting ? 'Fetching quote…' : ''}</span>
             {balance.data !== undefined && (
               <span className="cluster num">
                 Balance {trimZeros(formatUnits(balance.data, tokIn.decimals), 6)}
@@ -322,7 +349,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
             <span className="token-pill"><TokenAvatar chainId={chainId} symbol={tokOut.symbol} address={tokOut.address} />{tokOut.symbol}</span>
           </div>
           <div className="swap-panel-foot">
-            <span>{mode === 'exactIn' && quoting ? 'Fetching quote…' : ''}</span>
+            <span className="cluster">{nativeToggle('receive')}{mode === 'exactIn' && quoting ? 'Fetching quote…' : ''}</span>
             <span className="subtle">{zeroForOne ? 'zeroForOne' : 'oneForZero'}</span>
           </div>
         </div>
@@ -351,9 +378,9 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
                     <span>{trimZeros(formatUnits(limit, limitTok.decimals))} {limitTok.symbol}</span>
                   </div>
                   <div className="row-kv"><span>Max slippage</span><span>{quote.data ? `${slippagePct}%` : 'manual'}</span></div>
-                  {quote.data && <div className="row-kv"><span>Quoter gas estimate</span><span>{quote.data.gasEstimate.toLocaleString('en-US')}</span></div>}
-                  <div className="row-kv"><span>Router</span><span>Universal Router (original)</span></div>
-                  {quote.data && pool.key.hooks !== '0x0000000000000000000000000000000000000000' && (
+                  {quote.data?.gasEstimate !== undefined && <div className="row-kv"><span>Quoter gas estimate</span><span>{quote.data.gasEstimate.toLocaleString('en-US')}</span></div>}
+                  <div className="row-kv"><span>Route</span><span>Universal Router (original) · {pool.version}{payNative ? ' · wraps native' : ''}{receiveNative ? ' · unwraps to native' : ''}</span></div>
+                  {quote.data && hooks !== zeroAddress && (
                     <div className="subtle">The hook saw the Quoter as msg.sender. The router call is simulated from your address before sending.</div>
                   )}
                 </div>

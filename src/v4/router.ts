@@ -1,5 +1,8 @@
 import { concatHex, encodeAbiParameters, toHex, zeroAddress, type Address, type Hex } from 'viem'
 import type { PoolKey } from './pool-key'
+import { COMMANDS, sweepEth, toRouterPlan, type RouterPlan } from '../router/commands'
+
+export { COMMANDS }
 
 // v4-periphery src/libraries/Actions.sol
 export const ACTIONS = {
@@ -7,12 +10,6 @@ export const ACTIONS = {
   SWAP_EXACT_OUT_SINGLE: 0x08,
   SETTLE_ALL: 0x0c,
   TAKE_ALL: 0x0f,
-} as const
-
-// universal-router contracts/libraries/Commands.sol
-export const COMMANDS = {
-  SWEEP: 0x04,
-  V4_SWAP: 0x10,
 } as const
 
 const POOL_KEY_COMPONENTS = [
@@ -64,7 +61,7 @@ export type SwapRequest = {
   recipient: Address
 }
 
-export type EncodedSwap = { commands: Hex; inputs: Hex[]; value: bigint }
+export type EncodedSwap = RouterPlan
 
 export function swapCurrencies(key: PoolKey, zeroForOne: boolean) {
   return zeroForOne
@@ -105,18 +102,10 @@ export function encodeV4Swap(req: SwapRequest): EncodedSwap {
   // debt. Exact output usually uses less than the maximum sent, and exact input can too (the swap stops
   // at the price limit, or a return-delta hook changes the amount), so always sweep the remainder back:
   // ETH left in the router can be swept by anyone.
-  const sweep = nativeIn
-  const commands = concatHex([
-    toHex(COMMANDS.V4_SWAP, { size: 1 }),
-    ...(sweep ? [toHex(COMMANDS.SWEEP, { size: 1 })] : []),
-  ])
-  const inputs = [
-    v4Input,
-    ...(sweep
-      ? [encodeAbiParameters([{ type: 'address' }, { type: 'address' }, { type: 'uint256' }], [zeroAddress, req.recipient, 0n])]
-      : []),
-  ]
-  return { commands, inputs, value: nativeIn ? maxIn : 0n }
+  return toRouterPlan(
+    [{ command: COMMANDS.V4_SWAP, input: v4Input }, ...(nativeIn ? [sweepEth(req.recipient)] : [])],
+    nativeIn ? maxIn : 0n,
+  )
 }
 
 /** Applies slippage in basis points: lowers the minimum out (exactIn) or raises the maximum in (exactOut). */

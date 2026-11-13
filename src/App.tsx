@@ -3,6 +3,7 @@ import { ConnectModal, WalletBar, useConnectModal } from './components/wallet-ba
 import { PoolPicker, type SelectedPool } from './components/pool-picker'
 import { PoolDetails, PoolStrip, usePoolState } from './components/pool-state'
 import { SwapForm } from './components/swap-form'
+import { isSwappable } from './pools/swap'
 
 const DEFAULT_CHAIN_ID = 8453
 
@@ -31,8 +32,8 @@ export function App() {
         <div className="column">
           {!pool && (
             <div className="intro">
-              <h1>Swap on one exact v4 pool</h1>
-              <p className="muted">Pick a pool by ID or key. Every swap goes straight to it through the Universal Router, with your own hookData.</p>
+              <h1>Swap on one exact pool</h1>
+              <p className="muted">Paste a v4 PoolId or a v2/v3 pool address. Every swap goes straight to that pool through the Universal Router; v4 swaps can carry your own hookData.</p>
             </div>
           )}
           {(!pool || picking) && (
@@ -45,7 +46,7 @@ export function App() {
                 <SwapForm
                   chainId={chainId}
                   pool={pool}
-                  disabled={poolState.data.sqrtPriceX96 === 0n}
+                  disabled={!isSwappable(poolState.data)}
                   onSwapped={() => poolState.refetch()}
                   onConnect={connect.show}
                 />

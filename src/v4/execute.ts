@@ -2,16 +2,21 @@ import type { Address, PublicClient } from 'viem'
 import { universalRouterAbi } from './abi'
 import type { V4Chain } from './chains'
 import { encodeV4Swap, type SwapRequest } from './router'
+import type { RouterPlan } from '../router/commands'
 
-export function buildExecute(v4: V4Chain, req: SwapRequest, deadline: bigint) {
-  const { commands, inputs, value } = encodeV4Swap(req)
+/** Universal Router `execute(commands, inputs, deadline)` call for any router plan. */
+export function executeCall(v4: V4Chain, plan: RouterPlan, deadline: bigint) {
   return {
     address: v4.universalRouter,
     abi: universalRouterAbi,
     functionName: 'execute' as const,
-    args: [commands, inputs, deadline] as const,
-    value,
+    args: [plan.commands, plan.inputs, deadline] as const,
+    value: plan.value,
   }
+}
+
+export function buildExecute(v4: V4Chain, req: SwapRequest, deadline: bigint) {
+  return executeCall(v4, encodeV4Swap(req), deadline)
 }
 
 /** Simulates the exact router call from the user's address; throws the revert if it would fail. */
