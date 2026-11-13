@@ -1,0 +1,113 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { keccak256, toHex, type Address } from 'viem'
+import { V4_BY_ID } from '../v4/chains'
+import { markIconFailed, tokenIconUrls, usableIconUrls } from '../lib/token-icons'
+
+const svg = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
+
+export const Icon = {
+  chevronDown: () => <svg {...svg}><path d="m6 9 6 6 6-6" /></svg>,
+  arrowDown: () => <svg {...svg}><path d="M12 5v14M19 12l-7 7-7-7" /></svg>,
+  settings: () => <svg {...svg}><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>,
+  refresh: () => <svg {...svg}><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" /></svg>,
+  copy: () => <svg {...svg}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>,
+  close: () => <svg {...svg}><path d="M18 6 6 18M6 6l12 12" /></svg>,
+  external: () => <svg {...svg}><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>,
+  wallet: () => <svg {...svg}><path d="M20 7H5a2 2 0 0 1 0-4h13v4M3 5v14a2 2 0 0 0 2 2h15V7" /><circle cx="16" cy="14" r="1" /></svg>,
+  qr: () => <svg {...svg}><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><path d="M14 14h3v3M21 14v7h-4M14 18v3" /></svg>,
+}
+
+/**
+ * Token logo from public icon repositories (Trust Wallet, then SmolDapp); falls back to initials on a
+ * color derived from the address when no source has the token.
+ */
+export function TokenAvatar({ chainId, symbol, address, size = 24 }: { chainId: number; symbol: string; address: Address; size?: number }) {
+  const urls = useMemo(
+    () => usableIconUrls(tokenIconUrls(chainId, address, V4_BY_ID.get(chainId)?.chain.nativeCurrency.symbol ?? '')),
+    [chainId, address],
+  )
+  const [index, setIndex] = useState(0)
+  useEffect(() => setIndex(0), [urls])
+  const url = urls[index]
+  if (url) {
+    return (
+      <img
+        className="token-avatar token-logo"
+        src={url}
+        alt=""
+        width={size}
+        height={size}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => { markIconFailed(url); setIndex(index + 1) }}
+      />
+    )
+  }
+  const hue = parseInt(keccak256(toHex(address.toLowerCase())).slice(2, 6), 16) % 360
+  return (
+    <span
+      className="token-avatar"
+      aria-hidden
+      style={{ width: size, height: size, background: `oklch(58% 0.14 ${hue})`, fontSize: size >= 28 ? 11 : 10 }}
+    >
+      {symbol.slice(0, 3).toUpperCase()}
+    </span>
+  )
+}
+
+/** Open state that closes on Escape and on clicks outside the returned ref. */
+export function useDismissable<T extends HTMLElement>() {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<T>(null)
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  return { open, setOpen, ref }
+}
+
+export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="card-head" style={{ marginBottom: 0 }}>
+          <h2 className="card-title">{title}</h2>
+          <button className="btn btn-ghost btn-icon" aria-label="Close" onClick={onClose}><Icon.close /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function CopyButton({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      className="btn btn-ghost btn-sm"
+      aria-label={label}
+      onClick={() => {
+        navigator.clipboard?.writeText(value).then(() => {
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1200)
+        }).catch(() => undefined)
+      }}
+    >
+      {copied ? 'Copied' : <Icon.copy />}
+    </button>
+  )
+}
+
+export const shortHex = (v: string, head = 6, tail = 4) => (v.length > head + tail + 1 ? `${v.slice(0, head)}…${v.slice(-tail)}` : v)
