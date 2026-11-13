@@ -169,6 +169,7 @@ a { color: var(--accent-text); }
   width: 100%; height: var(--control-h-lg); border-radius: var(--radius-lg);
   font-size: var(--text-md); font-weight: var(--weight-semibold);
 }
+.btn-wide { width: 100%; height: 44px; border-radius: var(--radius-md); }
 .btn-block:disabled { background: var(--surface-sunken); color: var(--text-subtle); }
 
 /* Fields */

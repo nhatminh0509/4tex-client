@@ -109,7 +109,7 @@ export function PoolPicker({ chainId, onSelect, onClose }: { chainId: number; on
             {form.currency1 && !keyErrors.length && <div className="subtle break" style={{ gridColumn: '1 / -1' }}>Pool ID {poolIdOf(normalizePoolKey(formKey()))}</div>}
           </div>
         )}
-        <button type="submit" className="btn btn-accent btn-block" disabled={busy}>
+        <button type="submit" className="btn btn-accent btn-wide" disabled={busy}>
           {busy ? <><span className="spinner" aria-hidden /> Loading pool</> : 'Load pool'}
         </button>
         {progress && busy && (
