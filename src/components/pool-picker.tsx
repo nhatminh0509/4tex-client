@@ -27,11 +27,16 @@ export function PoolPicker({ chainId, onSelect, onClose }: { chainId: number; on
   // Bumped on every load and chain change, so a lookup that finishes late is dropped instead of being
   // applied to whatever chain is selected by then.
   const requestId = useRef(0)
-  useEffect(() => {
+  const controller = useRef<AbortController | undefined>(undefined)
+  const cancelLookup = () => {
     requestId.current++
-    setRecent(loadRecentPools(chainId))
+    controller.current?.abort()
     setBusy(false)
     setProgress(undefined)
+  }
+  useEffect(() => {
+    cancelLookup()
+    setRecent(loadRecentPools(chainId))
   }, [chainId])
 
   const formKey = (): PoolKey => ({
@@ -53,6 +58,9 @@ export function PoolPicker({ chainId, onSelect, onClose }: { chainId: number; on
 
   async function load(target?: RecentPool) {
     const id = ++requestId.current
+    const abort = new AbortController()
+    controller.current?.abort()
+    controller.current = abort
     setError('')
     setProgress(undefined)
     setBusy(true)
@@ -62,11 +70,11 @@ export function PoolPicker({ chainId, onSelect, onClose }: { chainId: number; on
       const onProgress = (p: LogScanProgress) => { if (id === requestId.current) setProgress(p) }
       let ref: PoolRef
       if (target?.key) ref = await fromKey(normalizePoolKey(target.key), 'recent')
-      else if (target?.id) ref = await detectPool(client, v4, target.id, onProgress)
+      else if (target?.id) ref = await detectPool(client, v4, target.id, onProgress, abort.signal)
       else if (mode === 'key') {
         if (keyErrors.length) throw new Error(keyErrors.join('\n'))
         ref = await fromKey(normalizePoolKey(formKey()), 'pool key')
-      } else ref = await detectPool(client, v4, poolIdInput, onProgress)
+      } else ref = await detectPool(client, v4, poolIdInput, onProgress, abort.signal)
       if (id !== requestId.current) return
       const label = `${ref.token0.symbol}/${ref.token1.symbol} ${ref.version} ${poolFeeLabel(ref)}`
       setRecent(saveRecentPool(chainId, ref.version === 'v4'
@@ -74,6 +82,7 @@ export function PoolPicker({ chainId, onSelect, onClose }: { chainId: number; on
         : { label, version: ref.version, id: ref.id }))
       onSelect(ref)
     } catch (e) {
+      // A cancelled lookup has already been reset by cancelLookup; it is not an error.
       if (id === requestId.current) setError(e instanceof Error ? e.message : String(e))
     } finally {
       if (id === requestId.current) setBusy(false)
@@ -116,7 +125,10 @@ export function PoolPicker({ chainId, onSelect, onClose }: { chainId: number; on
           {busy ? <><span className="spinner" aria-hidden /> Loading pool</> : 'Load pool'}
         </button>
         {progress && busy && (
-          <div className="subtle num">Scanning Initialize logs: blocks {progress.from.toString()}–{progress.to.toString()} of {progress.head.toString()}</div>
+          <div className="cluster">
+            <span className="subtle num">Scanning Initialize logs: blocks {progress.from.toString()}–{progress.to.toString()} of {progress.head.toString()}</span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={cancelLookup}>Cancel scan</button>
+          </div>
         )}
         {error && <div className="notice notice-danger" role="alert">{error}</div>}
       </form>

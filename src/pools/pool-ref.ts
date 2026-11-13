@@ -55,6 +55,7 @@ export async function detectPool(
   v4: V4Chain,
   raw: string,
   onProgress?: (p: LogScanProgress) => void,
+  signal?: AbortSignal,
 ): Promise<PoolRef> {
   const input = raw.trim()
   const kind = classifyPoolInput(input)
@@ -62,7 +63,7 @@ export async function detectPool(
   if (kind === 'invalid') throw new PoolInputError('Paste a 32-byte v4 PoolId (0x + 64 hex) or a 20-byte v2/v3 pool address (0x + 40 hex).')
 
   if (kind === 'v4-pool-id') {
-    const found = await poolKeyFromId(client, v4, input as Hex, onProgress)
+    const found = await poolKeyFromId(client, v4, input as Hex, onProgress, signal)
     const [token0, token1] = await tokens(client, v4, found.key.currency0, found.key.currency1)
     return { version: 'v4', chainId: v4.chain.id, id: input.toLowerCase() as Hex, key: found.key, token0, token1, source: found.source }
   }

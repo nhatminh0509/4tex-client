@@ -12,6 +12,7 @@ import { buildSwapPlan, canUseNative, poolSwapEvents, type SwapIntent } from '..
 import { useQuote } from '../hooks/use-quote'
 import { useApprovals } from '../hooks/use-approvals'
 import { loadHookAbiText, parseHookAbi, saveHookAbiText } from '../lib/hook-abi-store'
+import { saveSwapHistory } from '../lib/swap-history'
 import { TxResult, type TxOutcome } from './tx-result'
 import type { SelectedPool } from './pool-picker'
 import { Icon, TokenAvatar, useDismissable } from './ui'
@@ -19,6 +20,14 @@ import { Icon, TokenAvatar, useDismissable } from './ui'
 // Gas limit for "Send anyway", where estimation is impossible because the call reverts. High enough
 // that a hook's own revert is reached instead of running out of gas.
 const FORCE_SEND_GAS = 3_000_000n
+
+/** Gas limit typed in settings; empty means the wallet estimates. */
+function parseGas(text: string): bigint | undefined {
+  const t = text.trim()
+  if (!/^\d+$/.test(t)) return undefined
+  const v = BigInt(t)
+  return v > 0n ? v : undefined
+}
 
 function parseAmount(text: string, decimals: number): bigint | undefined {
   try {
@@ -61,6 +70,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
   const [manualLimitText, setManualLimitText] = useState('')
   const [slippagePct, setSlippagePct] = useState('0.5')
   const [deadlineMin, setDeadlineMin] = useState('20')
+  const [gasText, setGasText] = useState('')
   const [hookData, setHookData] = useState('0x')
   const isV4 = pool.version === 'v4'
   const hooks = pool.version === 'v4' ? pool.key.hooks : zeroAddress
@@ -95,6 +105,8 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
   const slippageBps = Math.round(Number(slippagePct) * 100)
   const slippageValid = Number.isFinite(slippageBps) && slippageBps >= 0 && slippageBps < 10_000
   const deadlineValid = Number(deadlineMin) > 0
+  const gasLimit = parseGas(gasText)
+  const gasValid = gasText.trim() === '' || gasLimit !== undefined
   const hookAbi = useMemo(() => parseHookAbi(hookAbiText), [hookAbiText])
   const extraAbis: Abi[] = hookAbi.abi ? [hookAbi.abi] : []
 
@@ -125,6 +137,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
     isV4 && !hookDataValid && 'hookData must be even-length hex starting with 0x',
     !slippageValid && 'Slippage must be between 0 and 100%',
     !deadlineValid && 'Deadline must be positive',
+    !gasValid && 'Gas limit must be a positive whole number',
     amount && !quote.data && !quote.error && 'Waiting for quote',
     quote.error && limit === undefined && `Quote failed: enter ${mode === 'exactIn' ? 'a minimum received' : 'a maximum sent'} by hand`,
     approvals.isLoading && 'Checking approvals',
@@ -176,9 +189,10 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
       }
     }
     setBusy('Waiting for wallet')
+    const gas = force ? (gasLimit ?? FORCE_SEND_GAS) : gasLimit
     let hash: Hex
     try {
-      hash = await wallet.writeContract({ ...call, account: address, chain: v4.chain, ...(force ? { gas: FORCE_SEND_GAS } : {}) })
+      hash = await wallet.writeContract({ ...call, account: address, chain: v4.chain, ...(gas !== undefined ? { gas } : {}) })
     } catch (e) {
       setOutcome({ kind: 'send-failed', message: message(e) })
       setBusy('')
@@ -200,6 +214,12 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
         kind: 'mined', hash, receipt, ...swapped,
         swaps: poolSwapEvents(pool, v4, receipt),
         deltaIn, deltaOut, frames,
+      })
+      const requestedToken = mode === 'exactIn' ? tokIn : tokOut
+      saveSwapHistory(chainId, {
+        hash, chainId, at: Date.now(), status: receipt.status === 'success' ? 'success' : 'reverted',
+        pool: `${pool.token0.symbol}/${pool.token1.symbol} ${pool.version}`,
+        summary: `${tokIn.symbol} → ${tokOut.symbol}, ${mode === 'exactIn' ? 'exact in' : 'exact out'} ${trimZeros(formatUnits(swapped.requested, requestedToken.decimals))} ${requestedToken.symbol}`,
       })
       onSwapped()
       await Promise.all([approvals.refetch(), quote.refetch(), balance.refetch()])
@@ -288,6 +308,12 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
                   <label className="field-label" htmlFor="deadline">Deadline (minutes)</label>
                   <input id="deadline" className="input num" inputMode="numeric" value={deadlineMin} onChange={(e) => setDeadlineMin(e.target.value)} />
                   {!deadlineValid && <span className="field-error">Must be more than 0.</span>}
+                </div>
+                <div className="field">
+                  <label className="field-label" htmlFor="gas">Gas limit (optional)</label>
+                  <input id="gas" className="input num" inputMode="numeric" value={gasText} placeholder="Auto" onChange={(e) => setGasText(e.target.value)} />
+                  <span className="subtle">Empty lets the wallet estimate. Set it when a hook uses more gas than the estimate allows.</span>
+                  {!gasValid && <span className="field-error">Use a positive whole number.</span>}
                 </div>
                 {isV4 && <div className="field">
                   <label className="field-label" htmlFor="hookdata">hookData (hex)</label>

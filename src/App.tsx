@@ -3,6 +3,7 @@ import { ConnectModal, WalletBar, useConnectModal } from './components/wallet-ba
 import { PoolPicker, type SelectedPool } from './components/pool-picker'
 import { PoolDetails, PoolStrip, usePoolState } from './components/pool-state'
 import { SwapForm } from './components/swap-form'
+import { SwapHistory } from './components/swap-history'
 import { isSwappable } from './pools/swap'
 
 const DEFAULT_CHAIN_ID = 8453
@@ -11,6 +12,7 @@ export function App() {
   const [chainId, setChainId] = useState(DEFAULT_CHAIN_ID)
   const [selected, setSelected] = useState<SelectedPool>()
   const [picking, setPicking] = useState(false)
+  const [historyVersion, setHistoryVersion] = useState(0)
   const connect = useConnectModal()
   // A pool always belongs to the chain it was loaded on; never show it under another chain.
   const pool = selected?.chainId === chainId ? selected : undefined
@@ -47,7 +49,7 @@ export function App() {
                   chainId={chainId}
                   pool={pool}
                   disabled={!isSwappable(poolState.data)}
-                  onSwapped={() => poolState.refetch()}
+                  onSwapped={() => { poolState.refetch(); setHistoryVersion((v) => v + 1) }}
                   onConnect={connect.show}
                 />
               ) : (
@@ -64,6 +66,7 @@ export function App() {
               />
             </>
           )}
+          <SwapHistory chainId={chainId} version={historyVersion} />
         </div>
       </main>
       {connect.open && <ConnectModal chainId={chainId} onClose={connect.hide} />}

@@ -73,6 +73,7 @@ export async function poolKeyFromId(
   v4: V4Chain,
   poolId: Hex,
   onProgress?: (p: LogScanProgress) => void,
+  signal?: AbortSignal,
 ): Promise<PoolLookup> {
   const [currency0, currency1, fee, tickSpacing, hooks] = await client.readContract({
     address: v4.positionManager,
@@ -86,7 +87,7 @@ export async function poolKeyFromId(
     return { key, source: 'position-manager' }
   }
 
-  const key = await scanInitialize(client, v4, poolId, onProgress)
+  const key = await scanInitialize(client, v4, poolId, onProgress, signal)
   assertMatches(key, poolId)
   return { key, source: 'initialize-log' }
 }
@@ -106,11 +107,14 @@ async function scanInitialize(
   v4: V4Chain,
   poolId: Hex,
   onProgress?: (p: LogScanProgress) => void,
+  signal?: AbortSignal,
 ): Promise<PoolKey> {
+  signal?.throwIfAborted()
   const head = await client.getBlockNumber()
   let from = v4.poolManagerDeployBlock
   let chunk = INITIAL_CHUNK
   while (from <= head) {
+    signal?.throwIfAborted()
     const to = from + chunk - 1n > head ? head : from + chunk - 1n
     onProgress?.({ from, to, head })
     let logs
@@ -124,6 +128,8 @@ async function scanInitialize(
         toBlock: to,
       })
     } catch (err) {
+      // A cancelled scan must stop here, not shrink the range and keep asking the RPC.
+      signal?.throwIfAborted()
       if (chunk <= MIN_CHUNK) throw err
       chunk /= 2n
       continue
