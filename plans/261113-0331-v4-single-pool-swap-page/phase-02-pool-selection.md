@@ -1,57 +1,57 @@
 ---
 phase: 2
-title: "Phase 2: Pool selection"
+title: "Phase 2: Chọn pool"
 status: todo
 priority: P1
 effort: "5h"
 dependencies: [1]
 ---
 
-# Phase 2: Pool selection
+# Phase 2: Chọn pool
 
-## Overview
+## Tổng quan
 
-Let the user pick the pool by entering the five PoolKey fields or pasting a PoolId, resolve and verify it, and remember recent pools per chain.
+Cho người dùng chọn pool bằng cách nhập năm trường của PoolKey hoặc dán PoolId, tra cứu và kiểm tra pool đó, và nhớ các pool gần đây theo từng chain.
 
-## Requirements
+## Yêu cầu
 
-- [x] PoolKey inputs: currency0, currency1, fee, tickSpacing, hooks. Validate currency0 < currency1 (numeric order), fee ≤ 1_000_000 or exactly 0x800000 (dynamic), tickSpacing 1..32767.
-- [x] PoolId input (bytes32). Lookup order:
-  1. `PositionManager.poolKeys(slice(poolId, 0, 25))`. A result whose `tickSpacing == 0` means "not found".
-  2. Fallback: `getLogs` on PoolManager for `Initialize` with `topics[1] = poolId`, from `poolManagerDeployBlock` to latest, in chunks (start at 50_000 blocks, halve on RPC range errors, show progress).
-- [x] Always recompute `keccak256(abi.encode(PoolKey))` and require it to equal the PoolId (for PoolKey input, display the computed PoolId).
-- [x] Recent pools in `localStorage` keyed by chainId, max 20, with token symbols as label. Wrap every access in try/catch.
-- [x] Token metadata: native (address 0) is the chain's native symbol with 18 decimals; ERC20 reads `symbol` and `decimals` via multicall.
+- [x] Ô nhập PoolKey: currency0, currency1, fee, tickSpacing, hooks. Kiểm tra currency0 < currency1 (theo thứ tự số), fee ≤ 1_000_000 hoặc đúng 0x800000 (phí động), tickSpacing 1..32767.
+- [x] Ô nhập PoolId (bytes32). Thứ tự tra cứu:
+  1. `PositionManager.poolKeys(slice(poolId, 0, 25))`. Kết quả có `tickSpacing == 0` nghĩa là "không tìm thấy".
+  2. Dự phòng: `getLogs` trên PoolManager cho `Initialize` với `topics[1] = poolId`, từ `poolManagerDeployBlock` đến mới nhất, theo từng đoạn (bắt đầu 50_000 block, chia đôi khi RPC báo lỗi khoảng, hiện tiến độ).
+- [x] Luôn tính lại `keccak256(abi.encode(PoolKey))` và yêu cầu bằng PoolId (với PoolKey nhập tay thì hiển thị PoolId đã tính).
+- [x] Pool gần đây lưu trong `localStorage` theo chainId, tối đa 20, nhãn là ký hiệu token. Mọi lần truy cập đều bọc trong try/catch.
+- [x] Metadata token: native (địa chỉ 0) dùng ký hiệu native của chain với 18 chữ số thập phân; ERC20 đọc `symbol` và `decimals` qua multicall.
 
-## Files to Create
+## File cần tạo
 
-- `src/v4/abi.ts` (minimal ABIs: PositionManager.poolKeys, PoolManager Initialize and Swap events, ERC20 symbol/decimals/balanceOf/allowance/approve)
-- `src/v4/pool-key.ts` (types, validation, `poolIdOf`, `poolKeyFromId`)
+- `src/v4/abi.ts` (ABI tối giản: PositionManager.poolKeys, event Initialize và Swap của PoolManager, ERC20 symbol/decimals/balanceOf/allowance/approve)
+- `src/v4/pool-key.ts` (kiểu dữ liệu, kiểm tra hợp lệ, `poolIdOf`, `poolKeyFromId`)
 - `src/lib/recent-pools.ts`
 - `src/components/pool-picker.tsx`
 - `src/v4/pool-key.test.ts`
 
-## Implementation Steps
+## Các bước thực hiện
 
-1. Define `PoolKey` type and `encodeAbiParameters` layout `(address,address,uint24,int24,address)` for `poolIdOf`.
-2. Implement `poolKeyFromId(client, chain, poolId)` with the two-step lookup and hash re-verification; return which method found it.
-3. Build `PoolPicker` with two tabs (PoolId / PoolKey), a "Load" button, the recent pools chips, and an inline error for "pool not found" or "hash mismatch".
-4. Unit tests: `poolIdOf` against a known pool (take one PoolId and PoolKey pair from Base mainnet via the PositionManager call during implementation and pin it in the test), validation edge cases, and `slice` to 25 bytes.
+1. Định nghĩa kiểu `PoolKey` và layout `encodeAbiParameters` `(address,address,uint24,int24,address)` cho `poolIdOf`.
+2. Viết `poolKeyFromId(client, chain, poolId)` với tra cứu hai bước và kiểm tra lại bằng hash; trả về phương pháp đã tìm thấy pool.
+3. Dựng `PoolPicker` với hai tab (PoolId / PoolKey), nút "Load", các chip pool gần đây, và thông báo lỗi ngay tại chỗ cho "không tìm thấy pool" hoặc "hash không khớp".
+4. Unit test: `poolIdOf` với một pool đã biết (lấy một cặp PoolId và PoolKey từ Base mainnet qua lệnh gọi PositionManager lúc triển khai rồi ghim vào test), các trường hợp biên của phần kiểm tra hợp lệ, và `slice` còn 25 byte.
 
-## Todo
+## Việc cần làm
 
-- [x] Minimal ABIs
-- [x] `poolIdOf`, validation, `poolKeyFromId` with fallback and chunked logs
-- [x] `PoolPicker` UI with both input modes
-- [x] Recent pools in localStorage
-- [x] Unit tests
+- [x] ABI tối giản
+- [x] `poolIdOf`, kiểm tra hợp lệ, `poolKeyFromId` có dự phòng và quét log theo đoạn
+- [x] Giao diện `PoolPicker` với cả hai chế độ nhập
+- [x] Pool gần đây trong localStorage
+- [x] Unit test
 
-## Success Criteria
+## Tiêu chí thành công
 
-- Pasting a known Base PoolId of a pool with PositionManager positions resolves through method 1.
-- The fork test in phase 6 resolves a fresh pool (no PositionManager mint) through method 2.
-- A wrong PoolKey shows a mismatch or "not initialized" error, not a crash.
+- Dán một PoolId Base đã biết của pool có vị thế qua PositionManager thì tra ra bằng phương pháp 1.
+- Test fork ở phase 6 tra ra một pool mới (chưa mint qua PositionManager) bằng phương pháp 2.
+- PoolKey sai hiện lỗi không khớp hoặc "chưa khởi tạo", không làm trang bị lỗi.
 
-## Risks
+## Rủi ro
 
-- Public RPCs cap `eth_getLogs` ranges; the halving loop handles it but can be slow on chains with many blocks. Show the scanned range so the user can set `VITE_RPC_<id>` if needed.
+- RPC công khai giới hạn khoảng `eth_getLogs`; vòng lặp chia đôi xử lý được nhưng có thể chậm trên chain có nhiều block. Hiện khoảng đã quét để người dùng đặt `VITE_RPC_<id>` khi cần.

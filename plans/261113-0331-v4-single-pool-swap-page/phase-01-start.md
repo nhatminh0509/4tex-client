@@ -1,55 +1,55 @@
 ---
 phase: 1
-title: "Phase 1: Project scaffold, chains and wallets"
+title: "Phase 1: Dựng dự án, chain và ví"
 status: todo
 priority: P1
 effort: "4h"
 dependencies: []
 ---
 
-# Phase 1: Project scaffold, chains and wallets
+# Phase 1: Dựng dự án, chain và ví
 
-## Overview
+## Tổng quan
 
-Create the Vite + React + TypeScript app at the repository root, the single chain/address table for 22 chains, the wagmi config with MetaMask and WalletConnect connectors, and the page shell with the wallet and chain bar.
+Tạo ứng dụng Vite + React + TypeScript ở gốc repo, bảng chain/địa chỉ duy nhất cho 22 chain, cấu hình wagmi với connector MetaMask và WalletConnect, và khung trang có thanh ví và chain.
 
-## Requirements
+## Yêu cầu
 
-- [x] Vite React-TS app with scripts `dev`, `build`, `typecheck`, `test` (vitest), `test:fork` (added in phase 6).
-- [x] Dependencies: `wagmi@^3`, `viem@^2.57`, `@tanstack/react-query`. Dev: `vitest`. No `@uniswap/*` packages.
-- [x] `src/v4/chains.ts` is the only place holding chain IDs, contract addresses, RPC defaults and PoolManager deploy blocks.
-- [x] RPC per chain overridable by `VITE_RPC_<CHAINID>`; WalletConnect projectId read from `VITE_WC_PROJECT_ID`.
-- [x] `.env.example` lists the variables; `.env` is git-ignored. Run `git init` if the repo is still not a git repository.
+- [x] Ứng dụng Vite React-TS với các script `dev`, `build`, `typecheck`, `test` (vitest), `test:fork` (thêm ở phase 6).
+- [x] Dependencies: `wagmi@^3`, `viem@^2.57`, `@tanstack/react-query`. Dev: `vitest`. Không dùng gói `@uniswap/*`.
+- [x] `src/v4/chains.ts` là nơi duy nhất chứa chain ID, địa chỉ contract, RPC mặc định và block deploy của PoolManager.
+- [x] RPC theo từng chain có thể ghi đè bằng `VITE_RPC_<CHAINID>`; projectId của WalletConnect đọc từ `VITE_WC_PROJECT_ID`.
+- [x] `.env.example` liệt kê các biến; `.env` được git bỏ qua. Chạy `git init` nếu repo vẫn chưa là git repository.
 
-## Files to Create
+## File cần tạo
 
 - `package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`, `.gitignore`, `.env.example`
 - `src/main.tsx`, `src/App.tsx`, `src/wagmi.ts`
 - `src/v4/chains.ts`
 - `src/components/wallet-bar.tsx`
 
-## Implementation Steps
+## Các bước thực hiện
 
-1. Scaffold with `npm create vite@latest . -- --template react-ts` (directory currently holds only `.claude/`, `.agentkit/`, `plans/`), then add the dependencies above.
-2. Write `src/v4/chains.ts`. For each chain: the `viem/chains` object, `poolManager`, `positionManager`, `stateView`, `quoter`, `universalRouter` (the row labelled "Universal Router", **not** "Universal Router 2.1.1"), `permit2`, `poolManagerDeployBlock`. Copy addresses from `https://raw.githubusercontent.com/Uniswap/docs/main/content/protocols/v4/deployments.mdx`; take deploy blocks from the PoolManager creation transaction on each chain's explorer. Chains: 1, 130, 10, 8453, 42161, 137, 7777777, 480, 196, 57073, 1868, 43114, 56, 42220, 143, 4326, 4217, 4663, 1301, 11155111, 84532, 421614. `viem/chains` names: mainnet, unichain, optimism, base, arbitrum, polygon, zora, worldchain, xLayer, ink, soneium, avalanche, bsc, celo, monad, megaeth, tempo, robinhood, unichainSepolia, sepolia, baseSepolia, arbitrumSepolia.
-3. Write `src/wagmi.ts`: `createConfig` with all 22 chains, `http(import.meta.env[`VITE_RPC_${id}`] ?? undefined)` transports, connectors `metaMask()` and `walletConnect({ projectId })`. If the projectId is empty, omit the WalletConnect connector and show "WalletConnect needs VITE_WC_PROJECT_ID" in the bar instead of crashing.
-4. Write `WalletBar`: chain selector (`useSwitchChain`), two connect buttons, connected address with disconnect.
-5. Add a unit test that every entry in `chains.ts` has all seven addresses as valid checksummed addresses and a positive deploy block, and that chain IDs are unique.
+1. Dựng khung bằng `npm create vite@latest . -- --template react-ts` (thư mục hiện chỉ có `.claude/`, `.agentkit/`, `plans/`), rồi thêm các dependency ở trên.
+2. Viết `src/v4/chains.ts`. Với mỗi chain: đối tượng `viem/chains`, `poolManager`, `positionManager`, `stateView`, `quoter`, `universalRouter` (dòng có nhãn "Universal Router", **không phải** "Universal Router 2.1.1"), `permit2`, `poolManagerDeployBlock`. Chép địa chỉ từ `https://raw.githubusercontent.com/Uniswap/docs/main/content/protocols/v4/deployments.mdx`; lấy block deploy từ giao dịch tạo PoolManager trên explorer của từng chain. Các chain: 1, 130, 10, 8453, 42161, 137, 7777777, 480, 196, 57073, 1868, 43114, 56, 42220, 143, 4326, 4217, 4663, 1301, 11155111, 84532, 421614. Tên trong `viem/chains`: mainnet, unichain, optimism, base, arbitrum, polygon, zora, worldchain, xLayer, ink, soneium, avalanche, bsc, celo, monad, megaeth, tempo, robinhood, unichainSepolia, sepolia, baseSepolia, arbitrumSepolia.
+3. Viết `src/wagmi.ts`: `createConfig` với cả 22 chain, transport `http(import.meta.env[`VITE_RPC_${id}`] ?? undefined)`, connector `metaMask()` và `walletConnect({ projectId })`. Nếu projectId rỗng thì bỏ connector WalletConnect và hiện "WalletConnect needs VITE_WC_PROJECT_ID" trên thanh thay vì để trang bị lỗi.
+4. Viết `WalletBar`: ô chọn chain (`useSwitchChain`), hai nút kết nối, địa chỉ đã kết nối kèm nút ngắt kết nối.
+5. Thêm unit test kiểm tra mọi mục trong `chains.ts` có đủ bảy địa chỉ hợp lệ đã checksum và block deploy dương, và các chain ID không trùng nhau.
 
-## Todo
+## Việc cần làm
 
-- [x] Scaffold app and install dependencies
-- [x] Write `src/v4/chains.ts` for 22 chains, with deploy blocks
-- [x] Write wagmi config with env RPC overrides and both connectors
-- [x] Build `WalletBar` with chain switch
-- [x] Unit test for the chain table
+- [x] Dựng ứng dụng và cài dependency
+- [x] Viết `src/v4/chains.ts` cho 22 chain, kèm block deploy
+- [x] Viết cấu hình wagmi có ghi đè RPC bằng biến môi trường và cả hai connector
+- [x] Dựng `WalletBar` có đổi chain
+- [x] Unit test cho bảng chain
 - [x] `.env.example`, `.gitignore`, `git init`
 
-## Success Criteria
+## Tiêu chí thành công
 
-- `npm run typecheck`, `npm run build` and `npm test` pass.
-- `npm run dev` shows the bar; MetaMask connects and switches between at least Base and Sepolia.
+- `npm run typecheck`, `npm run build` và `npm test` qua.
+- `npm run dev` hiện thanh trên cùng; MetaMask kết nối và đổi được ít nhất giữa Base và Sepolia.
 
-## Risks
+## Rủi ro
 
-- Robinhood Chain (4663) and Tempo (4217) are new; confirm the `viem/chains` entry is the mainnet ID listed in the docs and that a public RPC answers. If one has no working public RPC, keep it in the table and note that it needs `VITE_RPC_<id>`.
+- Robinhood Chain (4663) và Tempo (4217) là chain mới; cần xác nhận mục trong `viem/chains` đúng là chain ID mainnet ghi trong tài liệu và có RPC công khai trả lời. Nếu chain nào không có RPC công khai hoạt động, vẫn giữ nó trong bảng và ghi chú rằng cần `VITE_RPC_<id>`.

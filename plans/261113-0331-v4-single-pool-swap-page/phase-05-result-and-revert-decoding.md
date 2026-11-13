@@ -1,50 +1,50 @@
 ---
 phase: 5
-title: "Phase 5: Result and revert decoding"
+title: "Phase 5: Kết quả và giải mã revert"
 status: todo
 priority: P1
 effort: "4h"
 dependencies: [4]
 ---
 
-# Phase 5: Result and revert decoding
+# Phase 5: Kết quả và giải mã revert
 
-## Overview
+## Tổng quan
 
-Show what the swap did, or exactly why it failed, including errors raised inside the hook.
+Cho thấy swap đã làm gì, hoặc chính xác vì sao thất bại, kể cả các lỗi phát sinh bên trong hook.
 
-## Requirements
+## Yêu cầu
 
-- [x] Success panel: tx hash with explorer link (`chain.blockExplorers.default.url`), status, gas used, effective gas price.
-- [x] Decode PoolManager `Swap(id indexed, sender indexed, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)` logs filtered to the selected PoolId; show amounts in token units with signs explained (negative = paid into the pool).
-- [x] Compute the user's actual token deltas from ERC20 Transfer logs and the native balance change, and for exact output warn when received < requested.
-- [x] Revert decoder used by both the simulation and failed receipts (replay the tx with `call` at its block to get revert data):
-  1. Unwrap `WrappedError(address target, bytes4 selector, bytes reason, bytes details)` recursively; show target, the hook function selector, and the inner reason.
-  2. Decode known errors from a local list: PoolManager and Hooks errors, V4Router `V4TooLittleReceived` / `V4TooMuchRequested`, Universal Router `DeadlinePassed` / `ExecutionFailed`, Permit2 `AllowanceExpired` / `InsufficientAllowance`, ERC20 `Error(string)`, `Panic(uint256)`.
-  3. Otherwise show the raw selector and data.
-- [x] Hook ABI input: a textarea where the user pastes the hook's ABI JSON so the hook's own custom errors decode by name; its error fragments are passed to `decodeRevert` as `extraAbis` and saved in localStorage keyed by chainId and hook address.
+- [x] Khung thành công: hash giao dịch kèm liên kết explorer (`chain.blockExplorers.default.url`), trạng thái, gas đã dùng, giá gas thực tế.
+- [x] Giải mã log `Swap(id indexed, sender indexed, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)` của PoolManager, lọc theo PoolId đã chọn; hiện số lượng theo đơn vị token và giải thích dấu (âm = đã trả vào pool).
+- [x] Tính biến động token thực tế của người dùng từ log Transfer của ERC20 và thay đổi số dư native, và với exact output thì cảnh báo khi nhận được ít hơn yêu cầu.
+- [x] Bộ giải mã revert dùng cho cả giả lập lẫn receipt thất bại (phát lại giao dịch bằng `call` tại block của nó để lấy dữ liệu revert):
+  1. Gỡ `WrappedError(address target, bytes4 selector, bytes reason, bytes details)` theo đệ quy; hiện target, selector hàm của hook, và lý do bên trong.
+  2. Giải mã các lỗi đã biết từ danh sách cục bộ: lỗi của PoolManager và Hooks, `V4TooLittleReceived` / `V4TooMuchRequested` của V4Router, `DeadlinePassed` / `ExecutionFailed` của Universal Router, `AllowanceExpired` / `InsufficientAllowance` của Permit2, `Error(string)` và `Panic(uint256)` của ERC20.
+  3. Còn lại thì hiện selector và dữ liệu thô.
+- [x] Ô nhập ABI của hook: một textarea để người dùng dán JSON ABI của hook, giúp lỗi tùy chỉnh của chính hook được giải mã theo tên; các đoạn lỗi của nó được truyền cho `decodeRevert` dưới dạng `extraAbis` và lưu trong localStorage theo chainId và địa chỉ hook.
 
-## Files to Create
+## File cần tạo
 
-- `src/v4/errors.ts` (error ABI list + `decodeRevert`)
+- `src/v4/errors.ts` (danh sách ABI lỗi + `decodeRevert`)
 - `src/v4/errors.test.ts`
 - `src/components/tx-result.tsx`
 
-## Implementation Steps
+## Các bước thực hiện
 
-1. Collect error signatures from v4-core `IPoolManager.sol`, `Hooks.sol`, `CustomRevert.sol`, v4-periphery `IV4Router.sol`, universal-router `IUniversalRouter.sol`, Permit2 `IAllowanceTransfer.sol` at the versions used in this plan; keep only error fragments.
-2. Implement `decodeRevert(data, extraAbis)` with recursive WrappedError unwrapping.
-3. Unit test with hand-encoded `WrappedError` wrapping a custom error, plus `V4TooLittleReceived`.
-4. Build `TxResult` for success, simulation failure and on-chain failure.
+1. Thu thập chữ ký lỗi từ `IPoolManager.sol`, `Hooks.sol`, `CustomRevert.sol` của v4-core, `IV4Router.sol` của v4-periphery, `IUniversalRouter.sol` của universal-router, `IAllowanceTransfer.sol` của Permit2 ở các phiên bản dùng trong plan này; chỉ giữ các đoạn lỗi.
+2. Viết `decodeRevert(data, extraAbis)` có gỡ WrappedError theo đệ quy.
+3. Unit test với `WrappedError` encode tay bọc một lỗi tùy chỉnh, cùng `V4TooLittleReceived`.
+4. Dựng `TxResult` cho trường hợp thành công, giả lập thất bại và thất bại on-chain.
 
-## Todo
+## Việc cần làm
 
-- [x] Error ABI list
-- [x] `decodeRevert` with WrappedError unwrapping and tests
-- [x] Swap event decoding and user delta computation
-- [x] `TxResult` component, pasted hook ABI support
+- [x] Danh sách ABI lỗi
+- [x] `decodeRevert` gỡ WrappedError và test
+- [x] Giải mã event Swap và tính biến động của người dùng
+- [x] Component `TxResult`, hỗ trợ dán ABI của hook
 
-## Success Criteria
+## Tiêu chí thành công
 
-- The phase 6 intentional hook revert is shown as the hook's custom error name both in simulation and when force-sent.
-- A successful fork swap shows the decoded Swap event with the same tick that phase 3 shows after refetch.
+- Lần hook cố ý revert ở phase 6 hiện đúng tên lỗi tùy chỉnh của hook, cả khi giả lập lẫn khi buộc gửi.
+- Một swap thành công trên fork hiện event Swap đã giải mã với cùng tick mà phase 3 hiện sau khi refetch.

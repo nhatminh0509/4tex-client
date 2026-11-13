@@ -1,63 +1,63 @@
 ---
 phase: 4
-title: "Phase 4: Swap execution"
+title: "Phase 4: Thực hiện swap"
 status: todo
 priority: P1
 effort: "1d"
 dependencies: [3]
 ---
 
-# Phase 4: Swap execution
+# Phase 4: Thực hiện swap
 
-## Overview
+## Tổng quan
 
-Quote with V4Quoter, handle approvals, encode the Universal Router `V4_SWAP` command for the selected pool, simulate it from the user's address, then send it.
+Báo giá bằng V4Quoter, xử lý approve, encode lệnh `V4_SWAP` của Universal Router cho pool đã chọn, giả lập từ địa chỉ của người dùng rồi mới gửi.
 
-## Requirements
+## Yêu cầu
 
-- [x] Form: direction (zeroForOne), mode (exact input / exact output), amount, slippage % (default 0.5), deadline minutes (default 20), hookData hex (default `0x`, validated as even-length hex). Show the input token balance.
-- [x] Quote: `simulateContract` on V4Quoter `quoteExactInputSingle` / `quoteExactOutputSingle` with `QuoteExactSingleParams (poolKey, zeroForOne, exactAmount, hookData)`. Debounce input; show quote, min received or max sent, and the quoter's gas estimate.
-- [x] Approvals for ERC20 input only, each shown as a step that hides when already satisfied:
-  1. `ERC20.allowance(user, permit2)` ≥ amount, else `approve(permit2, maxUint256)`.
-  2. `Permit2.allowance(user, token, router)` returns (amount uint160, expiration uint48, nonce uint48); if amount < needed or expired, `Permit2.approve(token, router, maxUint160, now + 30 days)`.
-- [x] Encoding (original Universal Router, pre-`minHopPriceX36` structs):
+- [x] Form: chiều swap (zeroForOne), chế độ (exact input / exact output), số lượng, slippage % (mặc định 0.5), thời hạn tính bằng phút (mặc định 20), hookData dạng hex (mặc định `0x`, kiểm tra là hex có độ dài chẵn). Hiện số dư token đầu vào.
+- [x] Báo giá: `simulateContract` trên V4Quoter `quoteExactInputSingle` / `quoteExactOutputSingle` với `QuoteExactSingleParams (poolKey, zeroForOne, exactAmount, hookData)`. Debounce ô nhập; hiện báo giá, lượng nhận tối thiểu hoặc lượng gửi tối đa, và ước tính gas của quoter.
+- [x] Approve chỉ cho đầu vào ERC20, mỗi bước hiện như một bước và ẩn đi khi đã đủ:
+  1. `ERC20.allowance(user, permit2)` ≥ số lượng, nếu không thì `approve(permit2, maxUint256)`.
+  2. `Permit2.allowance(user, token, router)` trả về (amount uint160, expiration uint48, nonce uint48); nếu amount nhỏ hơn cần hoặc đã hết hạn thì `Permit2.approve(token, router, maxUint160, now + 30 days)`.
+- [x] Encode (Universal Router bản gốc, struct trước `minHopPriceX36`):
   - Exact input: actions `0x06 0x0c 0x0f`; params `[ExactInputSingleParams(poolKey, zeroForOne, amountIn, amountOutMinimum, hookData), (currencyIn, amountIn), (currencyOut, amountOutMinimum)]`.
   - Exact output: actions `0x08 0x0c 0x0f`; params `[ExactOutputSingleParams(poolKey, zeroForOne, amountOut, amountInMaximum, hookData), (currencyIn, amountInMaximum), (currencyOut, amountOut)]`.
-  - V4_SWAP input = `abi.encode(bytes actions, bytes[] params)`. Commands = `0x10`; when input is native ETH and mode is exact output, commands = `0x10 0x04` with SWEEP input `abi.encode(address token = 0, address recipient = connected address, uint256 amountMin = 0)` so leftover ETH returns to the user.
-  - Call `execute(bytes commands, bytes[] inputs, uint256 deadline)` with `value` = amountIn (exact in) or amountInMaximum (exact out) when input is native, else 0.
-- [x] Pre-send: `simulateContract` of `execute` with `account` = connected address. Block the Swap button on failure and pass the error to phase 5's decoder. Note in the UI that the quote came from the Quoter as `msg.sender`, so a sender-dependent hook may quote differently than the simulation.
-- [x] After the receipt, call pool-state `refetch` and hand the receipt to phase 5.
-- [x] Exact output underfill: <!-- Updated: review 2026-11-13 - assumption corrected --> no extra check is needed. `TAKE_ALL(currencyOut, amountOut)` reverts with `V4TooLittleReceived` when the credit is short (V4Router at commit 2827167), so an underfilled exact-output swap reverts on the original router. The planned warning was removed.
-- [x] Native input always appends SWEEP (not only for exact output), so ETH the swap did not use never stays in the router.
-- [x] When the Quoter reverts, the user can enter the limit by hand; Quoter errors (`UnexpectedRevertBytes`, `NotEnoughLiquidity`) are decoded and unwrapped.
+  - Input của V4_SWAP = `abi.encode(bytes actions, bytes[] params)`. Commands = `0x10`; khi đầu vào là ETH native và chế độ là exact output thì commands = `0x10 0x04` với input của SWEEP là `abi.encode(address token = 0, address recipient = địa chỉ đã kết nối, uint256 amountMin = 0)` để ETH thừa quay về người dùng.
+  - Gọi `execute(bytes commands, bytes[] inputs, uint256 deadline)` với `value` = amountIn (exact in) hoặc amountInMaximum (exact out) khi đầu vào là native, ngược lại là 0.
+- [x] Trước khi gửi: `simulateContract` của `execute` với `account` = địa chỉ đã kết nối. Chặn nút Swap khi thất bại và chuyển lỗi cho bộ giải mã của phase 5. Ghi chú trên giao diện rằng báo giá lấy từ Quoter với vai trò `msg.sender`, nên hook phụ thuộc vào người gọi có thể báo giá khác với kết quả giả lập.
+- [x] Sau khi có receipt, gọi `refetch` của trạng thái pool và chuyển receipt cho phase 5.
+- [x] Khớp thiếu của exact output: <!-- Updated: review 2026-11-13 - assumption corrected --> không cần kiểm tra thêm. `TAKE_ALL(currencyOut, amountOut)` revert với `V4TooLittleReceived` khi lượng nhận được thiếu (V4Router ở commit 2827167), nên swap exact output bị khớp thiếu sẽ revert trên router bản gốc. Cảnh báo đã định trước đó đã bị bỏ.
+- [x] Đầu vào native luôn thêm SWEEP (không chỉ với exact output), để ETH swap không dùng đến không bao giờ nằm lại trong router.
+- [x] Khi Quoter revert, người dùng có thể nhập giới hạn thủ công; các lỗi của Quoter (`UnexpectedRevertBytes`, `NotEnoughLiquidity`) được giải mã và gỡ lớp bọc.
 
-## Files to Create
+## File cần tạo
 
-- `src/v4/router.ts` (Universal Router + Permit2 + Quoter ABI fragments, `encodeV4Swap`)
+- `src/v4/router.ts` (đoạn ABI Universal Router + Permit2 + Quoter, `encodeV4Swap`)
 - `src/v4/router.test.ts`
 - `src/hooks/use-quote.ts`, `src/hooks/use-approvals.ts`
 - `src/components/swap-form.tsx`
 
-## Implementation Steps
+## Các bước thực hiện
 
-1. Write `encodeV4Swap({ poolKey, zeroForOne, mode, amount, limit, hookData, nativeIn, recipient })` returning `{ commands, inputs, value }`. Keep action and command bytes as named constants with the source file in a comment.
-2. Unit test the encoder: decode its output with `decodeAbiParameters` and assert the action bytes, struct field order, and that SWEEP appears only for native exact output.
-3. Build `useQuote` with debounce and error surfacing.
-4. Build `useApprovals` returning the ordered list of pending approval steps.
-5. Build `SwapForm` combining the above with the simulate-then-send flow and `useWaitForTransactionReceipt`.
+1. Viết `encodeV4Swap({ poolKey, zeroForOne, mode, amount, limit, hookData, nativeIn, recipient })` trả về `{ commands, inputs, value }`. Giữ mã byte của action và command thành hằng số có tên, kèm file nguồn trong chú thích.
+2. Unit test bộ encode: giải mã đầu ra bằng `decodeAbiParameters` rồi kiểm tra mã byte action, thứ tự trường của struct, và SWEEP chỉ xuất hiện với exact output native.
+3. Dựng `useQuote` có debounce và hiện lỗi.
+4. Dựng `useApprovals` trả về danh sách có thứ tự các bước approve còn thiếu.
+5. Dựng `SwapForm` kết hợp các phần trên với luồng giả lập rồi mới gửi và `useWaitForTransactionReceipt`.
 
-## Todo
+## Việc cần làm
 
-- [x] `encodeV4Swap` and unit tests
-- [x] Quoter hook
-- [x] Approval steps (ERC20 to Permit2, Permit2 to router)
-- [x] Swap form with simulate, send, receipt, refetch
+- [x] `encodeV4Swap` và unit test
+- [x] Hook cho Quoter
+- [x] Các bước approve (ERC20 cho Permit2, Permit2 cho router)
+- [x] Form swap có giả lập, gửi, receipt, refetch
 
-## Success Criteria
+## Tiêu chí thành công
 
-- Unit tests pass for both modes and both native and ERC20 input.
-- The phase 6 fork test swaps succeed using exactly this encoder.
+- Unit test qua cho cả hai chế độ, với cả đầu vào native và ERC20.
+- Các swap trong test fork ở phase 6 thành công khi dùng đúng bộ encode này.
 
-## Stop condition
+## Điều kiện dừng
 
-If the fork simulation reverts in a way that points to struct layout (for example a decode failure inside the router), stop and compare with the router's deployed v4-periphery version rather than guessing a new layout.
+Nếu giả lập trên fork revert theo cách cho thấy lỗi layout struct (ví dụ lỗi giải mã bên trong router), hãy dừng lại và đối chiếu với phiên bản v4-periphery mà router đã deploy, không đoán một layout mới.

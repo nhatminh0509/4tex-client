@@ -1,6 +1,6 @@
 ---
-title: "Uniswap v2 and v3 single-pool swaps"
-description: "Extend the v4 single-pool swap page so a pasted v2 or v3 pool address is detected, verified against the official Uniswap factory and swapped through the original Universal Router."
+title: "Swap Uniswap v2 và v3 vào đúng một pool"
+description: "Mở rộng trang swap v4 để địa chỉ pool v2 hoặc v3 được dán vào sẽ được nhận diện, đối chiếu với factory chính thức của Uniswap và swap qua Universal Router bản gốc."
 status: completed
 priority: P1
 effort: 4d
@@ -10,89 +10,89 @@ blocks: []
 created: 2026-11-13
 ---
 
-# Uniswap v2 and v3 single-pool swaps
+# Swap Uniswap v2 và v3 vào đúng một pool
 
-## Overview
+## Tổng quan
 
-Extend the v4 single-pool swap page so a pasted v2 or v3 pool address is detected, verified against the official Uniswap factory and swapped through the original Universal Router. One input box takes either a 32-byte v4 PoolId or a 20-byte v2/v3 pool address. Approvals (Permit2), pre-send simulation, the swap card and the result panel are shared. Scope confirmed in the `ak-advise` session of 2026-11-13.
+Mở rộng trang swap v4 để địa chỉ pool v2 hoặc v3 được dán vào sẽ được nhận diện, đối chiếu với factory chính thức của Uniswap và swap qua Universal Router bản gốc. Một ô nhập duy nhất nhận PoolId v4 dài 32 byte hoặc địa chỉ pool v2/v3 dài 20 byte. Approve (Permit2), giả lập trước khi gửi, thẻ swap và khung kết quả dùng chung. Phạm vi đã được xác nhận trong buổi `ak-advise` ngày 2026-11-13.
 
-## Goals
+## Mục tiêu
 
-| # | Goal | Priority |
-|---|------|----------|
-| 1 | Swap into one exact official v2 or v3 pool, same flow as v4 | P1 |
-| 2 | Pay or receive native ETH (router wraps/unwraps) or use WETH directly on pools holding wrapped native | P1 |
-| 3 | Keep v4 behaviour and its fork tests unchanged | P1 |
+| # | Mục tiêu | Ưu tiên |
+|---|----------|---------|
+| 1 | Swap vào đúng một pool v2 hoặc v3 chính thức, cùng luồng với v4 | P1 |
+| 2 | Trả hoặc nhận ETH native (router tự wrap/unwrap) hoặc dùng WETH trực tiếp trên pool chứa token wrapped native | P1 |
+| 3 | Giữ nguyên hành vi của v4 và các test fork của nó | P1 |
 
-## Phases
+## Các phase
 
 | # | Phase | Status |
 |---|-------|--------|
-| 1 | [Router layout proof and chain table](./phase-01-start.md) | Pending |
-| 2 | [Pool detection and PoolRef](./phase-02-pool-detection-and-poolref.md) | Pending |
-| 3 | [State and quotes](./phase-03-state-and-quotes.md) | Pending |
-| 4 | [Swap encoding and native wrap](./phase-04-swap-encoding-and-native-wrap.md) | Pending |
-| 5 | [Results, errors and UI](./phase-05-results-errors-and-ui.md) | Pending |
-| 6 | [Fork tests, docs and review](./phase-06-fork-tests-docs-and-review.md) | Pending |
+| 1 | [Kiểm chứng layout router và bảng chain](./phase-01-start.md) | Pending |
+| 2 | [Nhận diện pool và PoolRef](./phase-02-pool-detection-and-poolref.md) | Pending |
+| 3 | [Trạng thái và báo giá](./phase-03-state-and-quotes.md) | Pending |
+| 4 | [Encode swap và wrap native](./phase-04-swap-encoding-and-native-wrap.md) | Pending |
+| 5 | [Kết quả, lỗi và giao diện](./phase-05-results-errors-and-ui.md) | Pending |
+| 6 | [Test fork, tài liệu và review](./phase-06-fork-tests-docs-and-review.md) | Pending |
 
-Phases run in order. Phase 1 is a gate: if the deployed router rejects the 5-field layout, stop and ask.
+Các phase chạy theo thứ tự. Phase 1 là điểm chặn: nếu router đã deploy từ chối layout 5 trường thì dừng lại và hỏi.
 
-## Decisions (confirmed with the user)
+## Các quyết định (đã xác nhận với người dùng)
 
-- Purpose: test the team's own v2/v3 pools, like v4.
-- Pool selection: paste-and-detect only (32 bytes = v4 PoolId, 20 bytes = v2/v3 pool address). No token-pair lookup for v2/v3.
-- Only pools from the official Uniswap v2/v3 factories; anything else is rejected.
-- Pools holding wrapped native: user chooses native (router wraps/unwraps) or the wrapped token directly.
-- Same original Universal Router as v4; no V2Router02/SwapRouter.
-- No plugin/registry layer: a `PoolRef` discriminated union and per-version modules (`src/v2`, `src/v3`, existing `src/v4`).
+- Mục đích: test các pool v2/v3 của chính team, giống v4.
+- Cách chọn pool: chỉ dán và tự nhận diện (32 byte = PoolId v4, 20 byte = địa chỉ pool v2/v3). Không tra pool v2/v3 theo cặp token.
+- Chỉ nhận pool từ các factory chính thức của Uniswap v2/v3; mọi thứ khác bị từ chối.
+- Pool chứa token wrapped native: người dùng chọn native (router wrap/unwrap) hoặc dùng token wrapped trực tiếp.
+- Dùng cùng Universal Router bản gốc như v4; không dùng V2Router02/SwapRouter.
+- Không có lớp plugin/registry: dùng union phân biệt `PoolRef` và các module theo từng version (`src/v2`, `src/v3`, `src/v4` có sẵn).
 
-## Verified facts (sources read on 2026-11-13)
+## Sự thật đã xác minh (nguồn đọc ngày 2026-11-13)
 
-- Universal Router `Dispatcher.sol` at commit 5aefc7e (Nov 2024, the original router's generation): `V3_SWAP_EXACT_IN/OUT` (0x00/0x01) and `V2_SWAP_EXACT_IN/OUT` (0x08/0x09) take 5 fields `(address recipient, uint256 amount, uint256 limit, path, bool payerIsUser)`. v3 path is packed `bytes`; v2 path is decoded with `toAddressArray(3)`, so it is ABI-encoded as `address[]`. `main` has since added a 6th `uint256[]` field; do not use it.
-- `WRAP_ETH` (0x0b) takes `(address recipient, uint256 amount)`; `UNWRAP_WETH` (0x0c) takes `(address recipient, uint256 amountMin)`; `SWEEP` (0x04) takes `(address token, address recipient, uint160 amountMin)`.
-- v2 deployments (`content/protocols/v2/deployments.mdx`): Mainnet, Sepolia, Unichain, Arbitrum, Avalanche, BNB, Base, Optimism, Polygon, Zora, World Chain, Monad, X Layer, MegaETH, Tempo, Robinhood Chain.
-- v3 deployments (`content/protocols/v3/deployments/*`): Arbitrum, Avalanche, Base, BNB, Celo, Ethereum, MegaETH, Monad, Optimism, Polygon, Robinhood Chain, Tempo, Unichain, World Chain, X Layer, Zora (plus testnets listed inside those pages). Each page lists UniswapV3Factory and QuoterV2.
-- Ink and Soneium have neither v2 nor v3 in the docs.
+- `Dispatcher.sol` của Universal Router ở commit 5aefc7e (tháng 11/2024, thế hệ của router bản gốc): `V3_SWAP_EXACT_IN/OUT` (0x00/0x01) và `V2_SWAP_EXACT_IN/OUT` (0x08/0x09) nhận 5 trường `(address recipient, uint256 amount, uint256 limit, path, bool payerIsUser)`. Path của v3 là `bytes` đóng gói; path của v2 được giải mã bằng `toAddressArray(3)`, nên được ABI-encode dưới dạng `address[]`. Nhánh `main` về sau đã thêm trường thứ 6 kiểu `uint256[]`; không dùng nó.
+- `WRAP_ETH` (0x0b) nhận `(address recipient, uint256 amount)`; `UNWRAP_WETH` (0x0c) nhận `(address recipient, uint256 amountMin)`; `SWEEP` (0x04) nhận `(address token, address recipient, uint160 amountMin)`.
+- Deployment v2 (`content/protocols/v2/deployments.mdx`): Mainnet, Sepolia, Unichain, Arbitrum, Avalanche, BNB, Base, Optimism, Polygon, Zora, World Chain, Monad, X Layer, MegaETH, Tempo, Robinhood Chain.
+- Deployment v3 (`content/protocols/v3/deployments/*`): Arbitrum, Avalanche, Base, BNB, Celo, Ethereum, MegaETH, Monad, Optimism, Polygon, Robinhood Chain, Tempo, Unichain, World Chain, X Layer, Zora (cùng các testnet được liệt kê trong các trang đó). Mỗi trang liệt kê UniswapV3Factory và QuoterV2.
+- Ink và Soneium không có v2 lẫn v3 trong tài liệu.
 
-## Extension trace
+## Phân tích khả năng mở rộng
 
-The shared boundary is "a selected pool the swap card can quote and swap". Contract kept stable: `PoolRef` (version, chainId, pool identifier, token0/token1 info, fee label) plus four per-version functions (detect, readState, quote, encodeSwap). Adding v2/v3 changes detection, state, quote and encode; approvals, simulation, the result panel shell and wallet code stay as they are. Phase 6 proves the claim by running the unchanged v4 fork tests next to the new v2/v3 ones.
+Ranh giới dùng chung là "một pool đã chọn mà thẻ swap có thể báo giá và swap". Hợp đồng giữ ổn định: `PoolRef` (version, chainId, định danh pool, thông tin token0/token1, nhãn phí) cùng bốn hàm theo từng version (detect, readState, quote, encodeSwap). Việc thêm v2/v3 chỉ đổi phần nhận diện, trạng thái, báo giá và encode; approve, giả lập, khung vỏ của panel kết quả và mã ví giữ nguyên. Phase 6 chứng minh điều này bằng cách chạy các test fork v4 không đổi cạnh các test v2/v3 mới.
 
-## Out of scope
+## Ngoài phạm vi
 
-Forked DEX factories (PancakeSwap, Sushi, custom), multi-hop or routing, liquidity management, choosing v2/v3 pools by token pair, fee-on-transfer tokens.
+Các bản fork của DEX (PancakeSwap, Sushi, factory tự dựng), multi-hop hoặc định tuyến, quản lý thanh khoản, chọn pool v2/v3 theo cặp token, token thu phí khi chuyển (fee-on-transfer).
 
-## Success Criteria
+## Tiêu chí thành công
 
-- [ ] Phase 1 fork spike: real v2 and v3 swaps on a Base fork succeed with the 5-field layout.
-- [ ] Pasting the Base WETH/USDC v3 0.05% pool shows `v3` and `0.05%`; pasting a v2 pair shows `v2` and `0.3%`; pasting an ERC20 or non-factory address is rejected with a clear message.
-- [ ] `npm run test:fork` passes the 6 existing v4 tests plus at least 6 new v2/v3 tests.
-- [ ] `npm test`, `npm run typecheck`, `npm run build` pass.
+- [ ] Spike ở phase 1 trên fork: các swap v2 và v3 thật trên fork Base thành công với layout 5 trường.
+- [ ] Dán pool v3 WETH/USDC 0.05% của Base hiện `v3` và `0.05%`; dán một pair v2 hiện `v2` và `0.3%`; dán một ERC20 hoặc địa chỉ không thuộc factory thì bị từ chối kèm thông báo rõ ràng.
+- [ ] `npm run test:fork` qua 6 test v4 hiện có cùng ít nhất 6 test v2/v3 mới.
+- [ ] `npm test`, `npm run typecheck`, `npm run build` qua.
 
-## Implementation notes (2026-11-13)
+## Ghi chú triển khai (2026-11-13)
 
-- Phase 1 gate passed: hand-built 5-field V3 and V2 swaps succeeded through the original router on a Base fork (`tests/fork/v2-v3-layout.fork.test.ts`).
-- v3 is on 20 of the 22 chains, not 16: the Arbitrum, Base, Ethereum and Unichain v3 pages also list their Sepolia testnets.
-- `wrappedNative` was read from `PositionManager.WETH9()` on all 22 chains. Celo (CELO is already an ERC20) and Tempo (native `USD`) get `nativeWrap: false`.
-- Per-version code lives in `src/pools/swap.ts` (state, quote, router plan, Swap events) and `src/pools/pool-ref.ts` (PoolRef, detection) rather than separate state/quote/result files per phase; `src/v4/router.ts` now builds on `src/router/commands.ts` with byte-identical output (its unit tests unchanged).
-- Native wrap with payNative always appends `UNWRAP_WETH(MSG_SENDER, 0)` (exact input too), so no wrapped native can stay in the router.
-- v2 exact output can deliver slightly more than requested (the router's V2 module recomputes output from the pair balance); the fork test asserts at least the requested amount.
-- The non-factory rejection test deploys `test-fork/src/FakeV3Pool.sol` on the fork.
+- Điểm chặn ở phase 1 đã qua: các swap V3 và V2 5 trường dựng tay thành công qua router bản gốc trên fork Base (`tests/fork/v2-v3-layout.fork.test.ts`).
+- v3 có trên 20 trong 22 chain, không phải 16: các trang v3 của Arbitrum, Base, Ethereum và Unichain cũng liệt kê testnet Sepolia của chúng.
+- `wrappedNative` được đọc từ `PositionManager.WETH9()` trên cả 22 chain. Celo (CELO vốn đã là ERC20) và Tempo (native là `USD`) được đặt `nativeWrap: false`.
+- Mã theo từng version nằm trong `src/pools/swap.ts` (trạng thái, báo giá, kế hoạch router, event Swap) và `src/pools/pool-ref.ts` (PoolRef, nhận diện) thay vì các file trạng thái/báo giá/kết quả riêng cho từng phase; `src/v4/router.ts` giờ dựa trên `src/router/commands.ts` với đầu ra giống hệt từng byte (unit test của nó không đổi).
+- Wrap native với payNative luôn thêm `UNWRAP_WETH(MSG_SENDER, 0)` (cả exact input), nên không có wrapped native nào nằm lại trong router.
+- Exact output của v2 có thể giao nhiều hơn một chút so với yêu cầu (module V2 của router tính lại đầu ra từ số dư của pair); test fork khẳng định nhận ít nhất đúng lượng yêu cầu.
+- Test từ chối pool không thuộc factory deploy `test-fork/src/FakeV3Pool.sol` lên fork.
 
-## Implementation review (2026-11-13)
+## Review khi triển khai (2026-11-13)
 
-Independent review: `plans/reports/code-reviewer-261113-1200-v2-v3-review.md`. Swap logic, native wrap/unwrap, factory verification, quote math and v4 byte-identical output were confirmed correct. Fixed: on Sepolia the router's v2 factory differs from the one in Uniswap's docs, so a docs-factory pair would be quoted but swapped in another pair; v2 is now not offered on Sepolia (15 v2 chains, v3 unchanged at 20). Also fixed: stale "v4 only" intro text, duplicated swappable check, Tempo/Celo `wrappedNative` comment. Not changed: two fork paths are not covered (v2 pay-native, exact-input receive-native; reviewed by reading only); a hand-entered limit keeps its text when direction or mode flips; v2/v3 recent-pool entries would break a rollback to the previous build.
+Review độc lập: `plans/reports/code-reviewer-261113-1200-v2-v3-review.md`. Logic swap, wrap/unwrap native, kiểm tra factory, toán báo giá và đầu ra v4 giống hệt từng byte đều được xác nhận là đúng. Đã sửa: trên Sepolia, factory v2 của router khác với factory trong tài liệu Uniswap, nên một pair theo factory trong tài liệu sẽ được báo giá nhưng lại swap vào pair khác; v2 giờ không còn được cung cấp trên Sepolia (15 chain có v2, v3 không đổi ở mức 20). Cũng đã sửa: chữ giới thiệu còn ghi "chỉ v4", phần kiểm tra swappable bị lặp, chú thích `wrappedNative` của Tempo/Celo. Không đổi: hai đường chưa có test fork (v2 trả bằng native, exact input nhận native; chỉ mới đọc code để kiểm tra); giới hạn nhập tay giữ nguyên chữ khi đổi chiều hoặc chế độ; các mục pool gần đây của v2/v3 sẽ làm hỏng nếu quay lại bản build trước.
 
-**Decision for the user:** to restore v2 on Sepolia, set `v2Factory` to the router's own factory (`0xB7f907f7A9eBC822a80BD25E224be42Ce0A698A0`, matches upstream `DeploySepolia.s.sol`) instead of the docs address; this departs from "addresses from Uniswap docs".
+**Quyết định dành cho người dùng:** để bật lại v2 trên Sepolia, đặt `v2Factory` thành factory của chính router (`0xB7f907f7A9eBC822a80BD25E224be42Ce0A698A0`, khớp với `DeploySepolia.s.sol` ở upstream) thay vì địa chỉ trong tài liệu; cách này lệch khỏi quy tắc "địa chỉ lấy từ tài liệu Uniswap".
 
-## Validation Log
+## Nhật ký kiểm định
 
-### Session 1 (2026-11-13)
+### Phiên 1 (2026-11-13)
 
-- Verified: 5-field V2/V3 router layout and v2 `address[]` path at commit 5aefc7e; WRAP_ETH/UNWRAP_WETH/SWEEP inputs; v2/v3 deployment chain lists and v3 factory/QuoterV2 per chain from Uniswap docs.
-- Unverified until phase 1 runs: that the deployed original router on Base accepts that layout (the phase 1 spike is the gate), and `WETH9()` on Robinhood Chain and Tempo.
-- No open decisions: purpose, paste-and-detect, official factory only and native/wrapped choice were confirmed by the user in the advise session, so no extra questions were asked.
+- Đã xác minh: layout router V2/V3 5 trường và path `address[]` của v2 ở commit 5aefc7e; input của WRAP_ETH/UNWRAP_WETH/SWEEP; danh sách chain deployment v2/v3 và factory/QuoterV2 của v3 theo từng chain từ tài liệu Uniswap.
+- Chưa xác minh cho đến khi chạy phase 1: router bản gốc đã deploy trên Base có nhận layout đó hay không (spike ở phase 1 là điểm chặn), và `WETH9()` trên Robinhood Chain và Tempo.
+- Không còn quyết định mở: mục đích, dán và tự nhận diện, chỉ factory chính thức và lựa chọn native/wrapped đều đã được người dùng xác nhận trong buổi advise, nên không hỏi thêm câu nào.
 
-## Open items
+## Việc còn mở
 
-- Fee-on-transfer tokens are out of scope; a team token with a transfer tax may fail exact-output swaps or receive less on exact input.
+- Token fee-on-transfer nằm ngoài phạm vi; một token của team có thuế chuyển có thể làm exact output thất bại hoặc nhận ít hơn với exact input.

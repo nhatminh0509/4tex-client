@@ -1,25 +1,25 @@
 ---
-title: Implemented Uniswap v2 and v3 single-pool swaps
+title: Triển khai swap Uniswap v2 và v3 vào đúng một pool
 date: 2026-11-13
-summary: "v2/v3 swaps work on Base fork; review found Sepolia v2 factory mismatch, v2 disabled there"
+summary: "Swap v2/v3 chạy trên fork Base; review thấy factory v2 trên Sepolia không khớp, đã tắt v2 ở đó"
 ---
 
-# Implemented Uniswap v2 and v3 single-pool swaps
+# Triển khai swap Uniswap v2 và v3 vào đúng một pool
 
-## What happened
+## Đã làm gì
 
-Implemented `plans/261113-0431-v2-v3-single-pool-swaps`. Pasting a 20-byte address detects a v2 or v3 pool, verifies it against the official factory, and swaps through the original Universal Router, with a native/wrapped toggle. 40 unit tests, 15 Base-fork tests and the build pass.
+Triển khai `plans/261113-0431-v2-v3-single-pool-swaps`. Dán một địa chỉ 20 byte thì trang nhận diện pool v2 hoặc v3, đối chiếu với factory chính thức, và swap qua Universal Router bản gốc, kèm nút chuyển native/wrapped. 40 unit test, 15 test fork Base và bản build đều qua.
 
-## Findings
+## Phát hiện
 
-- The original router accepts the 5-field V2/V3 inputs, proven by real swaps on a Base fork before any UI was built.
-- Exact-output v2 can deliver slightly more than requested because the router's v2 module recomputes output from the pair balance.
-- v3 is on 20 chains, not 16: some v3 doc pages also list a Sepolia column.
-- The Sepolia router uses a different v2 factory than Uniswap's docs list. Pasting a docs-factory pair would show its quote but swap in another pair. v2 is disabled on Sepolia until the user chooses the router's factory.
-- Fork-test funding: anvil default accounts carry EIP-7702 sweepers on Base, so tests use a fresh account.
+- Router bản gốc nhận input V2/V3 5 trường, đã được chứng minh bằng các swap thật trên fork Base trước khi làm bất kỳ giao diện nào.
+- Exact output của v2 có thể giao nhiều hơn một chút so với yêu cầu vì module v2 của router tính lại đầu ra từ số dư của pair.
+- v3 có trên 20 chain, không phải 16: một số trang tài liệu v3 cũng liệt kê một cột Sepolia.
+- Router trên Sepolia dùng factory v2 khác với địa chỉ trong tài liệu Uniswap. Dán một pair theo factory trong tài liệu sẽ hiện báo giá của nó nhưng lại swap vào pair khác. v2 bị tắt trên Sepolia cho đến khi người dùng chọn dùng factory của router.
+- Cấp tiền cho test fork: các tài khoản mặc định của anvil mang sweeper EIP-7702 trên Base, nên các test dùng một tài khoản mới tạo.
 
-## Next steps
+## Bước tiếp theo
 
-Decide whether to enable v2 on Sepolia with the router's factory. Cover v2 pay-native and exact-input receive-native on the fork. Nothing from this work is committed yet.
+Quyết định có bật lại v2 trên Sepolia bằng factory của router hay không. Bổ sung test fork cho v2 trả bằng native và exact input nhận native. Hiện chưa có gì của đợt này được commit.
 
-> Historical work record — not durable authority. Prefer docs/specs/ADRs for current decisions.
+> Ghi chép lịch sử của công việc, không phải căn cứ lâu dài. Với các quyết định hiện tại hãy ưu tiên tài liệu, spec hoặc ADR.

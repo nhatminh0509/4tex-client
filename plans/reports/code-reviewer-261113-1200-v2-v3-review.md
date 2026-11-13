@@ -1,94 +1,94 @@
-# Code Review: Uniswap v2/v3 single-pool swaps
+# Review code: swap Uniswap v2/v3 vào đúng một pool
 
-Date: 2026-11-13. Branch `feat/v4-single-pool-swap-page`, uncommitted tree. Plan: `plans/261113-0431-v2-v3-single-pool-swaps/`.
+Ngày: 2026-11-13. Nhánh `feat/v4-single-pool-swap-page`, cây làm việc chưa commit. Plan: `plans/261113-0431-v2-v3-single-pool-swaps/`.
 
-## Scope
-- New: `src/pools/{pool-ref,swap}.ts`, `src/v2/*`, `src/v3/*`, `src/router/commands.ts`, `tests/fork/v2-v3*.ts`, `test-fork/src/FakeV3Pool.sol`
-- Modified: `src/v4/{chains,router,execute,errors,quote}.ts`, `src/components/*`, `src/hooks/use-quote.ts`, `src/lib/recent-pools.ts`, `src/App.tsx`, `tests/fork/setup-fork.ts`
-- Checks I ran: `vitest` 40/40 pass, `tsc --noEmit` clean. There is no ESLint config, so lint was not run. Fork tests were not re-run; the coordinator's 15/15 result is accepted as given.
-- Extra checks against live chains:
-  - Compared the deployed original Universal Router bytecode on every v2/v3 chain with the configured factories and wrappedNative. The router stores these as immutables, which appear inline in the bytecode.
-  - Checked the v2 pair init code hash against `allPairs(0)` on all 16 v2 chains.
-  - Checked `QuoterV2.factory()` and `WETH9()` on all 20 v3 chains.
-  - Ran an old-vs-new `encodeV4Swap` byte comparison over 16 cases.
+## Phạm vi
+- Mới: `src/pools/{pool-ref,swap}.ts`, `src/v2/*`, `src/v3/*`, `src/router/commands.ts`, `tests/fork/v2-v3*.ts`, `test-fork/src/FakeV3Pool.sol`
+- Đã sửa: `src/v4/{chains,router,execute,errors,quote}.ts`, `src/components/*`, `src/hooks/use-quote.ts`, `src/lib/recent-pools.ts`, `src/App.tsx`, `tests/fork/setup-fork.ts`
+- Các kiểm tra đã chạy: `vitest` 40/40 qua, `tsc --noEmit` sạch. Dự án chưa có cấu hình ESLint nên không chạy lint. Test fork không được chạy lại; kết quả 15/15 của bên điều phối được chấp nhận như đã báo.
+- Kiểm tra thêm trên các chain thật:
+  - So sánh bytecode Universal Router bản gốc đã deploy trên mọi chain v2/v3 với các factory và wrappedNative đã cấu hình. Router lưu các giá trị này dạng immutable, nằm trực tiếp trong bytecode.
+  - Kiểm tra init code hash của pair v2 bằng `allPairs(0)` trên cả 16 chain v2.
+  - Kiểm tra `QuoterV2.factory()` và `WETH9()` trên cả 20 chain v3.
+  - Chạy so sánh từng byte giữa `encodeV4Swap` cũ và mới trên 16 trường hợp.
 
-## Overall Assessment
-The command sequences, value handling, native wrap/unwrap, Permit2 approvals, Swap event signs and v2 math are correct. v4 encoding is byte-identical. One real defect: the chain table on Sepolia does not match what the router actually uses. The rest are low-severity items.
+## Đánh giá chung
+Các chuỗi lệnh, cách xử lý value, wrap/unwrap native, approve Permit2, dấu của event Swap và toán v2 đều đúng. Encode v4 giống hệt từng byte. Có một lỗi thật: bảng chain trên Sepolia không khớp với thứ router thực sự dùng. Phần còn lại là các mục mức độ thấp.
 
-## Critical Issues
-None.
+## Lỗi nghiêm trọng
+Không có.
 
-## High Priority
+## Ưu tiên cao
 
-### H1. Sepolia v2 factory differs from the factory the router uses, so swaps go to a different pair
-- `src/v4/chains.ts` (sepolia entry) sets `v2Factory: '0xF62c03E08ada871A0bEb309762E260a7a6a880E6'`. This is the factory from the docs, and `detectPool` (`src/pools/pool-ref.ts:93-95`) checks pasted pairs against it.
-- The original router on Sepolia (`0x3A9D48AB…F98b`) has `0xB7f907f7A9eBC822a80BD25E224be42Ce0A698A0` baked in as its v2 factory. I confirmed this from the on-chain bytecode, and it matches `script/deployParameters/DeploySepolia.s.sol` upstream. `0xF62c03…` does not appear in the router code. Both factories are live (18667 and 1091 pairs).
-- What goes wrong: a user pastes a v2 pair from `0xF62c03…`. The UI shows that pair's reserves and quote. The router then computes the pair address from `0xB7f907…`:
-  - If that factory has a pair for the same tokens, the swap executes there. It is a different pool at a different price, so this breaks the app's promise that every swap goes to exactly this pool.
-  - `poolSwapEvents` filters by `ref.id` (`src/pools/swap.ts:113`), so the result panel shows no Swap event for what was in fact a successful swap.
-  - If `0xB7f907…` has no such pair, the call reverts in simulation.
-- Loss is limited by the slippage limit taken from the wrong pool's quote. It is unlimited only if the user enters a manual minimum of 0.
-- All other chains match: v2 and v3 factories are in the router bytecode, the standard pair hash checks out on all 16 v2 chains, and every QuoterV2's factory matches.
-- Fix options (this conflicts with the user's "official factory only" decision, so the user must choose):
-  - (a) Set Sepolia `v2Factory` to `0xB7f907f7…`, the factory the router uses.
-  - (b) Remove v2 on Sepolia.
-- In either case, update the pinned list in `src/v4/chains.test.ts`. Also add a checked-in note or script that verifies the configured factories appear in the router bytecode. The docs table alone proved insufficient.
+### H1. Factory v2 trên Sepolia khác với factory mà router dùng, nên swap đi vào một pair khác
+- `src/v4/chains.ts` (mục sepolia) đặt `v2Factory: '0xF62c03E08ada871A0bEb309762E260a7a6a880E6'`. Đây là factory trong tài liệu, và `detectPool` (`src/pools/pool-ref.ts:93-95`) kiểm tra các pair được dán theo nó.
+- Router bản gốc trên Sepolia (`0x3A9D48AB…F98b`) có `0xB7f907f7A9eBC822a80BD25E224be42Ce0A698A0` được nướng sẵn làm factory v2 của nó. Mình xác nhận điều này từ bytecode on-chain, và nó khớp với `script/deployParameters/DeploySepolia.s.sol` ở upstream. `0xF62c03…` không xuất hiện trong mã router. Cả hai factory đều đang hoạt động (18667 và 1091 pair).
+- Điều gì sai: người dùng dán một pair v2 từ `0xF62c03…`. Giao diện hiện reserve và báo giá của pair đó. Router sau đó tính địa chỉ pair từ `0xB7f907…`:
+  - Nếu factory đó có pair cho cùng cặp token, swap được thực thi ở đó. Đó là một pool khác với giá khác, phá vỡ cam kết của ứng dụng rằng mọi swap đi vào đúng pool này.
+  - `poolSwapEvents` lọc theo `ref.id` (`src/pools/swap.ts:113`), nên khung kết quả không hiện event Swap nào cho một swap vốn thành công.
+  - Nếu `0xB7f907…` không có pair đó, lệnh gọi revert ở bước giả lập.
+- Mức thiệt hại bị giới hạn bởi giới hạn slippage lấy từ báo giá của pool sai. Chỉ không giới hạn nếu người dùng nhập tay mức tối thiểu bằng 0.
+- Mọi chain khác đều khớp: factory v2 và v3 có trong bytecode router, hash pair chuẩn khớp trên cả 16 chain v2, và factory của mọi QuoterV2 đều khớp.
+- Các hướng sửa (xung đột với quyết định "chỉ factory chính thức" của người dùng, nên người dùng phải chọn):
+  - (a) Đặt `v2Factory` của Sepolia thành `0xB7f907f7…`, factory mà router dùng.
+  - (b) Bỏ v2 trên Sepolia.
+- Dù chọn cách nào cũng phải cập nhật danh sách ghim trong `src/v4/chains.test.ts`. Nên thêm ghi chú hoặc script được commit để kiểm tra các factory đã cấu hình có xuất hiện trong bytecode router. Chỉ dựa vào bảng trong tài liệu đã được chứng minh là không đủ.
 
-## Medium Priority
+## Ưu tiên trung bình
 
-### M1. Tempo `wrappedNative` is the router's UnsupportedProtocol placeholder, not a token
-- `src/v4/chains.ts` (tempo) sets `wrappedNative: '0xBbBcC62853a5fA27b93d6Bab3E6F7ce841E25Df2'`. Upstream `DeployTempo.s.sol` has `weth9: UNSUPPORTED_PROTOCOL` with `unsupported = 0xBbBcC628…`, so `PositionManager.WETH9()` returned the placeholder contract.
-- This is harmless today: `nativeWrap: false` makes `canUseNative` return false, and no pool can hold that address.
-- However, the type doc in `V4Contracts` ("Token the Universal Router wraps native currency into") is false for Tempo. Celo is similar: QuoterV2.WETH9() is zero there.
-- Fix: comment the Tempo entry, or make `wrappedNative` optional when `nativeWrap === false`, so that nobody later removes the `nativeWrap` flag trusting this value.
+### M1. `wrappedNative` của Tempo là contract giữ chỗ UnsupportedProtocol của router, không phải token
+- `src/v4/chains.ts` (tempo) đặt `wrappedNative: '0xBbBcC62853a5fA27b93d6Bab3E6F7ce841E25Df2'`. `DeployTempo.s.sol` ở upstream có `weth9: UNSUPPORTED_PROTOCOL` với `unsupported = 0xBbBcC628…`, nên `PositionManager.WETH9()` trả về contract giữ chỗ.
+- Hiện chưa gây hại: `nativeWrap: false` khiến `canUseNative` trả về false, và không pool nào có thể chứa địa chỉ đó.
+- Tuy nhiên chú thích kiểu của `V4Contracts` ("Token the Universal Router wraps native currency into") là sai với Tempo. Celo cũng tương tự: QuoterV2.WETH9() trả về địa chỉ không ở đó.
+- Cách sửa: chú thích mục Tempo, hoặc để `wrappedNative` là tùy chọn khi `nativeWrap === false`, để về sau không ai bỏ cờ `nativeWrap` vì tin vào giá trị này.
 
-### M2. Fork tests do not cover v2 pay-native or v3 exact-input receive-native
-- `tests/fork/v2-v3.fork.test.ts` covers:
-  - v3: ETH→USDC exactIn and exactOut (pay native), USDC→ETH exactOut (receive native)
-  - v2: WETH exactIn via Permit2, USDC→ETH exactOut (receive native)
-- Not covered:
-  - v2 with `payerIsUser=false` (pay native, exactIn and exactOut). This path is new; the router's v2 exact-output pays from its own balance.
-  - The receive-native case where the unwrap minimum is the slippage-adjusted `limit` rather than the exact amount (exactIn with receiveNative, both versions).
-- Code reading says these are correct (`src/pools/swap.ts:90-105`), but the plan's goal 2 claims both directions. Add 2 fork cases.
+### M2. Test fork không bao phủ v2 trả bằng native hay v3 exact input nhận native
+- `tests/fork/v2-v3.fork.test.ts` bao phủ:
+  - v3: ETH→USDC exactIn và exactOut (trả bằng native), USDC→ETH exactOut (nhận native)
+  - v2: WETH exactIn qua Permit2, USDC→ETH exactOut (nhận native)
+- Chưa bao phủ:
+  - v2 với `payerIsUser=false` (trả bằng native, exactIn và exactOut). Đường này là mới; exact output của v2 trong router trả từ số dư của chính nó.
+  - Trường hợp nhận native mà mức unwrap tối thiểu là `limit` đã điều chỉnh slippage chứ không phải lượng chính xác (exactIn với receiveNative, cả hai version).
+- Đọc code thấy các đường này đúng (`src/pools/swap.ts:90-105`), nhưng mục tiêu 2 của plan khẳng định cả hai chiều. Nên thêm 2 test fork.
 
-## Low Priority
-- L1. `src/App.tsx:35-36`: the intro still says "Swap on one exact v4 pool… Pick a pool by ID or key". It should mention pasting a v2/v3 pool address.
-- L2. `src/components/pool-state.tsx` `notSwappable` duplicates `isSwappable` (`src/pools/swap.ts:30`). Use `!isSwappable(state)`.
+## Ưu tiên thấp
+- L1. `src/App.tsx:35-36`: phần giới thiệu vẫn ghi "Swap on one exact v4 pool… Pick a pool by ID or key". Cần nhắc đến việc dán địa chỉ pool v2/v3.
+- L2. `notSwappable` trong `src/components/pool-state.tsx` trùng với `isSwappable` (`src/pools/swap.ts:30`). Dùng `!isSwappable(state)`.
 - L3. `src/lib/recent-pools.ts`:
-  - The storage key stays `v4-recent-pools:*`, and v2/v3 entries have no `key`. Rolling back to the previous build would make `poolIdOf(p.key)` throw on those entries; this is only a rollback concern.
-  - Old entries load correctly: the filter keeps `key`-only items, `recentPoolId` dedupes them consistently with new v4 entries (both use `JSON.stringify(key)`), and `load(p)` routes `key` to `fromKey`.
-- L4. Pre-existing, not a regression, noted because it affects the limit used for the wrong side: `src/components/swap-form.tsx:104` re-parses `manualLimitText` after a mode flip or direction flip. A "maximum sent" value typed for exactOut then becomes "minimum received" in another token's decimals. This applies only when the quote failed. It existed in the v4 version; for v2/v3 it matters only on QuoterV2 or v2-liquidity errors. Consider clearing `manualLimitText` in `flip`/`edit` when the mode changes.
+  - Khóa lưu trữ vẫn là `v4-recent-pools:*`, và các mục v2/v3 không có `key`. Quay lại bản build trước sẽ khiến `poolIdOf(p.key)` ném lỗi trên các mục đó; chỉ là vấn đề khi rollback.
+  - Các mục cũ vẫn tải đúng: bộ lọc giữ các mục chỉ có `key`, `recentPoolId` loại trùng chúng nhất quán với các mục v4 mới (cả hai đều dùng `JSON.stringify(key)`), và `load(p)` chuyển `key` sang `fromKey`.
+- L4. Đã có từ trước, không phải hồi quy, nêu ra vì nó ảnh hưởng đến giới hạn dùng cho sai phía: `src/components/swap-form.tsx:104` phân tích lại `manualLimitText` sau khi đổi chế độ hoặc đổi chiều. Giá trị "maximum sent" nhập cho exactOut sẽ trở thành "minimum received" với số thập phân của token khác. Chỉ áp dụng khi báo giá thất bại. Lỗi này đã có ở bản v4; với v2/v3 chỉ đáng kể khi QuoterV2 hoặc thanh khoản v2 báo lỗi. Nên xóa `manualLimitText` trong `flip`/`edit` khi chế độ đổi.
 
-## Verified correct (claims I checked, not padding)
-- **Value and WRAP:** `value > 0` only when `payNative`, and then `WRAP_ETH(ADDRESS_THIS, maxIn)` is always the first command, with value equal to the wrapped amount (`swap.ts:99,105`). `payNative` requires v2/v3, `nativeWrap !== false`, and the pool-side input token equal to wrappedNative (`swap.ts:124-126`). The v4 path never sets it.
-- **Router balances:**
-  - Pay native: `payerIsUser=false`, then `UNWRAP_WETH(MSG_SENDER, 0)` returns leftovers from exactOut or a partial v3 exactIn.
-  - Receive native: recipient `ADDRESS_THIS`, then `UNWRAP_WETH(MSG_SENDER, minOut)`; for exactOut `minOut` is the requested amount. v2 exactOut over-delivery is fully unwrapped.
-  - Both-native is rejected.
-- **UI wiring:**
-  - `currencyIn` is zero when paying native, so balance uses `getBalance`, approvals return `[]`, and the balance blocker compares against `maxIn`, which equals the wrapped value.
-  - When `useNative` is false, the pool's WETH goes through Permit2 with `payerIsUser=true`.
-  - The single `useNative` state cannot produce a mismatched pay/receive combination, because only one side can be WETH.
-  - Quotes are keyed by `version|id|zeroForOne|mode|amount` and filtered to the current inputs (`use-quote.ts:45`). Toggling native does not change amounts or decimals on any chain where it is allowed (all have 18/18).
-- **Factory gate:** a fake contract only passes if `getPool(t0,t1,fee)` / `getPair(t0,t1)` returns its own address. CREATE2 makes that impossible for a non-factory contract. Comparison is on checksummed addresses. Zero or mismatched results are rejected. Multicall3 is present on all 22 chains.
-- **Quotes:**
-  - v2 `getAmountOut`/`getAmountIn` match UniswapV2Library, including the +1 and the reserve guards.
-  - v3 QuoterV2 struct field order is right. Exact-output reverts on a partial fill, and the router's exact-output does the same (`V3InvalidAmountOut`).
-- **Swap events:** v3 negates pool-side signs; v2 uses `out - in`. Both match the v4 swapper-side convention, and the fork tests assert them.
-- **v4 regressions:**
-  - Old `encodeV4Swap` from HEAD and the new one produce byte-identical output: 16 cases covering native/ERC20, both directions, both modes, and with and without hookData.
-  - v4 fork test files are unchanged; `setup-fork.ts` is only refactored.
-  - Swap-form v4 currencies, balances and deltas resolve to the same addresses as before.
-- **Chains:** `nativeWrap=false` is set exactly on Celo (42220) and Tempo (4217). wrappedNative appears in the router bytecode on every v2/v3 chain.
+## Đã xác minh là đúng (các điều đã kiểm tra, không phải để lấp chỗ)
+- **Value và WRAP:** `value > 0` chỉ khi `payNative`, và khi đó `WRAP_ETH(ADDRESS_THIS, maxIn)` luôn là lệnh đầu tiên, với value bằng lượng được wrap (`swap.ts:99,105`). `payNative` yêu cầu v2/v3, `nativeWrap !== false`, và token đầu vào phía pool bằng wrappedNative (`swap.ts:124-126`). Đường v4 không bao giờ đặt nó.
+- **Số dư của router:**
+  - Trả bằng native: `payerIsUser=false`, sau đó `UNWRAP_WETH(MSG_SENDER, 0)` trả lại phần dư của exactOut hoặc exactIn v3 khớp một phần.
+  - Nhận native: người nhận là `ADDRESS_THIS`, sau đó `UNWRAP_WETH(MSG_SENDER, minOut)`; với exactOut thì `minOut` là lượng yêu cầu. Phần giao thừa của exactOut v2 được unwrap hết.
+  - Cả hai phía native bị từ chối.
+- **Nối giao diện:**
+  - `currencyIn` bằng không khi trả bằng native, nên số dư dùng `getBalance`, approve trả về `[]`, và điều kiện chặn số dư so với `maxIn`, bằng giá trị wrapped.
+  - Khi `useNative` là false, WETH của pool đi qua Permit2 với `payerIsUser=true`.
+  - Một state `useNative` duy nhất không thể tạo ra tổ hợp trả/nhận lệch nhau, vì chỉ một phía có thể là WETH.
+  - Báo giá được khóa theo `version|id|zeroForOne|mode|amount` và lọc theo dữ liệu nhập hiện tại (`use-quote.ts:45`). Bật tắt native không đổi số lượng hay số thập phân trên mọi chain cho phép nó (đều là 18/18).
+- **Cổng factory:** một contract giả chỉ qua được nếu `getPool(t0,t1,fee)` / `getPair(t0,t1)` trả về chính địa chỉ của nó. CREATE2 khiến điều đó không thể với contract không thuộc factory. So sánh trên địa chỉ đã checksum. Kết quả bằng không hoặc không khớp đều bị từ chối. Multicall3 có trên cả 22 chain.
+- **Báo giá:**
+  - `getAmountOut`/`getAmountIn` của v2 khớp UniswapV2Library, gồm cả phần +1 và các điều kiện chặn reserve.
+  - Thứ tự trường struct của QuoterV2 v3 đúng. Exact output revert khi khớp một phần, và exact output của router cũng vậy (`V3InvalidAmountOut`).
+- **Event Swap:** v3 đảo dấu tính từ phía pool; v2 dùng `out - in`. Cả hai khớp quy ước phía người swap của v4, và các test fork khẳng định điều đó.
+- **Hồi quy v4:**
+  - `encodeV4Swap` cũ ở HEAD và bản mới cho đầu ra giống hệt từng byte: 16 trường hợp gồm native/ERC20, hai chiều, hai chế độ, có và không có hookData.
+  - Các file test fork v4 không đổi; `setup-fork.ts` chỉ được tái cấu trúc.
+  - Tiền tệ, số dư và biến động trong form swap của v4 trỏ tới cùng các địa chỉ như trước.
+- **Chain:** `nativeWrap=false` được đặt đúng trên Celo (42220) và Tempo (4217). wrappedNative xuất hiện trong bytecode router trên mọi chain v2/v3.
 
-## Recommended Actions
-1. H1: fix the Sepolia v2 factory (or drop Sepolia v2) once the user decides, and update `chains.test.ts`.
-2. M2: add fork cases for v2 pay-native (exactIn and exactOut) and exactIn receive-native.
-3. M1: annotate or relax `wrappedNative` on Tempo and Celo.
-4. L1–L4 as convenient.
+## Hành động đề xuất
+1. H1: sửa factory v2 của Sepolia (hoặc bỏ v2 trên Sepolia) khi người dùng quyết định, và cập nhật `chains.test.ts`.
+2. M2: thêm test fork cho v2 trả bằng native (exactIn và exactOut) và exactIn nhận native.
+3. M1: chú thích hoặc nới lỏng `wrappedNative` trên Tempo và Celo.
+4. L1–L4 khi thuận tiện.
 
-## Metrics
-- Unit tests: 40/40. Typecheck: clean. Lint: not configured. Fork: 15/15 per coordinator (not re-run).
+## Số liệu
+- Unit test: 40/40. Typecheck: sạch. Lint: chưa cấu hình. Fork: 15/15 theo bên điều phối (không chạy lại).
 
-## Unresolved Questions
-- H1 needs a user decision: use the router's Sepolia v2 factory `0xB7f907…` (not listed in the docs), or drop v2 on Sepolia?
+## Câu hỏi chưa giải quyết
+- H1 cần người dùng quyết định: dùng factory v2 của router trên Sepolia `0xB7f907…` (không có trong tài liệu), hay bỏ v2 trên Sepolia?

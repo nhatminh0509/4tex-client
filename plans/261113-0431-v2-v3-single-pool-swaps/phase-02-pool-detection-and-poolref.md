@@ -1,52 +1,52 @@
 ---
 phase: 2
-title: "Phase 2: Pool detection and PoolRef"
+title: "Phase 2: Nhận diện pool và PoolRef"
 status: todo
 priority: P1
 effort: "6h"
 dependencies: [1]
 ---
 
-# Phase 2: Pool detection and PoolRef
+# Phase 2: Nhận diện pool và PoolRef
 
-## Overview
+## Tổng quan
 
-Replace the v4-only `SelectedPool` with a `PoolRef` union and detect what the pasted string is: a v4 PoolId, a v3 pool or a v2 pair, verified against the official factory.
+Thay `SelectedPool` chỉ dành cho v4 bằng union `PoolRef` và nhận diện chuỗi được dán là gì: PoolId v4, pool v3 hay pair v2, đã đối chiếu với factory chính thức.
 
-## Requirements
+## Yêu cầu
 
-- [x] `PoolRef = V4PoolRef | V3PoolRef | V2PoolRef` with shared fields `version`, `chainId`, `id` (PoolId hex for v4, pool address for v2/v3), `token0`, `token1` (TokenInfo), `feeLabel`, `source`; v4 keeps `key: PoolKey`; v3 adds `fee` and `tickSpacing`; v2 has a fixed fee of 3000 pips.
-- [x] Detection:
-  - 66-char hex → existing v4 lookup.
-  - 42-char hex → `multicall` with `allowFailure: true` of `token0()`, `token1()`, `fee()`, `tickSpacing()`, `getReserves()`. `fee`+`tickSpacing` succeed → v3; `getReserves` succeeds and `fee` fails → v2; otherwise reject "This address is not a Uniswap v2 or v3 pool".
-  - Factory check: v3 `getPool(token0, token1, fee)`, v2 `getPair(token0, token1)` must equal the pasted address (case-insensitive); else reject "This pool was not created by the official Uniswap v3 (or v2) factory on <chain>".
-  - Chain without that version's factory → reject "Uniswap v3 (or v2) is not deployed on <chain>".
-- [x] The Pool key tab stays v4-only and is labelled "v4 pool key".
-- [x] Recent pools store `{ version, id, label }` per chain and keep reading old v4 entries (`{ key }`) without crashing.
+- [x] `PoolRef = V4PoolRef | V3PoolRef | V2PoolRef` với các trường chung `version`, `chainId`, `id` (PoolId hex với v4, địa chỉ pool với v2/v3), `token0`, `token1` (TokenInfo), `feeLabel`, `source`; v4 giữ `key: PoolKey`; v3 thêm `fee` và `tickSpacing`; v2 có phí cố định 3000 pips.
+- [x] Nhận diện:
+  - Hex 66 ký tự → tra v4 như hiện có.
+  - Hex 42 ký tự → `multicall` với `allowFailure: true` gồm `token0()`, `token1()`, `fee()`, `tickSpacing()`, `getReserves()`. `fee` và `tickSpacing` thành công → v3; `getReserves` thành công còn `fee` thất bại → v2; còn lại thì từ chối "This address is not a Uniswap v2 or v3 pool".
+  - Kiểm tra factory: v3 `getPool(token0, token1, fee)`, v2 `getPair(token0, token1)` phải bằng địa chỉ được dán (không phân biệt hoa thường); nếu không thì từ chối "This pool was not created by the official Uniswap v3 (or v2) factory on <chain>".
+  - Chain không có factory của version đó → từ chối "Uniswap v3 (or v2) is not deployed on <chain>".
+- [x] Tab pool key vẫn chỉ dành cho v4 và được gắn nhãn "v4 pool key".
+- [x] Pool gần đây lưu `{ version, id, label }` theo từng chain và vẫn đọc được các mục v4 cũ (`{ key }`) mà không bị lỗi.
 
-## Files to Create / Modify
+## File cần tạo / sửa
 
-- Create: `src/pools/pool-ref.ts` (types, `detectPool(client, chain, input)`)
-- Create: `src/v2/pair.ts`, `src/v3/pool.ts` (ABI fragments + `readV2Pair`, `readV3Pool`)
-- Create: `src/pools/pool-ref.test.ts` (input classification, error messages)
-- Modify: `src/components/pool-picker.tsx`, `src/lib/recent-pools.ts`, `src/App.tsx`, all components importing `SelectedPool`
+- Tạo: `src/pools/pool-ref.ts` (kiểu dữ liệu, `detectPool(client, chain, input)`)
+- Tạo: `src/v2/pair.ts`, `src/v3/pool.ts` (đoạn ABI + `readV2Pair`, `readV3Pool`)
+- Tạo: `src/pools/pool-ref.test.ts` (phân loại đầu vào, thông báo lỗi)
+- Sửa: `src/components/pool-picker.tsx`, `src/lib/recent-pools.ts`, `src/App.tsx`, mọi component import `SelectedPool`
 
-## Implementation Steps
+## Các bước thực hiện
 
-1. Define `PoolRef` and move the v4 path of `pool-picker.tsx` into `detectPool`.
-2. Add v2/v3 readers and the factory check.
-3. Update the picker: one "Pool ID or pool address" input with placeholder showing both forms; "v4 pool key" tab unchanged.
-4. Migrate recent pools: entries without `version` are treated as v4.
-5. Unit tests: classify 66/42/other lengths; reject messages chosen correctly from mocked multicall results.
+1. Định nghĩa `PoolRef` và chuyển đường đi v4 của `pool-picker.tsx` vào `detectPool`.
+2. Thêm các hàm đọc v2/v3 và kiểm tra factory.
+3. Cập nhật picker: một ô nhập "Pool ID or pool address" với placeholder hiện cả hai dạng; tab "v4 pool key" không đổi.
+4. Chuyển đổi pool gần đây: các mục không có `version` được coi là v4.
+5. Unit test: phân loại độ dài 66/42/khác; chọn đúng thông báo từ kết quả multicall giả lập.
 
-## Todo
+## Việc cần làm
 
-- [x] `PoolRef` union and `detectPool`
-- [x] v2/v3 readers and factory verification
-- [x] Picker and recent pools updated
-- [x] Unit tests
+- [x] Union `PoolRef` và `detectPool`
+- [x] Hàm đọc v2/v3 và kiểm tra factory
+- [x] Cập nhật picker và pool gần đây
+- [x] Unit test
 
-## Success Criteria
+## Tiêu chí thành công
 
-- On Base (manually in the browser), the WETH/USDC v3 pool and v2 pair are detected with the right version and fee; an ERC20 address (USDC) is rejected as "not a pool".
-- Existing v4 PoolId lookup still works (v4 fork test 1 still passes in phase 6).
+- Trên Base (kiểm tra thủ công trong trình duyệt), pool v3 và pair v2 WETH/USDC được nhận diện đúng version và phí; địa chỉ ERC20 (USDC) bị từ chối là "not a pool".
+- Tra PoolId v4 hiện có vẫn hoạt động (test fork v4 số 1 vẫn qua ở phase 6).

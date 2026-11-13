@@ -1,6 +1,6 @@
 ---
-title: "Uniswap v4 single-pool swap page"
-description: "A Vite + React + wagmi/viem page that swaps on exactly one user-specified Uniswap v4 pool via the original Universal Router, for testing team pools and hooks."
+title: "Trang swap Uniswap v4 vào đúng một pool"
+description: "Trang Vite + React + wagmi/viem swap vào đúng một pool Uniswap v4 do người dùng chỉ định, qua Universal Router bản gốc, dùng để test pool và hook của team."
 status: in-progress
 priority: P1
 effort: 4d
@@ -10,77 +10,77 @@ blocks: []
 created: 2026-11-13
 ---
 
-# Uniswap v4 single-pool swap page
+# Trang swap Uniswap v4 vào đúng một pool
 
-## Overview
+## Tổng quan
 
-A Vite + React + wagmi/viem page that swaps on exactly one user-specified Uniswap v4 pool via the original Universal Router, for testing team pools and hooks. The user connects MetaMask or WalletConnect, picks a pool by PoolKey or PoolId, sees the pool state, quotes and swaps (exact input or exact output, with hookData), and reads a decoded result or revert. The scope comes from the confirmed `ak-advise` session of 2026-11-13.
+Trang Vite + React + wagmi/viem swap vào đúng một pool Uniswap v4 do người dùng chỉ định, qua Universal Router bản gốc, dùng để test pool và hook của team. Người dùng kết nối MetaMask hoặc WalletConnect, chọn pool bằng PoolKey hoặc PoolId, xem trạng thái pool, báo giá và swap (exact input hoặc exact output, có hookData), rồi đọc kết quả hoặc lỗi revert đã giải mã. Phạm vi lấy từ buổi `ak-advise` đã được xác nhận ngày 2026-11-13.
 
-## Goals
+## Mục tiêu
 
-| # | Goal | Priority |
-|---|------|----------|
-| 1 | Swap into one exact v4 PoolKey through the same Universal Router path that real users take | P1 |
-| 2 | Make hook behaviour visible: pool state before and after, decoded Swap event, decoded hook reverts | P1 |
-| 3 | Work on every chain in Uniswap's v4 deployments list except the interop-alpha devnets | P1 |
+| # | Mục tiêu | Ưu tiên |
+|---|----------|---------|
+| 1 | Swap vào đúng một PoolKey v4 qua cùng đường Universal Router mà người dùng thật đi | P1 |
+| 2 | Làm hành vi của hook nhìn thấy được: trạng thái pool trước và sau, event Swap đã giải mã, lỗi revert của hook đã giải mã | P1 |
+| 3 | Chạy trên mọi chain trong danh sách deployment v4 của Uniswap, trừ hai devnet interop-alpha | P1 |
 
-## Phases
+## Các phase
 
 | # | Phase | Status |
 |---|-------|--------|
-| 1 | [Project scaffold, chains and wallets](./phase-01-start.md) | Pending |
-| 2 | [Pool selection](./phase-02-pool-selection.md) | Pending |
-| 3 | [Pool state](./phase-03-pool-state.md) | Pending |
-| 4 | [Swap execution](./phase-04-swap-execution.md) | Pending |
-| 5 | [Result and revert decoding](./phase-05-result-and-revert-decoding.md) | Pending |
-| 6 | [Fork end-to-end verification](./phase-06-fork-e2e-verification.md) | Pending |
+| 1 | [Dựng dự án, chain và ví](./phase-01-start.md) | Pending |
+| 2 | [Chọn pool](./phase-02-pool-selection.md) | Pending |
+| 3 | [Trạng thái pool](./phase-03-pool-state.md) | Pending |
+| 4 | [Thực hiện swap](./phase-04-swap-execution.md) | Pending |
+| 5 | [Kết quả và giải mã revert](./phase-05-result-and-revert-decoding.md) | Pending |
+| 6 | [Kiểm thử end-to-end trên fork](./phase-06-fork-e2e-verification.md) | Pending |
 
-Phases run in order: 2 to 5 each build on the previous phase's state, and 6 verifies all of them.
+Các phase chạy theo thứ tự: phase 2 đến 5 mỗi phase dựa trên trạng thái của phase trước, và phase 6 kiểm chứng tất cả.
 
-## Decisions (confirmed with the user)
+## Các quyết định (đã xác nhận với người dùng)
 
-- Stack: Vite + React + TypeScript + wagmi 3 + viem 2 + @tanstack/react-query. No Uniswap SDK packages; ABIs are hand-written and minimal.
-- Router: only the original "Universal Router" address per chain (not 2.1.1). It uses the pre-March-2026 v4-periphery structs **without** `minHopPriceX36`.
-- Chains: the 22 chains in `content/protocols/v4/deployments.mdx` of `Uniswap/docs` minus interop-alpha-0 and interop-alpha-1. All 22 exist in `viem/chains` 2.57.19.
-- PoolId lookup: `PositionManager.poolKeys(slice(poolId, 0, 25))`, falling back to `PoolManager` `Initialize` logs, always re-verified by hashing.
-- Approvals: on-chain ERC20 `approve` to Permit2, then `Permit2.approve(token, router, amount, expiration)`. Native ETH skips both.
-- Fork tests deploy their own test hook on an anvil fork of Base (Foundry 1.7.1 is installed).
-- UI language: English. Hosting and deploy are out of scope.
+- Công nghệ: Vite + React + TypeScript + wagmi 3 + viem 2 + @tanstack/react-query. Không dùng gói SDK của Uniswap; ABI viết tay và tối giản.
+- Router: chỉ dùng địa chỉ "Universal Router" bản gốc trên mỗi chain (không dùng 2.1.1). Router này dùng struct của v4-periphery trước tháng 3/2026, **không có** `minHopPriceX36`.
+- Chain: 22 chain trong `content/protocols/v4/deployments.mdx` của `Uniswap/docs`, trừ interop-alpha-0 và interop-alpha-1. Cả 22 chain đều có trong `viem/chains` 2.57.19.
+- Tra PoolId: `PositionManager.poolKeys(slice(poolId, 0, 25))`, dự phòng bằng log `Initialize` của `PoolManager`, luôn kiểm tra lại bằng cách hash.
+- Approve: `approve` ERC20 on-chain cho Permit2, sau đó `Permit2.approve(token, router, amount, expiration)`. ETH native bỏ qua cả hai bước.
+- Test fork tự deploy hook test trên anvil fork của Base (máy đã cài Foundry 1.7.1).
+- Ngôn ngữ giao diện: tiếng Anh. Hosting và deploy nằm ngoài phạm vi.
 
-## Verified facts (sources read on 2026-11-13)
+## Sự thật đã xác minh (nguồn đọc ngày 2026-11-13)
 
 - `Actions.sol` (v4-periphery main): SWAP_EXACT_IN_SINGLE 0x06, SWAP_EXACT_OUT_SINGLE 0x08, SETTLE_ALL 0x0c, TAKE_ALL 0x0f.
 - `Commands.sol` (universal-router main): SWEEP 0x04, V4_SWAP 0x10.
-- `IV4Router.sol` at commit 2827167 (before the March 2026 change): ExactInputSingleParams is (poolKey, zeroForOne, amountIn, amountOutMinimum, hookData), and the exact-output struct mirrors it.
+- `IV4Router.sol` ở commit 2827167 (trước thay đổi tháng 3/2026): ExactInputSingleParams gồm (poolKey, zeroForOne, amountIn, amountOutMinimum, hookData), struct exact output có dạng tương tự.
 - `CustomRevert.sol`: `error WrappedError(address target, bytes4 selector, bytes reason, bytes details)`.
-- Hook permission flags are the low 14 bits of the hook address (`Hooks.sol`, BEFORE_INITIALIZE at bit 13 down to AFTER_REMOVE_LIQUIDITY_RETURNS_DELTA at bit 0).
+- Cờ quyền của hook là 14 bit thấp của địa chỉ hook (`Hooks.sol`, BEFORE_INITIALIZE ở bit 13 xuống AFTER_REMOVE_LIQUIDITY_RETURNS_DELTA ở bit 0).
 
-## Out of scope
+## Ngoài phạm vi
 
-Uniswap v3/v2, multi-hop or routing, liquidity management UI, custom or test routers, Universal Router 2.1.1, backend, hosting/deploy, Vietnamese UI.
+Uniswap v3/v2, multi-hop hoặc định tuyến, giao diện quản lý thanh khoản, router tùy chỉnh hoặc router test, Universal Router 2.1.1, backend, hosting/deploy, giao diện tiếng Việt.
 
-## Success Criteria
+## Tiêu chí thành công
 
-- [ ] `npm run build` and `npm run typecheck` pass; `npm test` passes the unit tests.
-- [ ] `npm run test:fork` passes: exact-input and exact-output swaps on the forked hooked pool, both with native ETH and an ERC20 as input, with non-empty hookData, plus one intentional hook revert decoded to its custom error name.
-- [ ] A PoolId of a pool never minted through PositionManager resolves to the correct PoolKey via the Initialize-log fallback.
-- [ ] MetaMask and WalletConnect (QR on a phone) both connect and switch chains (manual check, needs `VITE_WC_PROJECT_ID`).
+- [ ] `npm run build` và `npm run typecheck` qua; `npm test` qua các unit test.
+- [ ] `npm run test:fork` qua: swap exact input và exact output trên pool có hook trên fork, cả với ETH native và ERC20 làm đầu vào, có hookData khác rỗng, cùng một lần hook cố ý revert được giải mã thành tên lỗi tùy chỉnh.
+- [ ] PoolId của một pool chưa từng được mint qua PositionManager tra ra đúng PoolKey nhờ nhánh dự phòng quét log Initialize.
+- [ ] MetaMask và WalletConnect (quét QR bằng điện thoại) đều kết nối và đổi chain được (kiểm tra thủ công, cần `VITE_WC_PROJECT_ID`).
 
-## Validation Log
+## Nhật ký kiểm định
 
-### Session 1 (2026-11-13)
+### Phiên 1 (2026-11-13)
 
-- Verification results: verified 6 (action bytes, command bytes, pre-2026 router structs, WrappedError, hook flags, 22 chains in viem 2.57.19), failed 0, unverified 1 (that the deployed original router on each chain accepts the pre-`minHopPriceX36` struct; fork test 2 checks it on Base).
-- Q: Which Universal Router? A: The original one only.
-- Q: Which chains? A: All in the deployments doc except interop-alpha-0 and interop-alpha-1.
-- Q: Where does the fork test's hooked pool come from? A: Deploy our own test hook on the fork.
-- Sweep: file names switched to kebab-case per the project rules; hook ABI input made consistent between phases 5 and 6.
+- Kết quả xác minh: đã xác minh 6 (mã byte action, mã byte command, struct router trước 2026, WrappedError, cờ hook, 22 chain trong viem 2.57.19), thất bại 0, chưa xác minh 1 (router bản gốc đã deploy trên từng chain có nhận struct trước `minHopPriceX36` hay không; test fork số 2 kiểm tra trên Base).
+- Hỏi: dùng Universal Router nào? Đáp: chỉ bản gốc.
+- Hỏi: chain nào? Đáp: tất cả chain trong tài liệu deployment, trừ interop-alpha-0 và interop-alpha-1.
+- Hỏi: pool có hook của test fork lấy từ đâu? Đáp: tự deploy hook test trên fork.
+- Rà soát: tên file đổi sang kebab-case theo quy tắc dự án; phần nhập ABI của hook được thống nhất giữa phase 5 và 6.
 
-## Implementation review (2026-11-13)
+## Review khi triển khai (2026-11-13)
 
-Independent review: `plans/reports/code-reviewer-261113-1100-v4-swap-page-review.md`. Fixed: a stale quote could set the limit for newer inputs (quotes are now tagged with their inputs); Quoter reverts were not decoded and blocked hook pools (decoded, plus a manual limit); "Send anyway" ignored blockers; native exact input did not sweep leftover ETH; a late pool lookup could apply to a new chain; the result used the form's current direction; approvals did not block while loading; USDT-style allowance reset; reverted approvals and failed follow-up reads were silent; the wrong underfill warning; log-scan chunks never re-widened; fork.sh quoting, readiness and PID checks. Also fixed during verification: pool state read a cached block number after a swap. Not changed: the fork URL is visible to local `ps` (anvil has no env form); the balance check ignores gas for native input; the log scan cannot be cancelled.
+Review độc lập: `plans/reports/code-reviewer-261113-1100-v4-swap-page-review.md`. Đã sửa: báo giá cũ có thể đặt giới hạn cho dữ liệu nhập mới hơn (báo giá giờ được gắn với dữ liệu nhập của nó); revert của Quoter không được giải mã và chặn các pool có hook (đã giải mã, kèm nhập giới hạn thủ công); nút "Send anyway" bỏ qua các điều kiện chặn; exact input với ETH native không sweep lại ETH thừa; lần tra pool đến muộn có thể áp vào chain mới; khung kết quả dùng chiều swap hiện tại của form; approve không chặn khi đang tải; reset allowance kiểu USDT; approve bị revert và các lần đọc tiếp theo bị lỗi đều im lặng; cảnh báo khớp thiếu sai; các đoạn quét log không mở rộng lại; cách xử lý dấu nháy, độ sẵn sàng và kiểm tra PID của fork.sh. Cũng đã sửa trong lúc kiểm chứng: trạng thái pool đọc số block đã cache sau một lần swap. Không đổi: URL fork hiện ra với `ps` cục bộ (anvil không có dạng biến môi trường); kiểm tra số dư bỏ qua gas với đầu vào native; không hủy được lần quét log.
 
-## Open items
+## Việc còn mở
 
-- `VITE_WC_PROJECT_ID` is set in the git-ignored `.env` at the repo root (provided 2026-11-13). Phase 1 must keep `.env` in `.gitignore` when the Vite scaffold rewrites it, and must not overwrite `.env`.
-- `FORK_RPC_URL` (a private Base RPC containing an access token) is set in the same `.env`. `scripts/fork.sh` must load it from `.env` and never echo it to logs or test output.
+- `VITE_WC_PROJECT_ID` đã nằm trong `.env` (được git bỏ qua) ở gốc repo (cung cấp ngày 2026-11-13). Phase 1 phải giữ `.env` trong `.gitignore` khi bộ khung Vite ghi lại file này, và không được ghi đè `.env`.
+- `FORK_RPC_URL` (RPC Base riêng có chứa access token) nằm trong cùng file `.env`. `scripts/fork.sh` phải đọc nó từ `.env` và không bao giờ in ra log hay kết quả test.

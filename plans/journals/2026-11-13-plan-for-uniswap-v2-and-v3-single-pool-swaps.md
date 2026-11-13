@@ -1,24 +1,24 @@
 ---
-title: Plan for Uniswap v2 and v3 single-pool swaps
+title: Kế hoạch swap Uniswap v2 và v3 vào đúng một pool
 date: 2026-11-13
-summary: "Six-phase plan; deployed router uses 5-field V2/V3 inputs, main added a sixth"
+summary: "Plan sáu phase; router đã deploy dùng input V2/V3 5 trường, nhánh main đã thêm trường thứ sáu"
 ---
 
-# Plan for Uniswap v2 and v3 single-pool swaps
+# Kế hoạch swap Uniswap v2 và v3 vào đúng một pool
 
-## What happened
+## Đã làm gì
 
-Planned v2/v3 support for the single-pool swap page: `plans/261113-0431-v2-v3-single-pool-swaps` (6 phases). Scope was confirmed with the user in an advise session: test team pools, paste-and-detect (32 bytes = v4 PoolId, 20 bytes = v2/v3 pool), official Uniswap factories only, choice of native or wrapped token, same Universal Router.
+Lập kế hoạch hỗ trợ v2/v3 cho trang swap vào đúng một pool: `plans/261113-0431-v2-v3-single-pool-swaps` (6 phase). Phạm vi được xác nhận với người dùng trong một buổi advise: test pool của team, dán và tự nhận diện (32 byte = PoolId v4, 20 byte = pool v2/v3), chỉ factory chính thức của Uniswap, cho chọn native hoặc token wrapped, dùng cùng Universal Router.
 
-## Findings
+## Phát hiện
 
-- universal-router `main` added a sixth `uint256[]` field to V2/V3 swap inputs. At commit 5aefc7e (the original router's generation) they take 5 fields. Same trap as `minHopPriceX36` in v4, so phase 1 is a fork-swap gate.
-- The V2 path is decoded with `toAddressArray(3)`, so it must be ABI-encoded as `address[]` even though the source comment says `bytes`.
-- Docs list v2 on 16 and v3 on 16 of the 22 chains. Ink and Soneium have neither.
-- Wrapped native will be read from the v4 `PositionManager.WETH9()` instead of hardcoding WBNB/WPOL/WAVAX.
+- Nhánh `main` của universal-router đã thêm trường thứ sáu kiểu `uint256[]` vào input swap V2/V3. Ở commit 5aefc7e (thế hệ của router bản gốc) chúng nhận 5 trường. Cùng cái bẫy với `minHopPriceX36` của v4, nên phase 1 là một điểm chặn bằng swap thật trên fork.
+- Path của V2 được giải mã bằng `toAddressArray(3)`, nên phải được ABI-encode dưới dạng `address[]` dù chú thích trong mã nguồn ghi là `bytes`.
+- Tài liệu liệt kê v2 trên 16 và v3 trên 16 trong 22 chain. Ink và Soneium không có cả hai.
+- Token wrapped native sẽ được đọc từ `PositionManager.WETH9()` của v4 thay vì gán cứng WBNB/WPOL/WAVAX.
 
-## Next steps
+## Bước tiếp theo
 
-Implement with `/ak-cook plans/261113-0431-v2-v3-single-pool-swaps/plan.md`, starting with the phase 1 layout spike on the Base fork.
+Triển khai bằng `/ak-cook plans/261113-0431-v2-v3-single-pool-swaps/plan.md`, bắt đầu từ spike kiểm chứng layout ở phase 1 trên fork Base.
 
-> Historical work record — not durable authority. Prefer docs/specs/ADRs for current decisions.
+> Ghi chép lịch sử của công việc, không phải căn cứ lâu dài. Với các quyết định hiện tại hãy ưu tiên tài liệu, spec hoặc ADR.

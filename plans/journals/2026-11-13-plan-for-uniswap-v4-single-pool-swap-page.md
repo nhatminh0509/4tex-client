@@ -1,31 +1,31 @@
 ---
-title: Plan for Uniswap v4 single-pool swap page
+title: Kế hoạch trang swap Uniswap v4 vào đúng một pool
 date: 2026-11-13
-summary: Six-phase plan; original Universal Router needs pre-2026 v4 swap structs
+summary: Plan sáu phase; router bản gốc cần struct swap v4 trước năm 2026
 ---
 
-# Plan for Uniswap v4 single-pool swap page
+# Kế hoạch trang swap Uniswap v4 vào đúng một pool
 
-## What happened
+## Đã làm gì
 
-Planned a Vite + React + wagmi/viem page that swaps on one user-specified Uniswap v4 pool through the Universal Router, for testing team pools and hooks. Plan: `plans/261113-0331-v4-single-pool-swap-page/` (6 phases: scaffold and chains, pool selection, pool state, swap execution, result and revert decoding, fork end-to-end verification).
+Lập kế hoạch cho một trang Vite + React + wagmi/viem swap vào đúng một pool Uniswap v4 do người dùng chỉ định qua Universal Router, dùng để test pool và hook của team. Plan: `plans/261113-0331-v4-single-pool-swap-page/` (6 phase: dựng dự án và chain, chọn pool, trạng thái pool, thực hiện swap, kết quả và giải mã revert, kiểm thử end-to-end trên fork).
 
-## Findings
+## Phát hiện
 
-- v4-periphery `main` added `minHopPriceX36` to `ExactInputSingleParams` and `ExactOutputSingleParams` in March 2026. The original Universal Router predates that, so the plan encodes the older 5-field structs (verified at commit 2827167). Fork test 2 is the first empirical check.
-- Uniswap's deployments doc lists two Universal Routers per chain: the original on all 24 chains, 2.1.1 on 14 mainnets.
-- The original router lacks the newer `V4ExactOutputUnfilled` guard, so the page must check exact-output underfill itself.
-- Action bytes (0x06, 0x08, 0x0c, 0x0f) and router commands (V4_SWAP 0x10, SWEEP 0x04) were confirmed from source.
-- All 22 target chains are in `viem/chains` 2.57.19; no `defineChain` needed.
+- Nhánh `main` của v4-periphery đã thêm `minHopPriceX36` vào `ExactInputSingleParams` và `ExactOutputSingleParams` hồi tháng 3/2026. Universal Router bản gốc có trước thay đổi đó, nên plan encode theo struct 5 trường cũ (đã xác minh ở commit 2827167). Test fork số 2 là lần kiểm chứng thực tế đầu tiên.
+- Tài liệu deployment của Uniswap liệt kê hai Universal Router trên mỗi chain: bản gốc có trên cả 24 chain, bản 2.1.1 có trên 14 mainnet.
+- Router bản gốc chưa có cơ chế chặn `V4ExactOutputUnfilled` mới, nên trang phải tự kiểm tra việc exact output bị khớp thiếu.
+- Mã byte của action (0x06, 0x08, 0x0c, 0x0f) và command của router (V4_SWAP 0x10, SWEEP 0x04) đã được xác nhận từ mã nguồn.
+- Cả 22 chain mục tiêu đều có trong `viem/chains` 2.57.19; không cần `defineChain`.
 
-## Decisions
+## Quyết định
 
-- Original Universal Router only.
-- 22 chains: the deployments list minus interop-alpha-0 and interop-alpha-1.
-- End-to-end tests deploy their own hook on an anvil fork of Base.
+- Chỉ dùng Universal Router bản gốc.
+- 22 chain: danh sách deployment trừ interop-alpha-0 và interop-alpha-1.
+- Test end-to-end tự deploy hook trên anvil fork của Base.
 
-## Next steps
+## Bước tiếp theo
 
-Implement with `/ak-cook plans/261113-0331-v4-single-pool-swap-page/plan.md`. The user still needs to supply `VITE_WC_PROJECT_ID` for the WalletConnect check.
+Triển khai bằng `/ak-cook plans/261113-0331-v4-single-pool-swap-page/plan.md`. Người dùng vẫn cần cung cấp `VITE_WC_PROJECT_ID` để kiểm tra WalletConnect.
 
-> Historical work record — not durable authority. Prefer docs/specs/ADRs for current decisions.
+> Ghi chép lịch sử của công việc, không phải căn cứ lâu dài. Với các quyết định hiện tại hãy ưu tiên tài liệu, spec hoặc ADR.

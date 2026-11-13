@@ -1,54 +1,54 @@
 ---
 phase: 5
-title: "Phase 5: Results, errors and UI"
+title: "Phase 5: Kết quả, lỗi và giao diện"
 status: todo
 priority: P1
 effort: "5h"
 dependencies: [4]
 ---
 
-# Phase 5: Results, errors and UI
+# Phase 5: Kết quả, lỗi và giao diện
 
-## Overview
+## Tổng quan
 
-Decode v2/v3 swap events and router errors in the result panel, and adapt the UI to the pool's version.
+Giải mã event swap và lỗi router của v2/v3 trong panel kết quả, và điều chỉnh giao diện theo version của pool.
 
-## Requirements
+## Yêu cầu
 
-- [x] Swap events:
-  - v3 pool: `Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)`. Note the sign is from the pool's side (positive = into the pool), the opposite of v4's swapper-side sign; display with an explicit label.
-  - v2 pair: `Swap(address indexed sender, uint amount0In, uint amount1In, uint amount0Out, uint amount1Out, address indexed to)`.
-  - Filter by the pool address.
-- [x] User balance deltas: ERC20 via Transfer logs (existing); native via balance difference (existing); W deposits/withdrawals do not count as user transfers.
-- [x] Known errors added: `V2TooLittleReceived()`, `V2TooMuchRequested()`, `V2InvalidPath()`, `V3TooLittleReceived()`, `V3TooMuchRequested()`, `V3InvalidSwap()`, `V3InvalidAmountOut()`, `V3InvalidCaller()`, `InsufficientETH()`, `InsufficientToken()`, plus v2 pair `UniswapV2: INSUFFICIENT_*` string reverts (already `Error(string)`). Take exact signatures from the universal-router source at commit 5aefc7e.
-- [x] UI:
-  - Pool strip: version tag (`v2`, `v3`, `v4`), fee, pool address (v2/v3) or PoolId (v4).
-  - Settings: hookData and hook ABI shown only for v4.
-  - Native/wrapped toggle next to the token pill when the pool holds the wrapped native.
-  - Pool details: reserves (v2), tick/liquidity/fee (v3), existing v4 view.
-  - Result panel: version-appropriate Swap event rows.
+- [x] Event Swap:
+  - Pool v3: `Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)`. Lưu ý dấu tính từ phía pool (dương = vào pool), ngược với dấu tính từ phía người swap của v4; hiển thị kèm nhãn rõ ràng.
+  - Pair v2: `Swap(address indexed sender, uint amount0In, uint amount1In, uint amount0Out, uint amount1Out, address indexed to)`.
+  - Lọc theo địa chỉ pool.
+- [x] Biến động số dư của người dùng: ERC20 qua log Transfer (có sẵn); native qua chênh lệch số dư (có sẵn); các lần deposit/withdraw của W không tính là chuyển khoản của người dùng.
+- [x] Các lỗi đã biết được thêm: `V2TooLittleReceived()`, `V2TooMuchRequested()`, `V2InvalidPath()`, `V3TooLittleReceived()`, `V3TooMuchRequested()`, `V3InvalidSwap()`, `V3InvalidAmountOut()`, `V3InvalidCaller()`, `InsufficientETH()`, `InsufficientToken()`, cùng các lỗi chuỗi `UniswapV2: INSUFFICIENT_*` của pair v2 (vốn đã là `Error(string)`). Lấy chữ ký chính xác từ mã nguồn universal-router ở commit 5aefc7e.
+- [x] Giao diện:
+  - Thanh pool: tag version (`v2`, `v3`, `v4`), phí, địa chỉ pool (v2/v3) hoặc PoolId (v4).
+  - Cài đặt: hookData và ABI hook chỉ hiện với v4.
+  - Nút chuyển native/wrapped cạnh token pill khi pool chứa wrapped native.
+  - Chi tiết pool: reserve (v2), tick/liquidity/phí (v3), giao diện v4 hiện có.
+  - Panel kết quả: các dòng event Swap phù hợp với từng version.
 
-## Files to Create / Modify
+## File cần tạo / sửa
 
-- Modify: `src/v4/result.ts` → move shared parts to `src/pools/result.ts`; add v2/v3 event parsers
-- Modify: `src/v4/errors.ts` (add errors), `src/v4/errors.test.ts`
-- Modify: `src/components/pool-state.tsx`, `src/components/swap-form.tsx`, `src/components/tx-result.tsx`
+- Sửa: `src/v4/result.ts` → chuyển các phần dùng chung sang `src/pools/result.ts`; thêm bộ phân tích event v2/v3
+- Sửa: `src/v4/errors.ts` (thêm lỗi), `src/v4/errors.test.ts`
+- Sửa: `src/components/pool-state.tsx`, `src/components/swap-form.tsx`, `src/components/tx-result.tsx`
 
-## Implementation Steps
+## Các bước thực hiện
 
-1. Add event ABIs and parsers; unit test sign conversion for v3.
-2. Add error fragments and a decode test for one v2 and one v3 error.
-3. Update the components by `PoolRef.version`.
-4. Browser check on Base (no wallet): detect both pools, quotes show, settings hide hookData for v2/v3.
+1. Thêm ABI event và bộ phân tích; unit test việc đổi dấu cho v3.
+2. Thêm các đoạn lỗi và test giải mã cho một lỗi v2 và một lỗi v3.
+3. Cập nhật các component theo `PoolRef.version`.
+4. Kiểm tra trình duyệt trên Base (không cần ví): nhận diện cả hai pool, báo giá hiện ra, cài đặt ẩn hookData với v2/v3.
 
-## Todo
+## Việc cần làm
 
-- [x] v2/v3 Swap event parsing
-- [x] Router v2/v3 errors
-- [x] Version-aware UI
-- [x] Browser check
+- [x] Phân tích event Swap của v2/v3
+- [x] Lỗi router v2/v3
+- [x] Giao diện theo version
+- [x] Kiểm tra trình duyệt
 
-## Success Criteria
+## Tiêu chí thành công
 
-- A v3 swap in the fork test shows amount0/amount1 with the user's perspective matching the actual balance deltas.
-- No hookData field is rendered for v2/v3 pools (asserted in a component-free way: the settings component receives `version` and the fork-free browser check confirms).
+- Một swap v3 trong test fork hiện amount0/amount1 theo góc nhìn của người dùng, khớp với biến động số dư thực tế.
+- Không có ô hookData nào được hiển thị cho pool v2/v3 (kiểm tra theo cách không cần render component: component cài đặt nhận `version`, và việc kiểm tra trình duyệt không cần fork xác nhận điều này).

@@ -1,51 +1,51 @@
 ---
 phase: 1
-title: "Phase 1: Router layout proof and chain table"
+title: "Phase 1: Kiểm chứng layout router và bảng chain"
 status: todo
 priority: P1
 effort: "5h"
 dependencies: []
 ---
 
-# Phase 1: Router layout proof and chain table
+# Phase 1: Kiểm chứng layout router và bảng chain
 
-## Overview
+## Tổng quan
 
-Prove on a Base fork that the original Universal Router accepts the 5-field V2/V3 swap layout, then extend `src/v4/chains.ts` with the v2/v3 contract addresses and the wrapped native token.
+Chứng minh trên fork Base rằng Universal Router bản gốc nhận layout swap V2/V3 5 trường, rồi mở rộng `src/v4/chains.ts` với địa chỉ contract v2/v3 và token wrapped native.
 
-## Requirements
+## Yêu cầu
 
-- [x] A throwaway-free spike: a fork test (kept as the first v2/v3 fork test) that swaps 0.01 WETH → USDC through the Base WETH/USDC v3 0.05% pool and through the Base WETH/USDC v2 pair using hand-built inputs, `payerIsUser = true`, after Permit2 approvals. Both must succeed. Gate: if either reverts with a decode or layout error, stop and ask (plan stop condition).
-- [x] `V4Chain` gains optional fields `v2Factory`, `v3Factory`, `v3QuoterV2` and required `wrappedNative`, all checksummed.
-- [x] Addresses copied from `content/protocols/v2/deployments.mdx` and `content/protocols/v3/deployments/v3-*-deployments.mdx` of `Uniswap/docs`, only for the 22 existing chains. Chains without a version leave the field undefined.
-- [x] `wrappedNative` comes from `PositionManager.WETH9()` read on each chain (the v4 PositionManager is in the table for all 22 chains), cross-checked against the docs' "Wrapped Native Token" section where present. Record the source in a comment.
+- [x] Một spike không bỏ đi: test fork (giữ lại làm test fork v2/v3 đầu tiên) swap 0.01 WETH → USDC qua pool v3 WETH/USDC 0.05% của Base và qua pair v2 WETH/USDC của Base, dùng input dựng tay, `payerIsUser = true`, sau các bước approve Permit2. Cả hai phải thành công. Điểm chặn: nếu một trong hai revert vì lỗi giải mã hoặc layout thì dừng và hỏi (điều kiện dừng của plan).
+- [x] `V4Chain` có thêm các trường tùy chọn `v2Factory`, `v3Factory`, `v3QuoterV2` và trường bắt buộc `wrappedNative`, tất cả đã checksum.
+- [x] Địa chỉ chép từ `content/protocols/v2/deployments.mdx` và `content/protocols/v3/deployments/v3-*-deployments.mdx` của `Uniswap/docs`, chỉ cho 22 chain hiện có. Chain không có version nào thì để trường đó là undefined.
+- [x] `wrappedNative` lấy từ `PositionManager.WETH9()` đọc trên từng chain (PositionManager của v4 có trong bảng cho cả 22 chain), đối chiếu với mục "Wrapped Native Token" trong tài liệu khi có. Ghi nguồn trong chú thích.
 
-## Files to Create / Modify
+## File cần tạo / sửa
 
-- Modify: `src/v4/chains.ts` (rename nothing; add fields and values)
-- Modify: `src/v4/chains.test.ts` (new fields valid, v2/v3 present exactly on the documented chains)
-- Create: `tests/fork/v2-v3-layout.fork.test.ts`
+- Sửa: `src/v4/chains.ts` (không đổi tên gì; thêm trường và giá trị)
+- Sửa: `src/v4/chains.test.ts` (trường mới hợp lệ, v2/v3 xuất hiện đúng trên các chain được ghi trong tài liệu)
+- Tạo: `tests/fork/v2-v3-layout.fork.test.ts`
 
-## Implementation Steps
+## Các bước thực hiện
 
-1. Find the Base WETH/USDC v3 0.05% pool (`factory.getPool(WETH, USDC, 500)`) and the v2 pair (`factory.getPair`) on Base; pin both addresses in the test.
-2. Write the spike test against `FORK_ANVIL_URL`, reusing `tests/fork/setup-fork.ts`'s client and fresh account (fund WETH by wrapping ETH via `WETH.deposit`).
-3. Encode inputs per the verified layout: v3 `(address, uint256, uint256, bytes, bool)` with packed path `tokenIn ‖ uint24 fee ‖ tokenOut`; v2 `(address, uint256, uint256, address[], bool)`.
-4. Run `npm run test:fork`. If green, continue; if not, stop.
-5. Add the chain fields: write a small one-off script in the scratchpad (not committed) that parses the docs and calls `WETH9()` per chain, then paste the result into `chains.ts`.
+1. Tìm pool v3 WETH/USDC 0.05% (`factory.getPool(WETH, USDC, 500)`) và pair v2 (`factory.getPair`) trên Base; ghim cả hai địa chỉ vào test.
+2. Viết test spike chạy với `FORK_ANVIL_URL`, dùng lại client và tài khoản mới của `tests/fork/setup-fork.ts` (nạp WETH bằng cách wrap ETH qua `WETH.deposit`).
+3. Encode input theo layout đã xác minh: v3 `(address, uint256, uint256, bytes, bool)` với path đóng gói `tokenIn ‖ uint24 fee ‖ tokenOut`; v2 `(address, uint256, uint256, address[], bool)`.
+4. Chạy `npm run test:fork`. Nếu xanh thì tiếp tục; nếu không thì dừng.
+5. Thêm các trường chain: viết một script dùng một lần nhỏ trong thư mục tạm (không commit) để phân tích tài liệu và gọi `WETH9()` trên từng chain, rồi dán kết quả vào `chains.ts`.
 
-## Todo
+## Việc cần làm
 
-- [x] v2/v3 layout spike green on Base fork
-- [x] `chains.ts` fields and values for 22 chains
-- [x] `chains.test.ts` updated
+- [x] Spike layout v2/v3 xanh trên fork Base
+- [x] Các trường và giá trị trong `chains.ts` cho 22 chain
+- [x] Cập nhật `chains.test.ts`
 
-## Success Criteria
+## Tiêu chí thành công
 
-- Both spike swaps succeed and the user's USDC balance increases by at least the minimum out.
-- `npm test` passes; `chains.test.ts` asserts v2 exists on the 16 documented chains and v3 on 20 (16 mainnets plus Sepolia, Base Sepolia, Arbitrum Sepolia and Unichain Sepolia, which the v3 pages list in a second column), and neither on Ink or Soneium. <!-- Updated: implementation 2026-11-13 - v3 count corrected from 16 to 20 -->
+- Cả hai swap trong spike thành công và số dư USDC của người dùng tăng ít nhất bằng lượng nhận tối thiểu.
+- `npm test` qua; `chains.test.ts` khẳng định v2 có trên 16 chain được ghi trong tài liệu và v3 trên 20 (16 mainnet cộng Sepolia, Base Sepolia, Arbitrum Sepolia và Unichain Sepolia, mà các trang v3 liệt kê ở cột thứ hai), và cả hai đều không có trên Ink hay Soneium. <!-- Updated: implementation 2026-11-13 - số chain v3 được sửa từ 16 thành 20 -->
 
-## Risks
+## Rủi ro
 
-- Robinhood Chain and Tempo RPCs may not answer `WETH9()`; then take the address from the docs and note it.
-- Tempo's native currency is `USD` in viem; if `WETH9()` returns a token that is not a wrap of the native coin, disable the native option there and note it.
+- RPC của Robinhood Chain và Tempo có thể không trả lời `WETH9()`; khi đó lấy địa chỉ từ tài liệu và ghi chú lại.
+- Native của Tempo là `USD` trong viem; nếu `WETH9()` trả về token không phải bản wrap của coin native thì tắt tùy chọn native ở đó và ghi chú lại.
