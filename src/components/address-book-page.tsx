@@ -1,0 +1,162 @@
+import { useMemo, useRef, useState } from 'react'
+import { getAddress, isAddress } from 'viem'
+import { V4_BY_ID, V4_CHAINS } from '../v4/chains'
+import {
+  MAX_LABEL, colorCss, getAddressTag, listAddressTags, removeAddressTag, saveAddressTag, useAddressBookVersion,
+} from '../lib/address-book'
+import { HighlightSwitch, ScopeSelect, chainsOf, scopeOf, type Scope } from './address-tag-editor'
+import { CopyButton } from './ui'
+
+const count = (n: number) => `${n} ${n === 1 ? 'address' : 'addresses'}`
+const networkName = (chainId: number) => V4_BY_ID.get(chainId)?.chain.name ?? `chain ${chainId}`
+const appliesOn = (chains?: number[]) => (chains === undefined ? 'Every network' : chains.map(networkName).join(', '))
+
+/** One address in the book: its color and label, the full address, what it is, and edit / delete. */
+function Row({ address: stored, label, slot, chains, onEdit }: {
+  address: string
+  label?: string
+  slot?: number
+  chains?: number[]
+  onEdit: () => void
+}) {
+  const [confirming, setConfirming] = useState(false)
+  // Tags are kept under the lowercase address; show it in its usual checksummed form.
+  const address = getAddress(stored)
+  const css = colorCss(slot)
+  return (
+    <li className="tx-item">
+      <div className="cluster" style={{ justifyContent: 'space-between' }}>
+        <span className="cluster" style={{ minWidth: 0 }}>
+          <span className="book-dot" style={css ? { background: css } : undefined} aria-label={css ? 'Highlighted' : 'Not highlighted'} />
+          <strong className="break" style={css ? { color: `color-mix(in oklch, ${css} 78%, var(--text))` } : undefined}>{label ?? <span className="muted">(no label)</span>}</strong>
+          <span className="mono break subtle" title={address}>{address}</span>
+          <CopyButton value={address} label="Copy address" />
+          <span className="tag">{appliesOn(chains)}</span>
+        </span>
+        <span className="cluster">
+          <button className="btn btn-sm" onClick={onEdit}>Edit</button>
+          {confirming ? (
+            <>
+              <button className="btn btn-sm btn-danger" onClick={() => removeAddressTag(stored)}>Confirm delete</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setConfirming(false)}>Keep</button>
+            </>
+          ) : <button className="btn btn-ghost btn-sm" onClick={() => setConfirming(true)}>Delete</button>}
+        </span>
+      </div>
+    </li>
+  )
+}
+
+/**
+ * The address book: every address you gave a label or a color, in one place. An account's tag applies on every
+ * network; a contract's applies on the network it was saved on. The list can show everything or one network.
+ */
+export function AddressBookPage() {
+  const version = useAddressBookVersion()
+  // 'all' shows every entry; a network shows the accounts and the contracts saved on it.
+  const [scope, setScope] = useState<'all' | number>('all')
+  const entries = useMemo(() => (scope === 'all' ? listAddressTags() : listAddressTags(scope)), [version, scope])
+  const everything = useMemo(() => listAddressTags(), [version])
+  const [query, setQuery] = useState('')
+  const [address, setAddress] = useState('')
+  const [label, setLabel] = useState('')
+  const [highlight, setHighlight] = useState(false)
+  const [formScope, setFormScope] = useState<Scope>('all')
+  const [saved, setSaved] = useState<string>()
+  const formRef = useRef<HTMLFormElement>(null)
+
+  const addressRaw = address.trim()
+  const addressValid = isAddress(addressRaw, { strict: false })
+  const existing = addressValid ? getAddressTag(addressRaw) : undefined
+  const canSave = addressValid && Boolean(label.trim() || highlight) && !(formScope !== 'all' && formScope.length === 0)
+  const q = query.trim().toLowerCase()
+  const shown = entries.filter((e) => !q || e.address.includes(q) || (e.tag.label ?? '').toLowerCase().includes(q))
+
+  const reset = () => { setAddress(''); setLabel(''); setHighlight(false); setFormScope('all') }
+  const save = (ev: React.FormEvent) => {
+    ev.preventDefault()
+    if (!canSave) return
+    const a = getAddress(addressRaw.toLowerCase())
+    saveAddressTag(a, { label, highlight, chains: chainsOf(formScope) })
+    setSaved(`${existing ? 'Updated' : 'Added'} ${label.trim() || a}. Applies on: ${appliesOn(chainsOf(formScope))}.`)
+    reset()
+  }
+  const edit = (a: string, tag: { label?: string; slot?: number; chains?: number[] }) => {
+    setAddress(getAddress(a))
+    setLabel(tag.label ?? '')
+    setHighlight(tag.slot !== undefined)
+    setFormScope(scopeOf(tag.chains))
+    setSaved(undefined)
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  return (
+    <>
+      <div className="tx-page-head">
+        <h1>Address book</h1>
+        <span className="tag">{count(everything.length)}</span>
+      </div>
+      <section className="card">
+        <p className="muted" style={{ margin: 0 }}>
+          Give an address a label, and turn its highlight on to give it a color of its own (chosen for you; no two addresses share one). They are kept in this browser only. You choose where each label applies: every network, or only the networks you pick, since the same contract address can hold different code on another network. Wherever the address is shown it appears as its label, tinted with its color, with the address in a tooltip, and pointing at it underlines every other place that shows it. You can also label an address from the tag button next to it on any page.
+        </p>
+      </section>
+
+      <form className="card stack" onSubmit={save} ref={formRef} aria-labelledby="book-form-title">
+        <h2 className="card-title" id="book-form-title">{existing ? 'Update address' : 'Add an address'}</h2>
+        <div className="grid-2">
+          <div className="field">
+            <label className="field-label" htmlFor="book-address">Address</label>
+            <input
+              id="book-address" className="input mono" spellCheck={false} autoComplete="off" placeholder="0x…"
+              value={address} onChange={(e) => setAddress(e.target.value)} aria-invalid={Boolean(addressRaw) && !addressValid}
+            />
+            {addressRaw && !addressValid && <span className="field-error">Not a valid address.</span>}
+          </div>
+          <div className="field">
+            <label className="field-label" htmlFor="book-label">Label</label>
+            <input
+              id="book-label" className="input" autoComplete="off" maxLength={MAX_LABEL} placeholder="e.g. Treasury, my bot, router"
+              value={label} onChange={(e) => setLabel(e.target.value)}
+            />
+          </div>
+        </div>
+        <ScopeSelect id="book-scope-form" value={formScope} onChange={setFormScope} />
+        <HighlightSwitch id="book-highlight" checked={highlight} onChange={setHighlight} slot={existing?.slot} />
+        <div className="cluster">
+          <button className="btn btn-accent" type="submit" disabled={!canSave}>{existing ? 'Update' : 'Add address'}</button>
+          {(address || label || highlight) && <button className="btn btn-ghost" type="button" onClick={reset}>Clear</button>}
+          {existing && <span className="subtle">This address is already in the book; saving replaces its label and highlight.</span>}
+          {addressValid && !label.trim() && !highlight && <span className="subtle">Give it a label or turn the highlight on.</span>}
+        </div>
+        {saved && <div className="notice notice-success" role="status">{saved}</div>}
+      </form>
+
+      <section className="card" aria-labelledby="book-list-title">
+        <div className="card-head">
+          <h2 className="card-title" id="book-list-title">Addresses</h2>
+          <label className="cluster" htmlFor="book-scope">
+            <span className="subtle">Show</span>
+            <select id="book-scope" className="input" value={scope} onChange={(e) => setScope(e.target.value === 'all' ? 'all' : Number(e.target.value))}>
+              <option value="all">All networks</option>
+              {V4_CHAINS.map(({ chain }) => <option key={chain.id} value={chain.id}>{chain.name}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="field" style={{ marginBottom: 'var(--space-3)' }}>
+          <label className="sr-only" htmlFor="book-search">Search the address book</label>
+          <input id="book-search" className="input" type="search" placeholder="Search by label or address" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        {shown.length === 0 ? (
+          <p className="muted" style={{ margin: 0 }}>{everything.length === 0 ? 'No addresses yet. Add one above, or use the tag button next to any address.' : 'No address matches.'}</p>
+        ) : (
+          <ul className="tx-list">
+            {shown.map((e) => (
+              <Row key={e.address} address={e.address} label={e.tag.label} slot={e.tag.slot} chains={e.tag.chains} onEdit={() => edit(e.address, e.tag)} />
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  )
+}

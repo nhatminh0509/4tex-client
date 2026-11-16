@@ -14,7 +14,12 @@ export const Icon = {
   close: () => <svg {...svg}><path d="M18 6 6 18M6 6l12 12" /></svg>,
   external: () => <svg {...svg}><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>,
   wallet: () => <svg {...svg}><path d="M20 7H5a2 2 0 0 1 0-4h13v4M3 5v14a2 2 0 0 0 2 2h15V7" /><circle cx="16" cy="14" r="1" /></svg>,
-  qr: () => <svg {...svg}><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><path d="M14 14h3v3M21 14v7h-4M14 18v3" /></svg>,
+  check: () => <svg {...svg}><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>,
+  fail: () => <svg {...svg}><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6M15 9l-6 6" /></svg>,
+  clock: () => <svg {...svg}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>,
+  help: () => <svg {...svg}><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01" /></svg>,
+  tag: () => <svg {...svg}><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" transform="translate(0 0)" /><circle cx="8" cy="8" r="1.2" /></svg>,
+  qr: () =><svg {...svg}><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><path d="M14 14h3v3M21 14v7h-4M14 18v3" /></svg>,
 }
 
 /**
@@ -73,7 +78,7 @@ export function useDismissable<T extends HTMLElement>() {
   return { open, setOpen, ref }
 }
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKey)
@@ -81,7 +86,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   }, [onClose])
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={title} style={wide ? { width: 'min(640px, 100%)' } : undefined}>
         <div className="card-head" style={{ marginBottom: 0 }}>
           <h2 className="card-title">{title}</h2>
           <button className="btn btn-ghost btn-icon" aria-label="Close" onClick={onClose}><Icon.close /></button>

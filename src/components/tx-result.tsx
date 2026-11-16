@@ -5,6 +5,7 @@ import type { TokenInfo } from '../v4/tokens'
 import type { SwapMode } from '../v4/router'
 import type { SelectedPool } from './pool-picker'
 import { CopyButton, Icon, shortHex } from './ui'
+import { txHref } from '../lib/hash-route'
 
 export type TxOutcome =
   | { kind: 'simulation-failed'; frames: RevertFrame[]; message: string }
@@ -28,7 +29,7 @@ export type TxOutcome =
 
 const signed = (v: bigint, decimals: number) => `${v > 0n ? '+' : ''}${formatUnits(v, decimals)}`
 
-export function TxResult({ outcome, pool, explorer }: { outcome: TxOutcome; pool: SelectedPool; explorer?: string }) {
+export function TxResult({ outcome, pool, chainId, explorer }: { outcome: TxOutcome; pool: SelectedPool; chainId: number; explorer?: string }) {
   if (outcome.kind === 'send-failed') {
     return (
       <section className="card" aria-live="polite">
@@ -70,9 +71,8 @@ export function TxResult({ outcome, pool, explorer }: { outcome: TxOutcome; pool
           <div className="row-kv">
             <span>Transaction</span>
             <span className="cluster" style={{ justifyContent: 'flex-end' }}>
-              {explorer
-                ? <a className="mono cluster" href={`${explorer}/tx/${hash}`} target="_blank" rel="noreferrer">{shortHex(hash, 10, 8)} <Icon.external /></a>
-                : <span className="mono">{shortHex(hash, 10, 8)}</span>}
+              <a className="mono" href={txHref(hash, chainId)} title="View this transaction">{shortHex(hash, 10, 8)}</a>
+              {explorer && <a className="btn btn-ghost btn-sm" href={`${explorer}/tx/${hash}`} target="_blank" rel="noreferrer" aria-label="Open in explorer"><Icon.external /></a>}
               <CopyButton value={hash} label="Copy transaction hash" />
             </span>
           </div>

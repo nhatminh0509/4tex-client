@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getV4Chain } from '../v4/chains'
 import { loadSwapHistory, type SwapHistoryEntry } from '../lib/swap-history'
 import { Icon, shortHex } from './ui'
+import { txHref } from '../lib/hash-route'
 
 /** Swaps this browser sent on one chain. `version` changes after each mined swap so the list re-reads storage. */
 export function SwapHistory({ chainId, version }: { chainId: number; version: number }) {
@@ -25,9 +26,8 @@ export function SwapHistory({ chainId, version }: { chainId: number; version: nu
             </span>
             <span className="cluster">
               <span className={`tag ${e.status === 'success' ? '' : 'tag-danger'}`}>{e.status === 'success' ? 'Success' : 'Reverted'}</span>
-              {explorer
-                ? <a className="mono cluster" href={`${explorer}/tx/${e.hash}`} target="_blank" rel="noreferrer">{shortHex(e.hash, 10, 8)} <Icon.external /></a>
-                : <span className="mono">{shortHex(e.hash, 10, 8)}</span>}
+              <a className="mono" href={txHref(e.hash, chainId)} title="View this transaction">{shortHex(e.hash, 10, 8)}</a>
+              {explorer && <a className="btn btn-ghost btn-sm" href={`${explorer}/tx/${e.hash}`} target="_blank" rel="noreferrer" aria-label="Open in explorer"><Icon.external /></a>}
             </span>
           </li>
         ))}

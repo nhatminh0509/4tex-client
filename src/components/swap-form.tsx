@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAccount, usePublicClient, useSwitchChain, useWalletClient } from 'wagmi'
 import { formatUnits, isHex, parseUnits, zeroAddress, type Abi, type Hex } from 'viem'
@@ -11,7 +11,8 @@ import { revertDataOfTx, userDelta } from '../v4/result'
 import { buildSwapPlan, canUseNative, poolSwapEvents, type SwapIntent } from '../pools/swap'
 import { useQuote } from '../hooks/use-quote'
 import { useApprovals } from '../hooks/use-approvals'
-import { loadHookAbiText, parseHookAbi, saveHookAbiText } from '../lib/hook-abi-store'
+import { useBoundAbi } from '../lib/abi-store'
+import { AbiInput } from './abi-assign'
 import { saveSwapHistory } from '../lib/swap-history'
 import { TxResult, type TxOutcome } from './tx-result'
 import type { SelectedPool } from './pool-picker'
@@ -76,12 +77,10 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
   const hooks = pool.version === 'v4' ? pool.key.hooks : zeroAddress
   // v2/v3 pools holding the wrapped native token: pay or receive native currency (router wraps/unwraps).
   const [useNative, setUseNative] = useState(true)
-  const [hookAbiText, setHookAbiText] = useState(() => loadHookAbiText(chainId, hooks))
   const [busy, setBusy] = useState('')
   const [outcome, setOutcome] = useState<TxOutcome>()
 
   useEffect(() => {
-    setHookAbiText(loadHookAbiText(chainId, hooks))
     setOutcome(undefined)
     if (!isV4) setHookData('0x')
   }, [chainId, pool.id, hooks, isV4])
@@ -107,8 +106,9 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
   const deadlineValid = Number(deadlineMin) > 0
   const gasLimit = parseGas(gasText)
   const gasValid = gasText.trim() === '' || gasLimit !== undefined
-  const hookAbi = useMemo(() => parseHookAbi(hookAbiText), [hookAbiText])
-  const extraAbis: Abi[] = hookAbi.abi ? [hookAbi.abi] : []
+  // The ABI aliased to this hook (chosen from, or added to, the ABI library); it names the hook's custom errors.
+  const hookAbi = useBoundAbi(chainId, isV4 ? hooks : undefined)
+  const extraAbis: Abi[] = hookAbi?.abi ? [hookAbi.abi] : []
 
   const quote = useQuote(chainId, pool, { zeroForOne, mode, amount, hookData: isV4 && hookDataValid ? (hookData as Hex) : '0x' })
   // When the Quoter reverts (for example a hook that rejects the Quoter as caller), the user can set the
@@ -320,17 +320,13 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
                   <input id="hookdata" className="input mono" spellCheck={false} value={hookData} onChange={(e) => setHookData(e.target.value.trim())} />
                   {!hookDataValid && <span className="field-error">Even-length hex starting with 0x.</span>}
                 </div>}
-                {isV4 && <div className="field">
-                  <label className="field-label" htmlFor="hookabi">
-                    Hook ABI for error names {hookAbi.abi ? `(${hookAbi.abi.filter((i) => i.type === 'error').length} errors)` : ''}
-                  </label>
-                  <textarea
-                    id="hookabi" className="input mono" rows={3} spellCheck={false}
-                    value={hookAbiText}
-                    placeholder='[{"type":"error","name":"Blocked","inputs":[]}]'
-                    onChange={(e) => { setHookAbiText(e.target.value); saveHookAbiText(chainId, hooks, e.target.value) }}
-                  />
-                  {hookAbi.error && <span className="field-error">{hookAbi.error}</span>}
+                {isV4 && hooks !== zeroAddress && <div className="field">
+                  <span className="field-label">
+                    Hook ABI for error names {hookAbi?.abi ? `(${hookAbi.abi.filter((i) => i.type === 'error').length} errors)` : ''}
+                  </span>
+                  <AbiInput chainId={chainId} address={hooks} />
+                  {hookAbi?.error && <span className="field-error">{hookAbi.error}</span>}
+                  <span className="subtle">Choose an ABI you added, or add one, for this hook. It is also used on the Transaction tab, where it replaces any explorer ABI for this hook.</span>
                 </div>}
               </div>
             )}
@@ -422,7 +418,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
           )}
         </div>
       </section>
-      {outcome && <TxResult outcome={outcome} pool={pool} explorer={v4.chain.blockExplorers?.default.url} />}
+      {outcome && <TxResult outcome={outcome} pool={pool} chainId={chainId} explorer={v4.chain.blockExplorers?.default.url} />}
     </>
   )
 }

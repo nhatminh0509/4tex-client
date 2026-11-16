@@ -10,6 +10,7 @@ import { poolFeeLabel } from '../pools/pool-ref'
 import { isSwappable, readPoolStateFor, type PoolStateView } from '../pools/swap'
 import type { SelectedPool } from './pool-picker'
 import { CopyButton, Icon, TokenAvatar, shortHex } from './ui'
+import { AddressText } from './tx-view/value-view'
 
 export function usePoolState(chainId: number, pool: SelectedPool | undefined) {
   const client = usePublicClient({ chainId })
@@ -48,7 +49,7 @@ export function PoolStrip({ pool, state, onChange }: { pool: SelectedPool; state
           <span className="tag tag-accent">{pool.version}</span>
           <span className="tag">{poolFeeLabel(pool)}</span>
           {pool.version === 'v4' && (hasHook
-            ? <span className="tag tag-accent" title={pool.key.hooks}>Hook {shortHex(pool.key.hooks, 6, 4)}</span>
+            ? <span className="tag tag-accent">Hook <AddressText address={pool.key.hooks} short compact /></span>
             : <span className="tag">No hook</span>)}
           {notSwappable(state) && <span className="tag tag-danger">{state!.version === 'v2' ? 'Empty pair' : 'Not initialized'}</span>}
         </div>
@@ -96,7 +97,7 @@ export function PoolDetails({ pool, state, error, refreshing, onRefresh }: {
               <>
                 <div className="row-kv"><span>Fee field</span><span className="mono">{pool.key.fee === DYNAMIC_FEE_FLAG ? '0x800000 (dynamic)' : pool.key.fee}</span></div>
                 <div className="row-kv"><span>Tick spacing</span><span className="mono">{pool.key.tickSpacing}</span></div>
-                <div className="row-kv"><span>Hooks</span><span className="cluster" style={{ justifyContent: 'flex-end' }}><span className="mono">{shortHex(pool.key.hooks, 8, 6)}</span>{pool.key.hooks !== zeroAddress && <CopyButton value={pool.key.hooks} label="Copy hook address" />}</span></div>
+                <div className="row-kv"><span>Hooks</span><span className="cluster" style={{ justifyContent: 'flex-end' }}>{pool.key.hooks !== zeroAddress ? <><AddressText address={pool.key.hooks} short /></> : <span className="mono">{shortHex(pool.key.hooks, 8, 6)}</span>}</span></div>
               </>
             )}
             {pool.version === 'v3' && <div className="row-kv"><span>Tick spacing</span><span className="mono">{pool.tickSpacing}</span></div>}

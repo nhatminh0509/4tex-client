@@ -31,7 +31,8 @@ export function ConnectModal({ chainId, onClose }: { chainId: number; onClose: (
   )
 }
 
-export function WalletBar({ chainId, onChainChange, onConnect }: { chainId: number; onChainChange: (id: number) => void; onConnect: () => void }) {
+/** The network selector and the wallet button (connect, address menu, switch network, disconnect). */
+export function WalletControls({ chainId, onChainChange, onConnect }: { chainId: number; onChainChange: (id: number) => void; onConnect: () => void }) {
   const { address, isConnected, chainId: walletChainId } = useAccount()
   const { disconnect } = useDisconnect()
   const { switchChain, error: switchError } = useSwitchChain()
@@ -43,14 +44,9 @@ export function WalletBar({ chainId, onChainChange, onConnect }: { chainId: numb
   }
 
   return (
-    <header className="topbar">
-      <div className="brand">
-        <span className="brand-mark" aria-hidden>v4</span>
-        <span className="brand-name">Pool swap</span>
-      </div>
-      <div className="topbar-actions">
+    <div className="topbar-actions">
         <label className="sr-only" htmlFor="chain">Network</label>
-        <select id="chain" className="input" style={{ width: 'auto', maxWidth: 180, borderRadius: 999 }} value={chainId} onChange={(e) => selectChain(Number(e.target.value))}>
+        <select id="chain" className="input chain-select" value={chainId} onChange={(e) => selectChain(Number(e.target.value))}>
           {V4_CHAINS.map(({ chain }) => <option key={chain.id} value={chain.id}>{chain.name}</option>)}
         </select>
         {isConnected && address ? (
@@ -76,7 +72,6 @@ export function WalletBar({ chainId, onChainChange, onConnect }: { chainId: numb
         ) : (
           <button className="btn btn-soft" onClick={onConnect}>Connect</button>
         )}
-      </div>
-    </header>
+    </div>
   )
 }

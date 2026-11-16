@@ -12,7 +12,7 @@ export const ACTIONS = {
   TAKE_ALL: 0x0f,
 } as const
 
-const POOL_KEY_COMPONENTS = [
+export const POOL_KEY_COMPONENTS = [
   { name: 'currency0', type: 'address' },
   { name: 'currency1', type: 'address' },
   { name: 'fee', type: 'uint24' },
@@ -22,7 +22,7 @@ const POOL_KEY_COMPONENTS = [
 
 // Single-swap params as deployed in the original Universal Router: the v4-periphery layout before
 // `minHopPriceX36` was added in March 2026 (IV4Router.sol at commit 2827167).
-const EXACT_IN_SINGLE = [{
+export const EXACT_IN_SINGLE = [{
   type: 'tuple',
   components: [
     { name: 'poolKey', type: 'tuple', components: POOL_KEY_COMPONENTS },
@@ -33,7 +33,7 @@ const EXACT_IN_SINGLE = [{
   ],
 }] as const
 
-const EXACT_OUT_SINGLE = [{
+export const EXACT_OUT_SINGLE = [{
   type: 'tuple',
   components: [
     { name: 'poolKey', type: 'tuple', components: POOL_KEY_COMPONENTS },
