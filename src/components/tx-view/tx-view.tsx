@@ -19,6 +19,8 @@ import type { Decoded } from '../../explorer/decode'
 import { AddressText, ContractNameOr, NamedAddress, ParamTable, SourceBadge, Value } from './value-view'
 import { siblingHints } from '../../explorer/nested'
 import { lowerAddress } from '../../lib/address-case'
+import { clearPageTags } from '../../lib/address-book'
+import { PageTagsContext } from '../address-tag-editor'
 
 type Tab = 'overview' | 'flow' | 'logs' | 'trace' | 'abi'
 
@@ -72,6 +74,8 @@ export function TxView({ chainId, hash }: { chainId: number; hash?: Hex }) {
 
 function TxBody({ chainId, hash, details }: { chainId: number; hash: Hex; details: ReturnType<typeof useTxDetails> }) {
   const [tab, setTab] = useState<Tab>('overview')
+  // Labels chosen "this transaction only" last until this transaction is left, or another one is shown.
+  useEffect(() => clearPageTags, [chainId, hash])
   const v4 = getV4Chain(chainId)
   const explorer = v4.chain.blockExplorers?.default.url
   const nativeSymbol = v4.chain.nativeCurrency.symbol
@@ -116,6 +120,7 @@ function TxBody({ chainId, hash, details }: { chainId: number; hash: Hex; detail
   }
 
   return (
+    <PageTagsContext.Provider value>
     <AddAbiProvider chainId={chainId} hasAbi={hasAbi}>
      <NestedDecodeProvider chainId={chainId} contracts={contracts} manual>
       <nav className="tx-tabs" role="tablist" aria-label="Transaction sections">
@@ -132,6 +137,7 @@ function TxBody({ chainId, hash, details }: { chainId: number; hash: Hex; detail
       {tab === 'abi' && <ContractsTab chainId={chainId} contracts={contracts} explorer={explorer} />}
      </NestedDecodeProvider>
     </AddAbiProvider>
+    </PageTagsContext.Provider>
   )
 }
 

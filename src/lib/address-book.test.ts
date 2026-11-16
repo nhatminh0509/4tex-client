@@ -24,6 +24,30 @@ function stubStorage() {
 beforeEach(() => { stubStorage() })
 afterEach(() => vi.unstubAllGlobals())
 
+describe('page-only tags', () => {
+  it('apply on the page without being saved, and are dropped by clearPageTags', async () => {
+    const data = stubStorage()
+    const { setPageTag, clearPageTags, getPageTag } = await import('./address-book')
+    setPageTag(A, { label: 'Router', highlight: true })
+    expect(getAddressTag(A)).toEqual({ label: 'Router', slot: 0 })
+    expect(getPageTag(A)).toEqual({ label: 'Router', slot: 0 })
+    expect(scopeOfAddress(A)).toBeUndefined()
+    expect([...data.keys()]).toEqual([])
+    clearPageTags()
+    expect(getAddressTag(A)).toBeUndefined()
+  })
+
+  it('sit over a saved tag for the same address, and go back to it when cleared', async () => {
+    stubStorage()
+    const { setPageTag, clearPageTags } = await import('./address-book')
+    saveAddressTag(A, { label: 'Saved' })
+    setPageTag(A, { label: 'Page' })
+    expect(getAddressTag(A)).toEqual({ label: 'Page' })
+    clearPageTags()
+    expect(getAddressTag(A)).toEqual({ label: 'Saved' })
+  })
+})
+
 describe('address book', () => {
   it('keeps a label and a highlight per address, whatever the address spelling', () => {
     saveAddressTag(A, { label: '  Treasury ', highlight: true })

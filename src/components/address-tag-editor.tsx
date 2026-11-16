@@ -1,19 +1,24 @@
-import { useState, useSyncExternalStore } from 'react'
+import { createContext, useContext, useState, useSyncExternalStore } from 'react'
 import { V4_CHAINS } from '../v4/chains'
-import { MAX_LABEL, colorCss, commitAddressTag, getAddressTag, scopeOfAddress } from '../lib/address-book'
+import { MAX_LABEL, colorCss, commitAddressTag, getAddressTag, scopeOfAddress, setPageTag } from '../lib/address-book'
 import { useChainScope } from '../lib/chain-scope'
-import type { SheetScope } from '../lib/sheet-token'
 import { lowerAddress } from '../lib/address-case'
+import type { SheetScope } from '../lib/sheet-token'
 import { StorageSelect } from './storage-select'
 import { Modal } from './ui'
 
 // One editor for the whole app: any address calls `openAddressEditor`, the component mounted in App shows it.
-let editing: string | undefined
+type Editing = { address: string; pageOnly: boolean }
+let editing: Editing | undefined
 const listeners = new Set<() => void>()
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
-const setEditing = (address: string | undefined) => { editing = address; listeners.forEach((l) => l()) }
+const setEditing = (target: Editing | undefined) => { editing = target; listeners.forEach((l) => l()) }
 
-export const openAddressEditor = (address: string) => setEditing(address)
+/** Inside the transaction page the editor also offers "this transaction only", which is never saved. */
+export const PageTagsContext = createContext(false)
+export const usePageOnlyTags = () => useContext(PageTagsContext)
+
+export const openAddressEditor = (address: string, pageOnly = false) => setEditing({ address, pageOnly })
 
 /**
  * The highlight switch: on means the address gets a color of its own (chosen by the app, never shared with
@@ -72,27 +77,38 @@ export function ScopeSelect({ id, value, onChange }: { id: string; value: Scope;
   )
 }
 
-function Editor({ address, onClose }: { address: string; onClose: () => void }) {
+function Editor({ address, pageOnly, onClose }: { address: string; pageOnly: boolean; onClose: () => void }) {
   const chainId = useChainScope()
   const existing = getAddressTag(address, chainId)
   const [label, setLabel] = useState(existing?.label ?? '')
   const [highlight, setHighlight] = useState(existing?.slot !== undefined)
   const [scope, setScope] = useState<Scope>(scopeOf(existing?.chains))
   const [saved, setSaved] = useState<SheetScope>(scopeOfAddress(address) ?? 'local')
+  // On the transaction page the default is not to save: the label applies to this transaction only.
+  const [onPage, setOnPage] = useState(pageOnly)
   const empty = !label.trim() && !highlight
   const noNetwork = scope !== 'all' && scope.length === 0
+
+  // "This transaction only" is applied in memory; the other choices save as before.
+  const apply = async (input: { label?: string; highlight?: boolean; chains?: number[] }) => {
+    if (onPage) { setPageTag(address, input); return true }
+    return commitAddressTag(address, { ...input, scope: saved })
+  }
 
   return (
     <form
       className="stack"
       onSubmit={async (e) => {
         e.preventDefault()
-        if (await commitAddressTag(address, { label, highlight, chains: chainsOf(scope), scope: saved })) onClose()
+        if (await apply({ label, highlight, chains: chainsOf(scope) })) onClose()
       }}
     >
       <div className="mono break subtle">{lowerAddress(address)}</div>
       <ScopeSelect id="addr-scope" value={scope} onChange={setScope} />
-      <StorageSelect id="addr-storage" value={saved} onChange={setSaved} />
+      <StorageSelect
+        id="addr-storage" value={saved} onChange={(s) => { setSaved(s); setOnPage(false) }}
+        pageOption={pageOnly} pageSelected={onPage} onPage={() => setOnPage(true)}
+      />
       <div className="field">
         <label className="field-label" htmlFor="addr-label">Label</label>
         <input
@@ -105,7 +121,7 @@ function Editor({ address, onClose }: { address: string; onClose: () => void }) 
       <div className="cluster">
         <button className="btn btn-soft btn-sm" type="submit" disabled={noNetwork || (empty && !existing)}>{empty ? 'Remove' : 'Save'}</button>
         {existing && !empty && (
-          <button className="btn btn-sm" type="button" onClick={async () => { if (await commitAddressTag(address, { scope: saved })) onClose() }}>
+          <button className="btn btn-sm" type="button" onClick={async () => { if (await apply({})) onClose() }}>
             Remove label and highlight
           </button>
         )}
@@ -117,11 +133,11 @@ function Editor({ address, onClose }: { address: string; onClose: () => void }) 
 
 /** The dialog for labelling and coloring an address; mounted once, opened with `openAddressEditor`. */
 export function AddressTagEditor() {
-  const address = useSyncExternalStore(subscribe, () => editing)
-  if (!address) return null
+  const target = useSyncExternalStore(subscribe, () => editing)
+  if (!target) return null
   return (
     <Modal title="Label this address" onClose={() => setEditing(undefined)}>
-      <Editor key={address} address={address} onClose={() => setEditing(undefined)} />
+      <Editor key={target.address} address={target.address} pageOnly={target.pageOnly} onClose={() => setEditing(undefined)} />
     </Modal>
   )
 }

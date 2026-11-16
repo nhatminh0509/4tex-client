@@ -7,7 +7,7 @@ import { useContractName } from '../../hooks/use-contract-name'
 import { useAddressColor, useAddressTag } from '../../lib/address-book'
 import { useChainScope } from '../../lib/chain-scope'
 import { ADDR_ATTR, addrKey } from '../../lib/address-highlight'
-import { openAddressEditor } from '../address-tag-editor'
+import { openAddressEditor, usePageOnlyTags } from '../address-tag-editor'
 import { CopyButton, Icon, shortHex } from '../ui'
 import { lowerAddress } from '../../lib/address-case'
 import { AddAbiButton } from './abi-input'
@@ -51,6 +51,7 @@ export function SourceBadge({ source, name }: { source?: AbiSource; name?: strin
  */
 export function AddressText({ address, explorer, short = false, compact = false }: { address: Address; explorer?: string; short?: boolean; compact?: boolean }) {
   const chainId = useChainScope()
+  const pageOnly = usePageOnlyTags()
   const tag = useAddressTag(address, chainId)
   const color = useAddressColor(address, chainId)
   const label = tag?.label
@@ -67,7 +68,7 @@ export function AddressText({ address, explorer, short = false, compact = false 
         </a>
       )}
       {!compact && (
-        <button type="button" className="btn btn-ghost btn-sm addr-tag-btn" aria-label="Label this address" title="Label and color this address" onClick={() => openAddressEditor(address)}>
+        <button type="button" className="btn btn-ghost btn-sm addr-tag-btn" aria-label="Label this address" title="Label and color this address" onClick={() => openAddressEditor(address, pageOnly)}>
           <Icon.tag />
         </button>
       )}

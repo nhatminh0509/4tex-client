@@ -39,6 +39,11 @@ export type TagScope = SheetScope
 const tags = new Map<string, AddressTag>()
 /** Global entries, as the shared sheet holds them at the last read. */
 const globalTags = new Map<string, AddressTag>()
+/**
+ * Entries chosen for the transaction page being viewed only: never saved, and dropped with `clearPageTags`. They
+ * apply over every saved entry for their address.
+ */
+const pageTags = new Map<string, AddressTag>()
 let loadedFrom: Storage | undefined
 let version = 0
 const listeners = new Set<() => void>()
@@ -67,10 +72,10 @@ function view(): Map<string, AddressTag> {
   return new Map([...globalTags, ...tags])
 }
 
-/** The lowest slot no other address uses. */
+/** The lowest slot no other address uses, page entries included. */
 function freeSlot(exceptKey?: string): number {
   const used = new Set<number>()
-  for (const [k, t] of view()) if (k !== exceptKey && t.slot !== undefined) used.add(t.slot)
+  for (const [k, t] of new Map([...view(), ...pageTags])) if (k !== exceptKey && t.slot !== undefined) used.add(t.slot)
   let n = 0
   while (used.has(n)) n++
   return n
@@ -166,8 +171,34 @@ if (typeof window !== 'undefined') {
 export function getAddressTag(address: string, chainId?: number): AddressTag | undefined {
   load()
   const k = address.toLowerCase()
-  const tag = tags.get(k) ?? globalTags.get(k)
+  const tag = pageTags.get(k) ?? tags.get(k) ?? globalTags.get(k)
   return tag && inScope(tag, chainId) ? tag : undefined
+}
+
+/** The entry chosen for the transaction page only, if any. */
+export const getPageTag = (address: string): AddressTag | undefined => pageTags.get(address.toLowerCase())
+
+/**
+ * Sets an address's label and/or highlight for the transaction page only. Nothing is saved: the entry is dropped by
+ * `clearPageTags`, which the transaction page calls when it is left or shows another transaction.
+ */
+export function setPageTag(address: string, input: { label?: string; highlight?: boolean; chains?: number[] }) {
+  const k = address.toLowerCase()
+  const label = cleanLabel(input.label)
+  const slot = input.highlight ? pageTags.get(k)?.slot ?? tags.get(k)?.slot ?? globalTags.get(k)?.slot ?? freeSlot(k) : undefined
+  const chains = chainList(input.chains)
+  const chain = chains ? { chains } : {}
+  const tag: AddressTag | undefined = label || slot !== undefined ? { ...(label ? { label } : {}), ...(slot !== undefined ? { slot } : {}), ...chain } : undefined
+  if (tag) pageTags.set(k, tag)
+  else pageTags.delete(k)
+  notify()
+}
+
+/** Drops every entry chosen for the transaction page. */
+export function clearPageTags() {
+  if (pageTags.size === 0) return
+  pageTags.clear()
+  notify()
 }
 
 /** Where an address's entry is kept: this browser, the shared sheet, or nowhere. */

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { usePublicClient } from 'wagmi'
-import type { Address, Hex, PublicClient } from 'viem'
+import { keccak256, toHex, type Address, type Hex, type PublicClient } from 'viem'
 import { TX_CACHE_MS, loadTx, txStaleTime, type LoadedTx } from '../explorer/load-tx'
 import { fromExplorers } from '../explorer/tx-sources'
 import { forgetNames } from '../explorer/contract-names'
@@ -36,6 +36,9 @@ export type TraceDetails =
 
 // What an RPC could not do (such as `debug_traceTransaction`) is remembered per list of RPCs, so a changed list is asked again.
 const rpcKey = (chainId: number) => `${chainId}|${effectiveRpcUrls(chainId).join(' ')}`
+// Part of the trace query key, so a trace answered by one RPC (say "not offered") is not reused after the RPC changes.
+// A hash rather than the URLs, which can carry an API key, and the cache is kept in the browser.
+const rpcId = (chainId: number) => keccak256(toHex(rpcKey(chainId))).slice(0, 18)
 
 /** Symbol and decimals of each token: the explorers first, the RPC for the tokens none of them answered. */
 async function tokenInfo(client: PublicClient, chainId: number, tokens: Address[], signal: AbortSignal): Promise<Record<Address, TokenMeta>> {
@@ -115,7 +118,7 @@ export function useTxDetails(chainId: number, hash: Hex | undefined) {
   const traceOn = minedNow && traceFor === key && scanTrace.data === null
   // The raw trace does not depend on ABIs, so saving an ABI only re-decodes it instead of tracing again.
   const rpcTrace = useQuery({
-    queryKey: ['trace-raw', chainId, hash],
+    queryKey: ['trace-raw', chainId, hash, rpcId(chainId)],
     enabled: traceOn,
     queryFn: () => fetchCallTrace(client! as unknown as TraceClient, hash!, rpcKey(chainId)),
     staleTime: TX_CACHE_MS,
