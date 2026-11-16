@@ -11,6 +11,7 @@ import { isSwappable, readPoolStateFor, type PoolStateView } from '../pools/swap
 import type { SelectedPool } from './pool-picker'
 import { CopyButton, Icon, TokenAvatar, shortHex } from './ui'
 import { AddressText } from './tx-view/value-view'
+import { lowerAddress } from '../lib/address-case'
 
 export function usePoolState(chainId: number, pool: SelectedPool | undefined) {
   const client = usePublicClient({ chainId })
@@ -97,7 +98,7 @@ export function PoolDetails({ pool, state, error, refreshing, onRefresh }: {
               <>
                 <div className="row-kv"><span>Fee field</span><span className="mono">{pool.key.fee === DYNAMIC_FEE_FLAG ? '0x800000 (dynamic)' : pool.key.fee}</span></div>
                 <div className="row-kv"><span>Tick spacing</span><span className="mono">{pool.key.tickSpacing}</span></div>
-                <div className="row-kv"><span>Hooks</span><span className="cluster" style={{ justifyContent: 'flex-end' }}>{pool.key.hooks !== zeroAddress ? <><AddressText address={pool.key.hooks} short /></> : <span className="mono">{shortHex(pool.key.hooks, 8, 6)}</span>}</span></div>
+                <div className="row-kv"><span>Hooks</span><span className="cluster" style={{ justifyContent: 'flex-end' }}>{pool.key.hooks !== zeroAddress ? <><AddressText address={pool.key.hooks} short /></> : <span className="mono">{shortHex(lowerAddress(pool.key.hooks), 8, 6)}</span>}</span></div>
               </>
             )}
             {pool.version === 'v3' && <div className="row-kv"><span>Tick spacing</span><span className="mono">{pool.tickSpacing}</span></div>}

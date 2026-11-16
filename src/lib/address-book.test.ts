@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  MAX_LABEL, colorCss, getAddressBookVersion, getAddressTag, listAddressTags, removeAddressTag, saveAddressTag, slotHue,
-  subscribeAddressBook,
+  MAX_LABEL, colorCss, commitAddressTag, getAddressBookVersion, getAddressTag, listAddressTags, removeAddressTag, saveAddressTag,
+  scopeOfAddress, slotHue, subscribeAddressBook,
 } from './address-book'
 
 const A = '0x00000000000000000000000000000000000000AA'
@@ -207,5 +207,20 @@ describe('address book by network', () => {
     saveAddressTag(A, { label: 'Treasury', chains: [8453] })
     saveAddressTag(A, { label: 'Treasury' })
     expect(getAddressTag(A, 1)).toEqual({ label: 'Treasury' })
+  })
+})
+
+describe('address book scope', () => {
+  it('saves an entry in this browser without asking for the sheet token', async () => {
+    expect(await commitAddressTag(A, { label: 'Treasury', highlight: true, scope: 'local' })).toBe(true)
+    expect(getAddressTag(A)).toEqual({ label: 'Treasury', slot: 0 })
+    expect(scopeOfAddress(A)).toBe('local')
+    expect(listAddressTags().map((e) => e.scope)).toEqual(['local'])
+  })
+
+  it('removes a local entry without asking for the sheet token', async () => {
+    saveAddressTag(B, { label: 'Router' })
+    expect(await commitAddressTag(B, { scope: 'local' })).toBe(true)
+    expect(getAddressTag(B)).toBeUndefined()
   })
 })

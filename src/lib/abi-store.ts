@@ -1,20 +1,28 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { getAddress, isAddress, type Abi, type Address } from 'viem'
+import {
+  fetchAbiSnapshot, sheetEnabled, setSheetError, sheetErrorText, writeAbiOps, type AbiOp, type AbiSnapshot,
+} from './address-book-sheet'
+import { requestSheetToken, type SheetScope } from './sheet-token'
 
-// ABIs saved by the user in this browser.
+// ABIs saved by the user. Each is either local, in this browser, or global, in the shared sheet and mirrored here.
 //
-// An ABI is always saved on its own, with a name, in the library (`abi-lib:<id>`). A contract (network +
-// address) uses an ABI by being aliased to one (`abi-bind:<chainId>:<address>` → the ABI's id): the ABI is
-// chosen from the library, or added and aliased in one step. An aliased ABI replaces any ABI an explorer has
-// for that address. Every library ABI, aliased or not, is also searched by selector (see abi-library.ts).
+// An ABI is always saved on its own, with a name, in the library (`abi-lib:<id>` for local, `abi-glib:<id>` for
+// global). A contract (network + address) uses an ABI by being aliased to one (`abi-bind:<chainId>:<address>` or
+// `abi-gbind:<chainId>:<address>` → the ABI's id). An alias has the scope of the ABI it points to. An aliased ABI
+// replaces any ABI an explorer has for that address. Every library ABI, aliased or not, is also searched by
+// selector (see abi-library.ts). A local record shadows a global one with the same id.
 const LIB_PREFIX = 'abi-lib:'
 const BIND_PREFIX = 'abi-bind:'
+const GLOBAL_LIB_PREFIX = 'abi-glib:'
+const GLOBAL_BIND_PREFIX = 'abi-gbind:'
 // Earlier builds saved one ABI per contract under these keys; `migrateLegacyAbis` moves them into the library.
 const LEGACY_PREFIXES = ['abi:', 'v4-hook-abi:']
-const ALL_PREFIXES = [LIB_PREFIX, BIND_PREFIX, ...LEGACY_PREFIXES]
+const ALL_PREFIXES = [LIB_PREFIX, BIND_PREFIX, GLOBAL_LIB_PREFIX, GLOBAL_BIND_PREFIX, ...LEGACY_PREFIXES]
 
 const libKey = (id: string) => `${LIB_PREFIX}${id}`
 const bindKey = (chainId: number, address: string) => `${BIND_PREFIX}${chainId}:${address.toLowerCase()}`
+const globalBindKey = (chainId: number, address: string) => `${GLOBAL_BIND_PREFIX}${chainId}:${address.toLowerCase()}`
 
 // A counter that changes whenever any saved ABI or alias changes (here or in another tab), so pages that
 // decoded with the old set can decode again.
@@ -120,7 +128,7 @@ export function prettyAbiText(text: string): string {
 // The library: ABIs saved on their own, with a name.
 
 /** An ABI in the library. `id` never changes (the name can); `abiText` is what to show when editing it. */
-export type AbiRecord = { id: string; name: string; abi?: Abi; error?: string; abiText: string }
+export type AbiRecord = { id: string; name: string; abi?: Abi; error?: string; abiText: string; scope: SheetScope }
 
 const newId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -129,9 +137,7 @@ const newId = () =>
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
-function recordFromStorage(k: string, raw: string): AbiRecord {
-  // The id is the key's suffix. Records saved before ids existed (`abi-lib:<name>`) have no `id` field.
-  const id = k.slice(LIB_PREFIX.length)
+function recordFromStorage(id: string, raw: string, scope: SheetScope): AbiRecord {
   let name = ''
   let abiField: unknown
   try {
@@ -144,31 +150,44 @@ function recordFromStorage(k: string, raw: string): AbiRecord {
   if (!name) name = decodeURIComponent(id)
   const { abi, error } = parseAbiText(JSON.stringify({ abi: abiField }))
   const abiText = abi ? JSON.stringify(abi, null, 2) : abiField === undefined ? raw : JSON.stringify(abiField, null, 2)
-  return { id, name, abi, error: abi ? undefined : (error ?? 'No ABI'), abiText }
+  return { id, name, abi, error: abi ? undefined : (error ?? 'No ABI'), abiText, scope }
 }
 
-/** Every ABI in the library, ordered by name. */
-export function listAbis(): AbiRecord[] {
+/** The records stored under a key prefix; the id is the key's suffix. */
+function recordsUnder(prefix: string, scope: SheetScope): AbiRecord[] {
   const out: AbiRecord[] = []
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i)
-      if (k?.startsWith(LIB_PREFIX)) out.push(recordFromStorage(k, localStorage.getItem(k) ?? ''))
+      if (k?.startsWith(prefix)) out.push(recordFromStorage(k.slice(prefix.length), localStorage.getItem(k) ?? '', scope))
     }
   } catch {
     // Storage unavailable: nothing is saved.
   }
-  return out.sort((a, b) => a.name.localeCompare(b.name))
+  return out
+}
+
+/** Every ABI in the library, ordered by name. */
+export function listAbis(): AbiRecord[] {
+  const local = recordsUnder(LIB_PREFIX, 'local')
+  const localIds = new Set(local.map((r) => r.id))
+  return [...local, ...recordsUnder(GLOBAL_LIB_PREFIX, 'global').filter((r) => !localIds.has(r.id))]
+    .sort((a, b) => a.name.localeCompare(b.name))
 }
 
 export function getAbiRecord(id: string): AbiRecord | undefined {
   try {
-    const raw = localStorage.getItem(libKey(id))
-    return raw === null ? undefined : recordFromStorage(libKey(id), raw)
+    const local = localStorage.getItem(libKey(id))
+    if (local !== null) return recordFromStorage(id, local, 'local')
+    const shared = localStorage.getItem(`${GLOBAL_LIB_PREFIX}${id}`)
+    return shared === null ? undefined : recordFromStorage(id, shared, 'global')
   } catch {
     return undefined
   }
 }
+
+/** Where an ABI is kept, or undefined when there is no such ABI. */
+export const scopeOfAbi = (id: string): SheetScope | undefined => getAbiRecord(id)?.scope
 
 /** Whether another ABI already has this name (names are compared ignoring case and surrounding spaces). */
 export function abiNameTaken(name: string, exceptId?: string): boolean {
@@ -194,7 +213,7 @@ export type Binding = { chainId: number; address: Address; abiId: string }
 
 export function boundAbiId(chainId: number, address: string): string | undefined {
   try {
-    return localStorage.getItem(bindKey(chainId, address)) ?? undefined
+    return localStorage.getItem(bindKey(chainId, address)) ?? localStorage.getItem(globalBindKey(chainId, address)) ?? undefined
   } catch {
     return undefined
   }
@@ -222,18 +241,21 @@ export function unbindAbi(chainId: number, address: string) {
 
 /** Every alias, ordered by network then address. */
 export function listBindings(): Binding[] {
-  const out: Binding[] = []
+  const byKey = new Map<string, Binding>()
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i)
-      const m = k?.startsWith(BIND_PREFIX) ? /^abi-bind:(\d+):(0x[0-9a-fA-F]{40})$/.exec(k) : null
-      const abiId = m && k ? localStorage.getItem(k) : null
-      if (m && abiId) out.push({ chainId: Number(m[1]), address: getAddress(m[2].toLowerCase()), abiId })
+    // Local aliases are read after the shared ones, so they win for the same contract.
+    for (const prefix of [GLOBAL_BIND_PREFIX, BIND_PREFIX]) {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i)
+        const m = k?.startsWith(prefix) ? /^abi-g?bind:(\d+):(0x[0-9a-fA-F]{40})$/.exec(k) : null
+        const abiId = m && k ? localStorage.getItem(k) : null
+        if (m && abiId) byKey.set(`${m[1]}:${m[2].toLowerCase()}`, { chainId: Number(m[1]), address: getAddress(m[2].toLowerCase()), abiId })
+      }
     }
   } catch {
     // Storage unavailable: nothing is saved.
   }
-  return out.sort((a, b) => a.chainId - b.chainId || a.address.localeCompare(b.address))
+  return [...byKey.values()].sort((a, b) => a.chainId - b.chainId || a.address.localeCompare(b.address))
 }
 
 /** Deletes an ABI from the library together with the aliases that used it. Returns how many aliases went. */
@@ -323,5 +345,154 @@ export function migrateLegacyAbis(nameFor: (chainId: number, address: Address) =
     return moved
   } catch {
     return 0
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The shared sheet. Global ABIs and aliases are read from it with the address book (see startAddressBookSync).
+// Each change to a global item is sent with the token the user types for it (see sheet-token.ts), and the sheet's
+// answer replaces the local mirror. Local items are changed only in this browser.
+
+// Sequence numbers keep a read that started before a write from overwriting that write's result.
+let abiRequestSeq = 0
+let abiLastWriteSeq = 0
+
+/** Replaces the mirror of the shared library and aliases with the sheet's, and tells every page that uses them. */
+function applySnapshot(snap: AbiSnapshot) {
+  try {
+    const shared = new Set(snap.abis.map((r) => r.id))
+    const stale: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (!k) continue
+      if (k.startsWith(GLOBAL_LIB_PREFIX) || k.startsWith(GLOBAL_BIND_PREFIX)) stale.push(k)
+      // Local copies of what the sheet now has are the same items in two places: the shared one stays.
+      else if (k.startsWith(LIB_PREFIX) && shared.has(k.slice(LIB_PREFIX.length))) stale.push(k)
+      else if (k.startsWith(BIND_PREFIX) && shared.has(localStorage.getItem(k) ?? '')) stale.push(k)
+    }
+    stale.forEach((k) => localStorage.removeItem(k))
+    for (const r of snap.abis) {
+      let abi: unknown
+      try {
+        abi = JSON.parse(r.abi)
+      } catch {
+        // Kept as it is: the library shows the record with its error.
+      }
+      localStorage.setItem(`${GLOBAL_LIB_PREFIX}${r.id}`, JSON.stringify({ id: r.id, name: r.name, abi }))
+    }
+    for (const b of snap.bindings) {
+      if (shared.has(b.abiId)) localStorage.setItem(`${GLOBAL_BIND_PREFIX}${b.chainId}:${b.address}`, b.abiId)
+    }
+  } catch {
+    // Storage unavailable or full: the mirror still applies until the page is closed.
+  }
+  notify()
+}
+
+/** Sends changes to the shared library, asking for the token first. Resolves to false when nothing changed. */
+async function changeShared(build: () => AbiOp[]): Promise<boolean> {
+  const token = sheetEnabled ? await requestSheetToken() : undefined
+  if (!token) return false
+  const seq = ++abiRequestSeq
+  try {
+    const snap = await writeAbiOps(build(), token)
+    if (seq > abiLastWriteSeq) {
+      abiLastWriteSeq = seq
+      applySnapshot(snap)
+    }
+    setSheetError(undefined)
+    return true
+  } catch (e) {
+    const message = sheetErrorText(e)
+    setSheetError(message === 'unauthorized' ? 'The token is not correct.' : message)
+    return false
+  }
+}
+
+/**
+ * Saves an ABI in this browser or in the shared sheet, and moves it between the two when the scope changes. Moving
+ * an ABI to the shared sheet moves its aliases with it; moving it out keeps them, as local aliases. `alias` makes
+ * a contract use the ABI in the same change. Resolves to the ABI's id, or undefined when the change did not happen.
+ */
+export async function commitAbiRecord(input: {
+  id?: string; name: string; abi: Abi; scope: SheetScope; alias?: { chainId: number; address: string }
+}): Promise<string | undefined> {
+  const id = input.id ?? newId()
+  const before = scopeOfAbi(id)
+  const name = input.name.trim()
+  if (input.scope === 'local') {
+    if (before !== 'global') {
+      saveAbiRecord({ id, name, abi: input.abi })
+      if (input.alias && !(await commitBind(input.alias.chainId, input.alias.address, id))) return undefined
+      return id
+    }
+    // Moving out of the shared library: the sheet drops the ABI and its aliases; the aliases are kept here.
+    const aliases = listBindings().filter((b) => b.abiId === id)
+    if (!(await changeShared(() => [{ op: 'abi_delete', id }]))) return undefined
+    saveAbiRecord({ id, name, abi: input.abi })
+    for (const b of aliases) bindAbi(b.chainId, b.address, id)
+    return id
+  }
+  const ok = await changeShared(() => {
+    const ops: AbiOp[] = [{ op: 'abi', id, name, abi: input.abi }]
+    // Moving into the shared library: the aliases of this ABI become shared with it.
+    if (before === 'local') {
+      for (const b of listBindings()) if (b.abiId === id) ops.push({ op: 'bind', chainId: b.chainId, address: b.address.toLowerCase(), abiId: id })
+    }
+    if (input.alias) ops.push({ op: 'bind', chainId: input.alias.chainId, address: input.alias.address.toLowerCase(), abiId: id })
+    return ops
+  })
+  return ok ? id : undefined
+}
+
+/** Deletes an ABI from wherever it is kept, with its aliases. Resolves to false when a shared delete did not happen. */
+export async function commitRemoveAbi(id: string): Promise<boolean> {
+  if (scopeOfAbi(id) !== 'global') {
+    removeAbiRecord(id)
+    return true
+  }
+  return changeShared(() => [{ op: 'abi_delete', id }])
+}
+
+/**
+ * Makes a contract use an ABI (or, without one, stops it using any), in the scope of that ABI. A contract that was
+ * aliased in the shared library needs the token to change, even when the new alias is local. Resolves to false
+ * when the change did not happen.
+ */
+export async function commitBind(chainId: number, address: string, abiId?: string): Promise<boolean> {
+  const a = address.toLowerCase()
+  const wasShared = localStorage.getItem(globalBindKey(chainId, a)) !== null
+  const toShared = abiId !== undefined && scopeOfAbi(abiId) === 'global'
+  if (!wasShared && !toShared) {
+    if (abiId) bindAbi(chainId, address, abiId)
+    else unbindAbi(chainId, address)
+    return true
+  }
+  const ok = await changeShared(() => {
+    const ops: AbiOp[] = []
+    if (wasShared) ops.push({ op: 'unbind', chainId, address: a })
+    if (toShared && abiId) ops.push({ op: 'bind', chainId, address: a, abiId })
+    return ops
+  })
+  if (!ok) return false
+  // The shared change has replaced the mirror; a local alias of this contract is replaced too.
+  if (!abiId || toShared) unbindAbi(chainId, address)
+  else bindAbi(chainId, address, abiId)
+  return true
+}
+
+/**
+ * Reads the shared library. A read that started before a write finished is dropped, so it cannot undo that write.
+ */
+export async function refreshAbiLibrary() {
+  if (!sheetEnabled) return
+  const seq = ++abiRequestSeq
+  try {
+    const snap = await fetchAbiSnapshot()
+    if (seq <= abiLastWriteSeq) return
+    applySnapshot(snap)
+    setSheetError(undefined)
+  } catch (e) {
+    setSheetError(sheetErrorText(e))
   }
 }

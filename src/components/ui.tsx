@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { keccak256, toHex, type Address } from 'viem'
 import { V4_BY_ID } from '../v4/chains'
 import { markIconFailed, tokenIconUrls, usableIconUrls } from '../lib/token-icons'
+import { lowerAddress } from '../lib/address-case'
 
 const svg = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
 
@@ -104,7 +105,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
       className="btn btn-ghost btn-sm"
       aria-label={label}
       onClick={() => {
-        navigator.clipboard?.writeText(value).then(() => {
+        navigator.clipboard?.writeText(lowerAddress(value)).then(() => {
           setCopied(true)
           setTimeout(() => setCopied(false), 1200)
         }).catch(() => undefined)

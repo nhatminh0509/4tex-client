@@ -8,7 +8,7 @@ export function AppHeader({ chainId, onChainChange, onConnect }: { chainId: numb
   return (
     <header className="topbar">
       <a className="brand" href="#/" aria-label={`${APP_NAME}: home`}>
-        <span className="brand-mark" aria-hidden>DT</span>
+        <span className="brand-mark" aria-hidden>4T</span>
         <span className="brand-name">{APP_NAME}</span>
       </a>
       <nav className="main-nav" aria-label="Tools">

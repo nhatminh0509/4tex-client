@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAccount, useConnect, useDisconnect, useSwitchChain } from 'wagmi'
 import { V4_CHAINS } from '../v4/chains'
 import { wcProjectId } from '../wagmi'
+import { lowerAddress } from '../lib/address-case'
 import { CopyButton, Icon, Modal, shortHex, useDismissable } from './ui'
 import { SettingsMenu } from './settings-menu'
 
@@ -55,13 +56,13 @@ export function WalletControls({ chainId, onChainChange, onConnect }: { chainId:
           <div className="popover-anchor" ref={menu.ref}>
             <button className="btn btn-outline" aria-expanded={menu.open} onClick={() => menu.setOpen(!menu.open)}>
               {walletChainId !== chainId && <span className="tag tag-danger">Wrong network</span>}
-              <span className="num">{shortHex(address)}</span>
+              <span className="num">{shortHex(lowerAddress(address))}</span>
             </button>
             {menu.open && (
               <div className="popover" role="menu">
                 <div className="popover-address">
-                  <span className="mono break">{address}</span>
-                  <CopyButton value={address} label="Copy address" />
+                  <span className="mono break">{lowerAddress(address)}</span>
+                  <CopyButton value={lowerAddress(address)} label="Copy address" />
                 </div>
                 {walletChainId !== chainId && (
                   <button className="btn btn-soft" onClick={() => switchChain({ chainId })}>Switch wallet to this network</button>

@@ -1,7 +1,7 @@
 import { routeHref, type Route } from './lib/hash-route'
 
 /** The project's name: shown in the header, the browser tab title and the wallet's connection prompt. */
-export const APP_NAME = 'Dex Tools'
+export const APP_NAME = '4tex'
 
 /**
  * One tool of the app. The header menu and the browser tab title are built from this list, so adding a tool
@@ -22,6 +22,7 @@ export type Tool = {
 export const TOOLS: readonly Tool[] = [
   { view: 'swap', label: 'Swap', title: 'Swap on one pool', href: () => routeHref({ view: 'swap' }) },
   { view: 'tx', label: 'Transaction', title: 'View a transaction', href: (chainId) => routeHref({ view: 'tx', chainId }) },
+  { view: 'decode', label: 'Decoder', title: 'Decode calldata or an event', href: () => routeHref({ view: 'decode' }) },
 ]
 
 /** The pages that configure the app, listed in the Settings menu rather than the header. */
@@ -31,7 +32,7 @@ export const SETTINGS_PAGES: readonly Tool[] = [
   { view: 'rpc', label: 'RPC', title: 'RPC settings', href: () => routeHref({ view: 'rpc' }) },
 ]
 
-/** The browser tab title for a page, e.g. "View a transaction · Dex Tools". */
+/** The browser tab title for a page, e.g. "View a transaction · 4tex". */
 export const pageTitle = (view: Route['view']) => {
   const tool = [...TOOLS, ...SETTINGS_PAGES].find((t) => t.view === view)
   return tool ? `${tool.title} · ${APP_NAME}` : APP_NAME

@@ -9,8 +9,10 @@ import { useChainScope } from '../../lib/chain-scope'
 import { ADDR_ATTR, addrKey } from '../../lib/address-highlight'
 import { openAddressEditor } from '../address-tag-editor'
 import { CopyButton, Icon, shortHex } from '../ui'
+import { lowerAddress } from '../../lib/address-case'
 import { AddAbiButton } from './abi-input'
-import { useNestedCall } from './nested-context'
+import { NestedLevelProvider, useNestedCall, useNestedLevel, useNestedManual } from './nested-context'
+import type { Decoded } from '../../explorer/decode'
 
 const SOURCE_LABEL: Record<AbiSource, string> = {
   user: 'Your ABI',
@@ -52,14 +54,15 @@ export function AddressText({ address, explorer, short = false, compact = false 
   const tag = useAddressTag(address, chainId)
   const color = useAddressColor(address, chainId)
   const label = tag?.label
-  const text = label ?? (short ? shortHex(address, 8, 6) : address)
+  const shown = lowerAddress(address)
+  const text = label ?? (short ? shortHex(shown, 8, 6) : shown)
   const style: CSSProperties = { gap: 2, display: 'inline-flex', ...(color ? ({ '--addr-c': color } as CSSProperties) : {}) }
   return (
     <span className={`cluster addr ${color ? 'addr-colored' : ''}`} {...{ [ADDR_ATTR]: addrKey(address) }} style={style}>
-      <span className={`break addr-text ${label ? 'is-label' : 'mono'}`} title={address}>{text}</span>
-      {!compact && <CopyButton value={address} label="Copy address" />}
+      <span className={`break addr-text ${label ? 'is-label' : 'mono'}`} title={shown}>{text}</span>
+      {!compact && <CopyButton value={shown} label="Copy address" />}
       {!compact && explorer && (
-        <a className="btn btn-ghost btn-sm" href={`${explorer}/address/${address}`} target="_blank" rel="noreferrer" aria-label="Open address in explorer">
+        <a className="btn btn-ghost btn-sm" href={`${explorer}/address/${shown}`} target="_blank" rel="noreferrer" aria-label="Open address in explorer">
           <Icon.external />
         </a>
       )}
@@ -106,9 +109,33 @@ export function ContractNameOr({ address, fallback, chainId, prefix }: { address
     <>
       {prefix}
       <span className={`addr ${color ? 'addr-colored' : ''}`} {...{ [ADDR_ATTR]: addrKey(address) }} style={style}>
-        <span className="addr-text is-label" title={address}>{label}</span>
+        <span className="addr-text is-label" title={lowerAddress(address)}>{label}</span>
       </span>
     </>
+  )
+}
+
+/** A decoded nested call. `collapsible` shows it as a section that can be folded. */
+function NestedCallView({ decoded, explorer, collapsible }: { decoded: Decoded; explorer?: string; collapsible: boolean }) {
+  const head = (
+    <>
+      <span className="subtle">Decoded call</span>
+      <strong className="mono">{decoded.name}</strong>
+      <SourceBadge source={decoded.source} name={decoded.abiName} />
+    </>
+  )
+  const body = (
+    <>
+      <div className="mono subtle break">{decoded.signature}</div>
+      <ParamTable params={decoded.params} explorer={explorer} nested />
+    </>
+  )
+  if (!collapsible) return <div className="nested-call"><div className="cluster">{head}</div>{body}</div>
+  return (
+    <details className="nested-call" open>
+      <summary className="cluster nested-call-head">{head}</summary>
+      {body}
+    </details>
   )
 }
 
@@ -134,22 +161,24 @@ function LongHex({ value }: { value: string }) {
  * which one it is. Decoding recurses, so a call carrying calls is shown as a tree.
  */
 function BytesValue({ value, hint, explorer }: { value: Hex; hint?: Address; explorer?: string }) {
-  const { decoded, noAbi, pending, shaped } = useNestedCall(value, hint)
+  const manual = useNestedManual()
+  const level = useNestedLevel()
+  const [requested, setRequested] = useState(false)
+  // In manual mode the first nested level decodes by itself; deeper calls wait for "Decode".
+  const active = !manual || level === 0 || requested
+  const { decoded, noAbi, pending, shaped } = useNestedCall(value, hint, active)
   return (
     <span className="stack" style={{ gap: 'var(--space-2)', alignItems: 'stretch' }}>
       <LongHex value={value} />
       {decoded && (
-        <div className="nested-call">
-          <div className="cluster">
-            <span className="subtle">Decoded call</span>
-            <strong className="mono">{decoded.name}</strong>
-            <SourceBadge source={decoded.source} name={decoded.abiName} />
-          </div>
-          <div className="mono subtle break">{decoded.signature}</div>
-          <ParamTable params={decoded.params} explorer={explorer} nested />
-        </div>
+        <NestedLevelProvider level={level + 1}>
+          <NestedCallView decoded={decoded} explorer={explorer} collapsible={manual} />
+        </NestedLevelProvider>
       )}
-      {!decoded && shaped && (
+      {!decoded && manual && shaped && !active && (
+        <span><button className="btn btn-sm btn-soft" onClick={() => setRequested(true)}>Decode</button></span>
+      )}
+      {!decoded && shaped && active && (
         <span className="cluster subtle">
           {pending ? <><span className="spinner" aria-hidden /> Decoding the call…</>
             : <span>{noAbi ? 'No ABI for the target and no known signature for' : 'Not decoded: no known ABI or signature has the selector'} <span className="mono">{value.slice(0, 10)}</span></span>}

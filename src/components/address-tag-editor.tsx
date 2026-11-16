@@ -1,7 +1,10 @@
 import { useState, useSyncExternalStore } from 'react'
 import { V4_CHAINS } from '../v4/chains'
-import { MAX_LABEL, colorCss, getAddressTag, removeAddressTag, saveAddressTag } from '../lib/address-book'
+import { MAX_LABEL, colorCss, commitAddressTag, getAddressTag, scopeOfAddress } from '../lib/address-book'
 import { useChainScope } from '../lib/chain-scope'
+import type { SheetScope } from '../lib/sheet-token'
+import { lowerAddress } from '../lib/address-case'
+import { StorageSelect } from './storage-select'
 import { Modal } from './ui'
 
 // One editor for the whole app: any address calls `openAddressEditor`, the component mounted in App shows it.
@@ -75,20 +78,21 @@ function Editor({ address, onClose }: { address: string; onClose: () => void }) 
   const [label, setLabel] = useState(existing?.label ?? '')
   const [highlight, setHighlight] = useState(existing?.slot !== undefined)
   const [scope, setScope] = useState<Scope>(scopeOf(existing?.chains))
+  const [saved, setSaved] = useState<SheetScope>(scopeOfAddress(address) ?? 'local')
   const empty = !label.trim() && !highlight
   const noNetwork = scope !== 'all' && scope.length === 0
 
   return (
     <form
       className="stack"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
-        saveAddressTag(address, { label, highlight, chains: chainsOf(scope) })
-        onClose()
+        if (await commitAddressTag(address, { label, highlight, chains: chainsOf(scope), scope: saved })) onClose()
       }}
     >
-      <div className="mono break subtle">{address}</div>
+      <div className="mono break subtle">{lowerAddress(address)}</div>
       <ScopeSelect id="addr-scope" value={scope} onChange={setScope} />
+      <StorageSelect id="addr-storage" value={saved} onChange={setSaved} />
       <div className="field">
         <label className="field-label" htmlFor="addr-label">Label</label>
         <input
@@ -97,10 +101,14 @@ function Editor({ address, onClose }: { address: string; onClose: () => void }) 
         />
       </div>
       <HighlightSwitch id="addr-highlight" checked={highlight} onChange={setHighlight} slot={existing?.slot} />
-      <p className="subtle" style={{ margin: 0 }}>Kept in this browser. The color is chosen for you and no other address shares it; pointing at the address underlines it wherever it shows.</p>
+      <p className="subtle" style={{ margin: 0 }}>The color is chosen for you and no other address shares it; pointing at the address underlines it wherever it shows.</p>
       <div className="cluster">
         <button className="btn btn-soft btn-sm" type="submit" disabled={noNetwork || (empty && !existing)}>{empty ? 'Remove' : 'Save'}</button>
-        {existing && !empty && <button className="btn btn-sm" type="button" onClick={() => { removeAddressTag(address); onClose() }}>Remove label and highlight</button>}
+        {existing && !empty && (
+          <button className="btn btn-sm" type="button" onClick={async () => { if (await commitAddressTag(address, { scope: saved })) onClose() }}>
+            Remove label and highlight
+          </button>
+        )}
         <button className="btn btn-ghost btn-sm" type="button" onClick={onClose}>Cancel</button>
       </div>
     </form>

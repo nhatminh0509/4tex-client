@@ -9,6 +9,8 @@ import { migrateLegacyAbis } from './lib/abi-store'
 import { readName } from './explorer/contract-names'
 import { idbKv } from './lib/idb-kv'
 import { restoreQueryCache, startQueryCachePersist } from './lib/query-persist'
+import { startAddressBookSync } from './lib/address-book'
+import { SheetTokenDialog } from './components/sheet-token-dialog'
 import './styles.css'
 
 const queryClient = new QueryClient()
@@ -23,6 +25,7 @@ function render() {
       <WagmiProvider config={config}>
         <QueryClientProvider client={queryClient}>
           <App />
+          <SheetTokenDialog />
         </QueryClientProvider>
       </WagmiProvider>
     </StrictMode>,
@@ -37,4 +40,5 @@ const giveUp = new Promise<number>((resolve) => setTimeout(() => resolve(0), 150
 void Promise.race([restored, giveUp]).then(() => {
   startQueryCachePersist(queryClient, idbKv, __BUILD_ID__)
   render()
+  startAddressBookSync()
 })

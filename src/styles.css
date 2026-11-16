@@ -509,6 +509,10 @@ select.input { padding-right: var(--space-6); }
 .btn-danger { background: var(--danger); color: var(--on-accent); border-color: var(--danger); }
 .btn-danger:hover:not(:disabled) { background: var(--danger); filter: brightness(0.92); }
 .nested-call { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--border); border-left: 3px solid var(--accent); background: var(--surface); min-width: 0; }
+.nested-call-head { cursor: pointer; list-style: none; }
+.nested-call-head::-webkit-details-marker { display: none; }
+.nested-call-head::before { content: '▸'; color: var(--text-muted); }
+details[open].nested-call > .nested-call-head::before { content: '▾'; }
 
 /* Contract names next to addresses */
 .named-addr { gap: var(--space-2); min-width: 0; }

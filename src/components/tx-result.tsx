@@ -6,6 +6,7 @@ import type { SwapMode } from '../v4/router'
 import type { SelectedPool } from './pool-picker'
 import { CopyButton, Icon, shortHex } from './ui'
 import { txHref } from '../lib/hash-route'
+import { lowerAddress } from '../lib/address-case'
 
 export type TxOutcome =
   | { kind: 'simulation-failed'; frames: RevertFrame[]; message: string }
@@ -122,7 +123,7 @@ function Frames({ frames, fallback }: { frames: RevertFrame[]; fallback: string 
   const last = frames[frames.length - 1]
   return (
     <div className="notice notice-danger">
-      <strong>{last.name}</strong>{last.target && <> in <span className="mono">{last.target}</span></>}
+      <strong>{last.name}</strong>{last.target && <> in <span className="mono">{lowerAddress(last.target)}</span></>}
       {frames.length > 1 && (
         <ol className="frames">
           {frames.map((f, i) => <li key={i}>{formatFrame(f)}</li>)}

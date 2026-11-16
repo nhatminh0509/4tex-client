@@ -19,7 +19,7 @@ describe('decodeRevert', () => {
     expect(frames.map((f) => f.name)).toEqual(['WrappedError', 'Blocked'])
     expect(frames[1].target).toBe(HOOK)
     expect(frames[1].calledSelector).toBe('0x575e24b4')
-    expect(formatFrame(frames[1])).toBe(`Blocked() in ${HOOK} (call 0x575e24b4)`)
+    expect(formatFrame(frames[1])).toBe(`Blocked() in ${HOOK.toLowerCase()} (call 0x575e24b4)`)
   })
 
   it('reports an unknown selector when the hook ABI is missing', () => {

@@ -17,6 +17,7 @@ import { saveSwapHistory } from '../lib/swap-history'
 import { TxResult, type TxOutcome } from './tx-result'
 import type { SelectedPool } from './pool-picker'
 import { Icon, TokenAvatar, useDismissable } from './ui'
+import { lowerAddress } from '../lib/address-case'
 
 // Gas limit for "Send anyway", where estimation is impossible because the call reverts. High enough
 // that a hook's own revert is reached instead of running out of gas.
@@ -441,7 +442,7 @@ function QuoteError({ error, extraAbis }: { error: Error; extraAbis: Abi[] }) {
   const last = frames[frames.length - 1]
   return (
     <div className="notice notice-danger" role="alert">
-      Quote failed: {last ? `${last.name}${last.target ? ` in ${last.target}` : ''}` : error.message.split('\n')[0]}
+      Quote failed: {last ? `${last.name}${last.target ? ` in ${lowerAddress(last.target)}` : ''}` : error.message.split('\n')[0]}
     </div>
   )
 }

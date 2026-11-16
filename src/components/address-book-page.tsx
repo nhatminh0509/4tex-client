@@ -2,26 +2,30 @@ import { useMemo, useRef, useState } from 'react'
 import { getAddress, isAddress } from 'viem'
 import { V4_BY_ID, V4_CHAINS } from '../v4/chains'
 import {
-  MAX_LABEL, colorCss, getAddressTag, listAddressTags, removeAddressTag, saveAddressTag, useAddressBookVersion,
+  MAX_LABEL, colorCss, commitAddressTag, getAddressTag, listAddressTags, scopeOfAddress, useAddressBookSyncError,
+  useAddressBookVersion, type TagScope,
 } from '../lib/address-book'
 import { HighlightSwitch, ScopeSelect, chainsOf, scopeOf, type Scope } from './address-tag-editor'
+import { StorageSelect, storageLabel } from './storage-select'
 import { CopyButton } from './ui'
+import { lowerAddress } from '../lib/address-case'
 
 const count = (n: number) => `${n} ${n === 1 ? 'address' : 'addresses'}`
 const networkName = (chainId: number) => V4_BY_ID.get(chainId)?.chain.name ?? `chain ${chainId}`
 const appliesOn = (chains?: number[]) => (chains === undefined ? 'Every network' : chains.map(networkName).join(', '))
 
 /** One address in the book: its color and label, the full address, what it is, and edit / delete. */
-function Row({ address: stored, label, slot, chains, onEdit }: {
+function Row({ address: stored, label, slot, chains, scope, onEdit }: {
   address: string
   label?: string
   slot?: number
   chains?: number[]
+  scope: TagScope
   onEdit: () => void
 }) {
   const [confirming, setConfirming] = useState(false)
-  // Tags are kept under the lowercase address; show it in its usual checksummed form.
-  const address = getAddress(stored)
+  // Tags are kept under the lowercase address, and it is shown that way too.
+  const address = lowerAddress(stored)
   const css = colorCss(slot)
   return (
     <li className="tx-item">
@@ -32,12 +36,13 @@ function Row({ address: stored, label, slot, chains, onEdit }: {
           <span className="mono break subtle" title={address}>{address}</span>
           <CopyButton value={address} label="Copy address" />
           <span className="tag">{appliesOn(chains)}</span>
+          <span className="tag">{storageLabel(scope)}</span>
         </span>
         <span className="cluster">
           <button className="btn btn-sm" onClick={onEdit}>Edit</button>
           {confirming ? (
             <>
-              <button className="btn btn-sm btn-danger" onClick={() => removeAddressTag(stored)}>Confirm delete</button>
+              <button className="btn btn-sm btn-danger" onClick={() => commitAddressTag(stored, { scope })}>Confirm delete</button>
               <button className="btn btn-ghost btn-sm" onClick={() => setConfirming(false)}>Keep</button>
             </>
           ) : <button className="btn btn-ghost btn-sm" onClick={() => setConfirming(true)}>Delete</button>}
@@ -53,6 +58,7 @@ function Row({ address: stored, label, slot, chains, onEdit }: {
  */
 export function AddressBookPage() {
   const version = useAddressBookVersion()
+  const syncError = useAddressBookSyncError()
   // 'all' shows every entry; a network shows the accounts and the contracts saved on it.
   const [scope, setScope] = useState<'all' | number>('all')
   const entries = useMemo(() => (scope === 'all' ? listAddressTags() : listAddressTags(scope)), [version, scope])
@@ -62,6 +68,7 @@ export function AddressBookPage() {
   const [label, setLabel] = useState('')
   const [highlight, setHighlight] = useState(false)
   const [formScope, setFormScope] = useState<Scope>('all')
+  const [storage, setStorage] = useState<TagScope>('local')
   const [saved, setSaved] = useState<string>()
   const formRef = useRef<HTMLFormElement>(null)
 
@@ -82,20 +89,21 @@ export function AddressBookPage() {
     ].filter((g) => g.items.length > 0)
   }, [shown])
 
-  const reset = () => { setAddress(''); setLabel(''); setHighlight(false); setFormScope('all') }
-  const save = (ev: React.FormEvent) => {
+  const reset = () => { setAddress(''); setLabel(''); setHighlight(false); setFormScope('all'); setStorage('local') }
+  const save = async (ev: React.FormEvent) => {
     ev.preventDefault()
     if (!canSave) return
     const a = getAddress(addressRaw.toLowerCase())
-    saveAddressTag(a, { label, highlight, chains: chainsOf(formScope) })
-    setSaved(`${existing ? 'Updated' : 'Added'} ${label.trim() || a}. Applies on: ${appliesOn(chainsOf(formScope))}.`)
+    if (!(await commitAddressTag(a, { label, highlight, chains: chainsOf(formScope), scope: storage }))) return
+    setSaved(`${existing ? 'Updated' : 'Added'} ${label.trim() || a}. Applies on: ${appliesOn(chainsOf(formScope))}. ${storageLabel(storage) === 'Shared' ? 'Shared with everyone.' : 'Kept in this browser.'}`)
     reset()
   }
   const edit = (a: string, tag: { label?: string; slot?: number; chains?: number[] }) => {
-    setAddress(getAddress(a))
+    setAddress(lowerAddress(a))
     setLabel(tag.label ?? '')
     setHighlight(tag.slot !== undefined)
     setFormScope(scopeOf(tag.chains))
+    setStorage(scopeOfAddress(a) ?? 'local')
     setSaved(undefined)
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -106,9 +114,10 @@ export function AddressBookPage() {
         <h1>Address book</h1>
         <span className="tag">{count(everything.length)}</span>
       </div>
+      {syncError && <div className="notice notice-danger" role="alert">Not synced with the shared sheet: {syncError} Changes made here may not reach other clients until it answers.</div>}
       <section className="card">
         <p className="muted" style={{ margin: 0 }}>
-          Give an address a label, and turn its highlight on to give it a color of its own (chosen for you; no two addresses share one). They are kept in this browser only. You choose where each label applies: every network, or only the networks you pick, since the same contract address can hold different code on another network. Wherever the address is shown it appears as its label, tinted with its color, with the address in a tooltip, and pointing at it underlines every other place that shows it. You can also label an address from the tag button next to it on any page.
+          Give an address a label, and turn its highlight on to give it a color of its own (chosen for you; no two addresses share one). Each entry is saved in this browser only, or shared with everyone through the shared sheet, which reaches the other clients within about 15 seconds; changing a shared entry asks for the sheet token each time. You choose where each label applies: every network, or only the networks you pick, since the same contract address can hold different code on another network. Wherever the address is shown it appears as its label, tinted with its color, with the address in a tooltip, and pointing at it underlines every other place that shows it. You can also label an address from the tag button next to it on any page.
         </p>
       </section>
 
@@ -132,6 +141,7 @@ export function AddressBookPage() {
           </div>
         </div>
         <ScopeSelect id="book-scope-form" value={formScope} onChange={setFormScope} />
+        <StorageSelect id="book-storage" value={storage} onChange={setStorage} />
         <HighlightSwitch id="book-highlight" checked={highlight} onChange={setHighlight} slot={existing?.slot} />
         <div className="cluster">
           <button className="btn btn-accent" type="submit" disabled={!canSave}>{existing ? 'Update' : 'Add address'}</button>
@@ -169,7 +179,7 @@ export function AddressBookPage() {
                 </div>
                 <ul className="tx-list">
                   {g.items.map((e) => (
-                    <Row key={e.address} address={e.address} label={e.tag.label} slot={e.tag.slot} chains={e.tag.chains} onEdit={() => edit(e.address, e.tag)} />
+                    <Row key={e.address} address={e.address} label={e.tag.label} slot={e.tag.slot} chains={e.tag.chains} scope={e.scope} onEdit={() => edit(e.address, e.tag)} />
                   ))}
                 </ul>
               </div>

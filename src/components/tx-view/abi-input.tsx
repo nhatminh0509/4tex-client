@@ -3,6 +3,7 @@ import { getAddress, type Address } from 'viem'
 import type { AbiSource } from '../../explorer/abi-sources'
 import { AbiAssignForm } from '../abi-assign'
 import { Modal, shortHex } from '../ui'
+import { lowerAddress } from '../../lib/address-case'
 
 export { AbiInput } from '../abi-assign'
 
@@ -23,7 +24,7 @@ export function AddAbiProvider({ chainId, hasAbi, children }: {
     <AddAbiContext.Provider value={{ hasAbi, open: (a) => setTarget(getAddress(a)) }}>
       {children}
       {target && (
-        <Modal title={`Use an ABI for ${shortHex(target, 8, 6)}`} onClose={() => setTarget(undefined)} wide>
+        <Modal title={`Use an ABI for ${shortHex(lowerAddress(target), 8, 6)}`} onClose={() => setTarget(undefined)} wide>
           <p className="muted" style={{ margin: 0 }}>
             Choose an ABI you already added, or add a new one, to decode this contract's calls, events and errors. The contract is aliased to it, in this browser only, and uses it instead of any explorer ABI.
           </p>

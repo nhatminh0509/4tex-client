@@ -1,7 +1,12 @@
 import { useSyncExternalStore } from 'react'
+import { fetchRows, sheetEnabled, setSheetError, sheetErrorText, useSheetError, writeRows, type SheetRow } from './address-book-sheet'
+import { refreshAbiLibrary } from './abi-store'
+import { requestSheetToken, type SheetScope } from './sheet-token'
 
-// Labels and highlights the user gives to addresses, kept in this browser (`addr-tag:<address>` in
-// localStorage). An account (an address with no code) is the same account on every network, so its tag applies
+// Labels and highlights the user gives to addresses. Each one is either local, kept in this browser
+// (`addr-tag:<address>` in localStorage), or global, kept in the shared sheet and mirrored in this browser
+// (`addr-global:<address>`). A local entry shadows a global one for the same address.
+// An account (an address with no code) is the same account on every network, so its tag applies
 // everywhere. The user chooses where a tag applies: every network, or a list of networks (`chains`), since the same
 // contract address can hold different code on another network. Tags saved before this with a single `chainId`
 // apply on that network; tags without one apply everywhere.
@@ -10,6 +15,7 @@ import { useSyncExternalStore } from 'react'
 // given its own "slot", the lowest number nobody else uses, and a slot is a color. So no two highlighted
 // addresses ever share a color, on any page, and an address keeps its color from one visit to the next.
 const PREFIX = 'addr-tag:'
+const GLOBAL_PREFIX = 'addr-global:'
 export const MAX_LABEL = 40
 const MAX_SLOT = 10_000
 
@@ -26,8 +32,13 @@ export const colorCss = (slot: number | undefined): string | undefined =>
  * networks the tag applies on. Absent, the tag applies on every network.
  */
 export type AddressTag = { label?: string; slot?: number; chains?: number[] }
+/** Where an entry is kept: in this browser (`local`) or in the shared sheet (`global`). */
+export type TagScope = SheetScope
 
+/** Local entries (this browser only). */
 const tags = new Map<string, AddressTag>()
+/** Global entries, as the shared sheet holds them at the last read. */
+const globalTags = new Map<string, AddressTag>()
 let loadedFrom: Storage | undefined
 let version = 0
 const listeners = new Set<() => void>()
@@ -51,13 +62,28 @@ const chainList = (v: unknown): number[] | undefined => {
 const inScope = (tag: AddressTag, chainId?: number) => chainId === undefined || tag.chains === undefined || tag.chains.includes(chainId)
 const cleanLabel = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, MAX_LABEL) : '')
 
+/** Every entry, local and global, with the local one where both exist. */
+function view(): Map<string, AddressTag> {
+  return new Map([...globalTags, ...tags])
+}
+
 /** The lowest slot no other address uses. */
 function freeSlot(exceptKey?: string): number {
   const used = new Set<number>()
-  for (const [k, t] of tags) if (k !== exceptKey && t.slot !== undefined) used.add(t.slot)
+  for (const [k, t] of view()) if (k !== exceptKey && t.slot !== undefined) used.add(t.slot)
   let n = 0
   while (used.has(n)) n++
   return n
+}
+
+/** A stored tag as it is kept, or undefined when it has neither a label nor a color. */
+function tagFromRaw(raw: unknown): AddressTag | undefined {
+  const r = (raw ?? {}) as { label?: unknown; slot?: unknown; chains?: unknown; chainId?: unknown }
+  const label = cleanLabel(r.label)
+  const slot = validSlot(r.slot) ? r.slot : undefined
+  if (!label && slot === undefined) return undefined
+  const chains = chainList(r.chains) ?? (validChain(r.chainId) ? [r.chainId] : undefined)
+  return { ...(label ? { label } : {}), ...(slot !== undefined ? { slot } : {}), ...(chains ? { chains } : {}) }
 }
 
 /**
@@ -75,7 +101,18 @@ function load(force = false) {
   if (!force && loadedFrom === storage && storage !== undefined) return
   loadedFrom = storage
   tags.clear()
+  globalTags.clear()
   if (!storage) return
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i)
+      if (!k?.startsWith(GLOBAL_PREFIX)) continue
+      const tag = tagFromRaw(JSON.parse(storage.getItem(k) ?? 'null'))
+      if (tag) globalTags.set(k.slice(GLOBAL_PREFIX.length), tag)
+    }
+  } catch {
+    // An unreadable mirror is read again from the sheet.
+  }
   const needSlot: string[] = []
   try {
     const keys: string[] = []
@@ -118,7 +155,7 @@ function load(force = false) {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
-    if (e.key === null || e.key.startsWith(PREFIX)) {
+    if (e.key === null || e.key.startsWith(PREFIX) || e.key.startsWith(GLOBAL_PREFIX)) {
       load(true)
       notify()
     }
@@ -128,15 +165,24 @@ if (typeof window !== 'undefined') {
 /** The tag of an address on a network (every network when none is given). */
 export function getAddressTag(address: string, chainId?: number): AddressTag | undefined {
   load()
-  const tag = tags.get(address.toLowerCase())
+  const k = address.toLowerCase()
+  const tag = tags.get(k) ?? globalTags.get(k)
   return tag && inScope(tag, chainId) ? tag : undefined
 }
 
+/** Where an address's entry is kept: this browser, the shared sheet, or nowhere. */
+export function scopeOfAddress(address: string): TagScope | undefined {
+  load()
+  const k = address.toLowerCase()
+  if (tags.has(k)) return 'local'
+  return globalTags.has(k) ? 'global' : undefined
+}
+
 /**
- * Saves a label and/or the highlight for an address; with neither, the tag is removed. Turning the highlight
- * on gives the address the lowest color slot nobody uses; an address that is already highlighted keeps its
- * color. Turning it off frees the color for the next address. `chains` lists the networks the tag applies on; left
- * out, it applies on every network.
+ * Saves a label and/or the highlight for an address in this browser; with neither, the local tag is removed. Turning
+ * the highlight on gives the address the lowest color slot nobody uses; an address that is already highlighted keeps
+ * its color. Turning it off frees the color for the next address. `chains` lists the networks the tag applies on;
+ * left out, it applies on every network. Shared entries are changed with `commitAddressTag`.
  */
 export function saveAddressTag(address: string, input: { label?: string; highlight?: boolean; chains?: number[] }) {
   load()
@@ -159,15 +205,150 @@ export function saveAddressTag(address: string, input: { label?: string; highlig
 
 export const removeAddressTag = (address: string) => saveAddressTag(address, {})
 
-/**
- * Every tagged address, ordered by label then address. With a network, the accounts and the contracts tagged on
- * that network; without one, everything.
- */
-export function listAddressTags(chainId?: number): { address: string; tag: AddressTag }[] {
+// The shared sheet. Global entries are read from it every SYNC_MS and when the page comes back into view, so another
+// client's change shows up within that time. Changing a global entry needs the sheet token, asked for each change
+// (see sheet-token.ts); each write returns the whole sheet as it now is, which replaces this browser's copy.
+const SYNC_MS = 15_000
+const ABI_EVERY = 4
+// Sequence numbers keep a read that started before a write from overwriting that write's result.
+let requestSeq = 0
+let lastWriteSeq = 0
+let syncStarted = false
+
+const errorText = sheetErrorText
+const setSyncError = setSheetError
+/** Why the last read or write to the shared sheet failed, or undefined when the last one worked. */
+export const useAddressBookSyncError = useSheetError
+
+/** Replaces the global entries with the rows the sheet holds, and mirrors them into localStorage. */
+function applyRows(rows: SheetRow[]) {
   load()
-  return [...tags.entries()]
+  globalTags.clear()
+  for (const r of rows) {
+    globalTags.set(r.address, {
+      ...(r.label ? { label: r.label } : {}),
+      ...(r.slot !== undefined ? { slot: r.slot } : {}),
+      ...(r.chains ? { chains: r.chains } : {}),
+    })
+  }
+  try {
+    const stale: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k?.startsWith(GLOBAL_PREFIX)) stale.push(k)
+    }
+    stale.forEach((k) => localStorage.removeItem(k))
+    for (const [address, tag] of globalTags) localStorage.setItem(`${GLOBAL_PREFIX}${address}`, JSON.stringify(tag))
+    // A local entry for an address the sheet now has is the same entry in two places: the shared one stays.
+    for (const address of [...tags.keys()]) {
+      if (globalTags.has(address)) {
+        tags.delete(address)
+        localStorage.removeItem(`${PREFIX}${address}`)
+      }
+    }
+    // A local color that the sheet has given to another address moves to a free one, so no two addresses share a color.
+    const globalSlots = new Set(rows.map((r) => r.slot).filter((s): s is number => s !== undefined))
+    for (const [address, tag] of [...tags]) {
+      if (tag.slot !== undefined && globalSlots.has(tag.slot)) {
+        const moved = { ...tag, slot: freeSlot(address) }
+        tags.set(address, moved)
+        localStorage.setItem(`${PREFIX}${address}`, JSON.stringify(moved))
+      }
+    }
+  } catch {
+    // Storage unavailable or full: the entries still apply until the page is closed.
+  }
+  notify()
+}
+
+/** Writes global changes to the sheet with the token the user typed, and applies the sheet's answer. */
+async function writeGlobal(rows: SheetRow[], token: string) {
+  const seq = ++requestSeq
+  const all = await writeRows(rows, token)
+  if (seq > lastWriteSeq) {
+    lastWriteSeq = seq
+    applyRows(all)
+  }
+  setSyncError(undefined)
+}
+
+/**
+ * Saves an address's label and/or highlight in this browser or in the shared sheet, and moves it between the two
+ * when the scope changes. Any change that touches the shared sheet asks for the token first; without it nothing
+ * changes. Resolves to false when the change did not happen (no token, or the sheet refused it).
+ */
+export async function commitAddressTag(address: string, input: { label?: string; highlight?: boolean; chains?: number[]; scope: TagScope }): Promise<boolean> {
+  const k = address.toLowerCase()
+  const hasTag = Boolean(cleanLabel(input.label) || input.highlight)
+  const goesGlobal = hasTag && input.scope === 'global'
+  if (!goesGlobal && scopeOfAddress(k) !== 'global') {
+    saveAddressTag(address, input)
+    return true
+  }
+  const token = sheetEnabled ? await requestSheetToken() : undefined
+  if (!token) return false
+  try {
+    if (goesGlobal) {
+      const label = cleanLabel(input.label)
+      const slot = input.highlight ? globalTags.get(k)?.slot ?? freeSlot(k) : undefined
+      const chains = chainList(input.chains)
+      await writeGlobal([{ address: k, ...(label ? { label } : {}), ...(slot !== undefined ? { slot } : {}), ...(chains ? { chains } : {}) }], token)
+    } else {
+      await writeGlobal([{ address: k }], token)
+      if (hasTag) saveAddressTag(address, input)
+    }
+    return true
+  } catch (e) {
+    const message = errorText(e)
+    setSyncError(message === 'unauthorized' ? 'The token is not correct.' : message)
+    return false
+  }
+}
+
+/**
+ * Reads the shared sheet. A read that started before a write finished is dropped, so it cannot undo that write.
+ */
+export async function refreshAddressBook() {
+  if (!sheetEnabled) return
+  const seq = ++requestSeq
+  try {
+    const rows = await fetchRows()
+    if (seq <= lastWriteSeq) return
+    applyRows(rows)
+    setSyncError(undefined)
+  } catch (e) {
+    setSyncError(errorText(e))
+  }
+}
+
+/** Starts reading the sheet now, every SYNC_MS, and whenever the page is shown again. Does nothing without a sheet. */
+export function startAddressBookSync() {
+  if (!sheetEnabled || syncStarted || typeof document === 'undefined') return
+  syncStarted = true
+  // The ABI library can be much larger than the address book, so it is read every ABI_EVERY address-book reads.
+  let ticks = 0
+  const readAll = () => {
+    void refreshAddressBook()
+    if (ticks++ % ABI_EVERY === 0) void refreshAbiLibrary()
+  }
+  readAll()
+  setInterval(() => {
+    if (document.visibilityState !== 'hidden') readAll()
+  }, SYNC_MS)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') readAll()
+  })
+}
+
+/**
+ * Every tagged address, ordered by label then address, with where each is kept. With a network, the accounts and
+ * the contracts tagged on that network; without one, everything.
+ */
+export function listAddressTags(chainId?: number): { address: string; tag: AddressTag; scope: TagScope }[] {
+  load()
+  return [...view().entries()]
     .filter(([, tag]) => inScope(tag, chainId))
-    .map(([address, tag]) => ({ address, tag }))
+    .map(([address, tag]) => ({ address, tag, scope: tags.has(address) ? 'local' as const : 'global' as const }))
     .sort((a, b) => Number(!a.tag.label) - Number(!b.tag.label) || (a.tag.label ?? '').localeCompare(b.tag.label ?? '') || a.address.localeCompare(b.address))
 }
 

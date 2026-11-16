@@ -4,7 +4,7 @@ export type KV = {
   set(key: string, value: unknown): Promise<void>
 }
 
-const DB_NAME = 'dex-tools-cache'
+const DB_NAME = '4tex-cache'
 const STORE = 'kv'
 
 let opened: Promise<IDBDatabase> | undefined

@@ -1,13 +1,17 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { V4_BY_ID } from '../v4/chains'
+import { sheetEnabled, useSheetError } from '../lib/address-book-sheet'
 import {
-  abiNameTaken, bindAbi, listAbis, listBindings, parseAbiText, removeAbiRecord, saveAbiRecord, unbindAbi, useAbiStoreVersion,
+  abiNameTaken, commitAbiRecord, commitBind, commitRemoveAbi, listAbis, listBindings, parseAbiText, useAbiStoreVersion,
   type AbiRecord, type Binding,
 } from '../lib/abi-store'
+import type { SheetScope } from '../lib/sheet-token'
+import { StorageSelect, storageLabel } from './storage-select'
 import { describeAbi, matchesQuery, type AbiSummary } from '../explorer/abi-summary'
 import { AbiAssignForm } from './abi-assign'
 import { NamedAddress } from './tx-view/value-view'
 import { shortHex } from './ui'
+import { lowerAddress } from '../lib/address-case'
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 const chainName = (id: number) => V4_BY_ID.get(id)?.chain.name ?? `Chain ${id}`
@@ -45,7 +49,8 @@ function AbiEntry({ record, summary, users, onEdit }: { record: AbiRecord; summa
       <div className="cluster" style={{ justifyContent: 'space-between' }}>
         <span className="cluster">
           <strong>{record.name}</strong>
-          <span className="tag" title={users.map((u) => `${chainName(u.chainId)} ${u.address}`).join('\n') || 'No contract uses it; it still decodes by selector'}>
+          <span className="tag">{storageLabel(record.scope)}</span>
+          <span className="tag" title={users.map((u) => `${chainName(u.chainId)} ${lowerAddress(u.address)}`).join('\n') || 'No contract uses it; it still decodes by selector'}>
             {users.length === 0 ? 'No contracts' : `Used by ${plural(users.length, 'contract')}`}
           </span>
         </span>
@@ -54,7 +59,7 @@ function AbiEntry({ record, summary, users, onEdit }: { record: AbiRecord; summa
           <button className="btn btn-sm" onClick={onEdit}>Edit</button>
           {confirming ? (
             <>
-              <button className="btn btn-sm btn-danger" onClick={() => removeAbiRecord(record.id)}>
+              <button className="btn btn-sm btn-danger" onClick={() => commitRemoveAbi(record.id)}>
                 {users.length ? `Confirm delete (and ${plural(users.length, 'alias')})` : 'Confirm delete'}
               </button>
               <button className="btn btn-ghost btn-sm" onClick={() => setConfirming(false)}>Keep</button>
@@ -84,13 +89,13 @@ function AliasRow({ binding, abis }: { binding: Binding; abis: AbiRecord[] }) {
         <span className="cluster">
           <span className="subtle">uses</span>
           <select
-            className="input" style={{ width: 'auto', maxWidth: 260 }} aria-label={`ABI for ${shortHex(binding.address, 8, 6)}`}
-            value={known ? binding.abiId : ''} onChange={(e) => bindAbi(binding.chainId, binding.address, e.target.value)}
+            className="input" style={{ width: 'auto', maxWidth: 260 }} aria-label={`ABI for ${shortHex(lowerAddress(binding.address), 8, 6)}`}
+            value={known ? binding.abiId : ''} onChange={(e) => commitBind(binding.chainId, binding.address, e.target.value)}
           >
             {!known && <option value="" disabled>ABI missing</option>}
             {abis.map((r) => <option key={r.id} value={r.id} disabled={!r.abi}>{r.name}{r.abi ? '' : ' (cannot be used)'}</option>)}
           </select>
-          <button className="btn btn-ghost btn-sm" onClick={() => unbindAbi(binding.chainId, binding.address)}>Remove alias</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => commitBind(binding.chainId, binding.address)}>Remove alias</button>
         </span>
       </div>
       {!known && <div className="field-error">The ABI this contract used was deleted. Choose another, or remove the alias.</div>}
@@ -114,10 +119,12 @@ export function AbiLibrary({ chainId }: { chainId: number }) {
   }, [bindings])
 
   const [query, setQuery] = useState('')
+  const syncError = useSheetError()
   const [scope, setScope] = useState<'all' | 'chain'>('all')
   const [editingId, setEditingId] = useState<string>()
   const [name, setName] = useState('')
   const [text, setText] = useState('')
+  const [storage, setStorage] = useState<SheetScope>('local')
   const [saved, setSaved] = useState<string>()
   const [assigned, setAssigned] = useState<string>()
   const [assignKey, setAssignKey] = useState(0)
@@ -136,11 +143,11 @@ export function AbiLibrary({ chainId }: { chainId: number }) {
     return matchesQuery(query, b.address, summaries.get(b.abiId)) || Boolean(abi && matchesAbi(abi))
   })
 
-  const reset = () => { setEditingId(undefined); setName(''); setText('') }
-  const save = (ev: React.FormEvent) => {
+  const reset = () => { setEditingId(undefined); setName(''); setText(''); setStorage('local') }
+  const save = async (ev: React.FormEvent) => {
     ev.preventDefault()
     if (!canSave || !parsed.abi) return
-    saveAbiRecord({ id: editingId, name: nameTrimmed, abi: parsed.abi })
+    if (!(await commitAbiRecord({ id: editingId, name: nameTrimmed, abi: parsed.abi, scope: storage }))) return
     setSaved(`Saved "${nameTrimmed}". It decodes by selector everywhere; assign it to contracts below to use it for their addresses.`)
     reset()
   }
@@ -148,6 +155,7 @@ export function AbiLibrary({ chainId }: { chainId: number }) {
     setEditingId(r.id)
     setName(r.name)
     setText(r.abiText)
+    setStorage(r.scope)
     setSaved(undefined)
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -161,9 +169,10 @@ export function AbiLibrary({ chainId }: { chainId: number }) {
         <h1>ABI library</h1>
         <span className="tag">{plural(abis.length, 'ABI')} · {plural(bindings.length, 'contract')}</span>
       </div>
+      {syncError && <div className="notice notice-danger" role="alert">Not synced with the shared sheet: {syncError} Changes made here may not reach other clients until it answers.</div>}
       <section className="card">
         <p className="muted" style={{ margin: 0 }}>
-          Kept in this browser only. An ABI is always saved on its own, with a name. A contract uses an ABI by being aliased to it: pick one you added, or add a new one and alias it in one step. The aliased ABI is used for that address instead of any explorer ABI. Every ABI here is also matched by selector, so it decodes other contracts with the same interface and the calls nested inside <span className="mono">bytes</span> arguments (for example the payloads of <span className="mono">makeCalls</span> or a multicall).
+          {sheetEnabled ? 'Shared: every ABI and alias is saved to the shared Google Sheet and reaches the other clients within about a minute.' : 'Kept in this browser only.'} An ABI is always saved on its own, with a name. A contract uses an ABI by being aliased to it: pick one you added, or add a new one and alias it in one step. The aliased ABI is used for that address instead of any explorer ABI. Every ABI here is also matched by selector, so it decodes other contracts with the same interface and the calls nested inside <span className="mono">bytes</span> arguments (for example the payloads of <span className="mono">makeCalls</span> or a multicall).
         </p>
         <div className="field" style={{ marginTop: 'var(--space-3)' }}>
           <label className="sr-only" htmlFor="abi-search">Search ABIs and contracts</label>
@@ -187,6 +196,7 @@ export function AbiLibrary({ chainId }: { chainId: number }) {
           />
           {parsed.error && <span className="field-error">{parsed.error}</span>}
         </div>
+        <StorageSelect id="abi-storage" value={storage} onChange={setStorage} />
         <div className="cluster">
           <button className="btn btn-accent" type="submit" disabled={!canSave}>{editingId ? 'Save changes' : 'Save ABI'}</button>
           {(name || text || editingId) && <button className="btn btn-ghost" type="button" onClick={reset}>{editingId ? 'Cancel' : 'Clear'}</button>}
@@ -209,7 +219,7 @@ export function AbiLibrary({ chainId }: { chainId: number }) {
         <h2 className="card-title" id="alias-form-title">Use an ABI for a contract</h2>
         <AbiAssignForm
           key={assignKey} defaultChainId={chainId} showCancel={false}
-          onDone={(r) => { if (r) { setAssigned(`"${r.name}" is now used for ${r.address} on ${chainName(chainId)}.`); setAssignKey((k) => k + 1) } }}
+          onDone={(r) => { if (r) { setAssigned(`"${r.name}" is now used for ${lowerAddress(r.address)} on ${chainName(chainId)}.`); setAssignKey((k) => k + 1) } }}
         />
         {assigned && <div className="notice notice-success" role="status">{assigned}</div>}
       </section>

@@ -2,9 +2,12 @@ import { useId, useMemo, useState } from 'react'
 import { getAddress, isAddress, type Address } from 'viem'
 import { V4_BY_ID, V4_CHAINS } from '../v4/chains'
 import {
-  abiNameTaken, bindAbi, boundAbiId, listAbis, parseAbiText, saveAbiRecord, unbindAbi, useAbiStoreVersion, useBoundAbi,
+  abiNameTaken, boundAbiId, commitAbiRecord, commitBind, listAbis, parseAbiText, useAbiStoreVersion, useBoundAbi,
 } from '../lib/abi-store'
 import { describeAbi } from '../explorer/abi-summary'
+import type { SheetScope } from '../lib/sheet-token'
+import { lowerAddress } from '../lib/address-case'
+import { StorageSelect } from './storage-select'
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -35,6 +38,7 @@ export function AbiAssignForm({ chainId: fixedChain, address: fixedAddress, defa
   const [picked, setPicked] = useState('')
   const [name, setName] = useState('')
   const [text, setText] = useState('')
+  const [storage, setStorage] = useState<SheetScope>('local')
 
   const chainId = fixedChain ?? chain
   const addressRaw = (fixedAddress ?? addressText).trim()
@@ -54,15 +58,14 @@ export function AbiAssignForm({ chainId: fixedChain, address: fixedAddress, defa
     if (address && assigned) onDone?.({ name: assigned, address })
     else onDone?.()
   }
-  const assign = () => {
+  const assign = async () => {
     if (!address) return
     if (mode === 'existing') {
-      if (!selected) return
-      bindAbi(chainId, address, selected)
+      if (!selected || !(await commitBind(chainId, address, selected))) return
       finish(usable.find((r) => r.id === selected)?.name)
     } else {
       if (!parsed.abi) return
-      bindAbi(chainId, address, saveAbiRecord({ name: nameTrimmed, abi: parsed.abi }))
+      if (!(await commitAbiRecord({ name: nameTrimmed, abi: parsed.abi, scope: storage, alias: { chainId, address } }))) return
       finish(nameTrimmed)
     }
   }
@@ -89,7 +92,7 @@ export function AbiAssignForm({ chainId: fixedChain, address: fixedAddress, defa
         </div>
       ) : (
         <span className="subtle">
-          {V4_BY_ID.get(chainId)?.chain.name ?? `Chain ${chainId}`} · <span className="mono break">{fixedAddress}</span>
+          {V4_BY_ID.get(chainId)?.chain.name ?? `Chain ${chainId}`} · <span className="mono break">{lowerAddress(fixedAddress)}</span>
         </span>
       )}
 
@@ -125,12 +128,13 @@ export function AbiAssignForm({ chainId: fixedChain, address: fixedAddress, defa
         </>
       )}
 
+      {mode === 'new' && <StorageSelect id={`${uid}-storage`} value={storage} onChange={setStorage} />}
       <div className="cluster">
         <button type="button" className="btn btn-soft btn-sm" disabled={!canAssign} onClick={assign}>
           {mode === 'new' ? 'Save ABI and use it' : currentId ? 'Change ABI' : 'Use this ABI'}
         </button>
         {currentId && address && (
-          <button type="button" className="btn btn-sm" onClick={() => { unbindAbi(chainId, address); finish() }}>Remove alias</button>
+          <button type="button" className="btn btn-sm" onClick={async () => { if (await commitBind(chainId, address)) finish() }}>Remove alias</button>
         )}
         {(showCancel ?? Boolean(onDone)) && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onDone?.()}>Cancel</button>}
       </div>

@@ -1,4 +1,5 @@
 import { BaseError, decodeErrorResult, isHex, parseAbi, sliceHex, type Abi, type Address, type Hex } from 'viem'
+import { lowerAddress } from '../lib/address-case'
 
 // Error fragments from v4-core (IPoolManager, Hooks, CustomRevert, Pool, TickMath, LPFeeLibrary,
 // CurrencyLibrary, IProtocolFees, SafeCast), v4-periphery at the original router's version (IV4Router,
@@ -146,7 +147,7 @@ export function revertDataOf(err: unknown): Hex | undefined {
 }
 
 export function formatFrame(f: RevertFrame): string {
-  const args = f.args.map((a) => (typeof a === 'bigint' ? a.toString() : String(a))).join(', ')
-  const where = f.target ? ` in ${f.target}${f.calledSelector ? ` (call ${f.calledSelector})` : ''}` : ''
+  const args = f.args.map((a) => (typeof a === 'bigint' ? a.toString() : lowerAddress(String(a)))).join(', ')
+  const where = f.target ? ` in ${lowerAddress(f.target)}${f.calledSelector ? ` (call ${f.calledSelector})` : ''}` : ''
   return `${f.name}(${args})${where}`
 }

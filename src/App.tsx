@@ -11,6 +11,7 @@ import { TxView } from './components/tx-view/tx-view'
 import { AbiLibrary } from './components/abi-library'
 import { AddressBookPage } from './components/address-book-page'
 import { RpcPage } from './components/rpc-page'
+import { DecoderPage } from './components/decoder-page'
 import { navigate, parseRoute, useHashRoute } from './lib/hash-route'
 import { ChainScope } from './lib/chain-scope'
 import { installAddressHighlight } from './lib/address-highlight'
@@ -58,6 +59,7 @@ export function App() {
       <main className="page">
         <div className={`column ${route.view === 'swap' ? '' : 'column-wide'}`}>
           {route.view === 'tx' ? <TxView chainId={chainId} hash={route.hash} />
+            : route.view === 'decode' ? <DecoderPage chainId={chainId} />
             : route.view === 'abis' ? <AbiLibrary chainId={chainId} />
             : route.view === 'addresses' ? <AddressBookPage />
             : route.view === 'rpc' ? <RpcPage chainId={chainId} /> : <>

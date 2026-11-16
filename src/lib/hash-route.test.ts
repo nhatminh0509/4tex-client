@@ -22,6 +22,13 @@ describe('parseRoute', () => {
   })
 })
 
+describe('decode route', () => {
+  it('opens the decoder', () => {
+    expect(parseRoute('#/decode')).toEqual({ view: 'decode' })
+    expect(routeHref({ view: 'decode' })).toBe('#/decode')
+  })
+})
+
 describe('abis route', () => {
   it('opens the ABI library', () => {
     expect(parseRoute('#/abis')).toEqual({ view: 'abis' })

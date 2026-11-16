@@ -3,12 +3,13 @@ import type { Hex } from 'viem'
 import { V4_BY_ID } from '../v4/chains'
 import { parseTxHash } from '../explorer/load-tx'
 
-/** `#/` is the swap page; `#/tx/<hash>?chain=<id>` opens a transaction; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings. */
-export type Route = { view: 'swap' } | { view: 'tx'; hash?: Hex; chainId?: number } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' }
+/** `#/` is the swap page; `#/tx/<hash>?chain=<id>` opens a transaction; `#/decode` is the decoder; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings. */
+export type Route = { view: 'swap' } | { view: 'tx'; hash?: Hex; chainId?: number } | { view: 'decode' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' }
 
 export function parseRoute(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#/, '').split('?')
   const parts = path.split('/').filter(Boolean)
+  if (parts[0] === 'decode') return { view: 'decode' }
   if (parts[0] === 'abis') return { view: 'abis' }
   if (parts[0] === 'addresses') return { view: 'addresses' }
   if (parts[0] === 'rpc') return { view: 'rpc' }
@@ -23,6 +24,7 @@ export function parseRoute(hash: string): Route {
 
 export function routeHref(route: Route): string {
   if (route.view === 'swap') return '#/'
+  if (route.view === 'decode') return '#/decode'
   if (route.view === 'abis') return '#/abis'
   if (route.view === 'addresses') return '#/addresses'
   if (route.view === 'rpc') return '#/rpc'

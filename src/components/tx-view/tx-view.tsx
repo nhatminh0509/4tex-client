@@ -18,6 +18,7 @@ import { NestedDecodeProvider } from './nested-context'
 import type { Decoded } from '../../explorer/decode'
 import { AddressText, ContractNameOr, NamedAddress, ParamTable, SourceBadge, Value } from './value-view'
 import { siblingHints } from '../../explorer/nested'
+import { lowerAddress } from '../../lib/address-case'
 
 type Tab = 'overview' | 'flow' | 'logs' | 'trace' | 'abi'
 
@@ -116,7 +117,7 @@ function TxBody({ chainId, hash, details }: { chainId: number; hash: Hex; detail
 
   return (
     <AddAbiProvider chainId={chainId} hasAbi={hasAbi}>
-     <NestedDecodeProvider chainId={chainId} contracts={contracts}>
+     <NestedDecodeProvider chainId={chainId} contracts={contracts} manual>
       <nav className="tx-tabs" role="tablist" aria-label="Transaction sections">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
@@ -189,7 +190,7 @@ function TxAction({ chainId, data, nativeSymbol }: { chainId: number; data: TxDe
   const user = tx.from
   const amount = (token: Address, value: bigint) => {
     const m = tokens[token]
-    return { text: m?.decimals !== undefined ? trimNum(formatUnits(value, m.decimals)) : value.toString(), symbol: m?.symbol ?? shortHex(token), token }
+    return { text: m?.decimals !== undefined ? trimNum(formatUnits(value, m.decimals)) : value.toString(), symbol: m?.symbol ?? shortHex(lowerAddress(token)), token }
   }
   const sent = transfers.find((t) => isAddressEqual(t.from, user))
   const got = transfers.find((t) => isAddressEqual(t.to, user))
@@ -214,7 +215,7 @@ function TxAction({ chainId, data, nativeSymbol }: { chainId: number; data: TxDe
       <span className="tx-action-verb">Call</span>
       <strong className="mono">{call?.name ?? sliceHex(tx.input, 0, 4)}</strong>
       <span className="muted">Method by</span><AddressText address={tx.from} short compact />
-      <span className="muted">on</span><ContractNameOr address={getAddress(tx.to)} chainId={chainId} fallback={shortHex(tx.to, 8, 6)} />
+      <span className="muted">on</span><ContractNameOr address={getAddress(tx.to)} chainId={chainId} fallback={shortHex(lowerAddress(tx.to), 8, 6)} />
     </span>
   )
 }
