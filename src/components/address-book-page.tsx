@@ -71,6 +71,16 @@ export function AddressBookPage() {
   const canSave = addressValid && Boolean(label.trim() || highlight) && !(formScope !== 'all' && formScope.length === 0)
   const q = query.trim().toLowerCase()
   const shown = entries.filter((e) => !q || e.address.includes(q) || (e.tag.label ?? '').toLowerCase().includes(q))
+  // Groups: the labels that apply on every network, then one group per network that has labels, in chain-table order.
+  const groups = useMemo(() => {
+    const all = shown.filter((e) => e.tag.chains === undefined)
+    const chainIds = [...new Set(shown.flatMap((e) => e.tag.chains ?? []))]
+      .sort((a, b) => (V4_CHAINS.findIndex((c) => c.chain.id === a) + 1 || 1e9) - (V4_CHAINS.findIndex((c) => c.chain.id === b) + 1 || 1e9))
+    return [
+      { key: 'all', title: 'All networks', items: all },
+      ...chainIds.map((id) => ({ key: `chain-${id}`, title: networkName(id), items: shown.filter((e) => e.tag.chains?.includes(id)) })),
+    ].filter((g) => g.items.length > 0)
+  }, [shown])
 
   const reset = () => { setAddress(''); setLabel(''); setHighlight(false); setFormScope('all') }
   const save = (ev: React.FormEvent) => {
@@ -150,11 +160,21 @@ export function AddressBookPage() {
         {shown.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>{everything.length === 0 ? 'No addresses yet. Add one above, or use the tag button next to any address.' : 'No address matches.'}</p>
         ) : (
-          <ul className="tx-list">
-            {shown.map((e) => (
-              <Row key={e.address} address={e.address} label={e.tag.label} slot={e.tag.slot} chains={e.tag.chains} onEdit={() => edit(e.address, e.tag)} />
+          <div className="stack">
+            {groups.map((g) => (
+              <div key={g.key} className="stack" style={{ gap: 'var(--space-2)' }}>
+                <div className="cluster" style={{ justifyContent: 'space-between' }}>
+                  <h3 className="card-title" style={{ margin: 0 }}>{g.title}</h3>
+                  <span className="subtle">{count(g.items.length)}</span>
+                </div>
+                <ul className="tx-list">
+                  {g.items.map((e) => (
+                    <Row key={e.address} address={e.address} label={e.tag.label} slot={e.tag.slot} chains={e.tag.chains} onEdit={() => edit(e.address, e.tag)} />
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         )}
       </section>
     </>

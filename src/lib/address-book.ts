@@ -182,3 +182,47 @@ export const useAddressBookVersion = () => useSyncExternalStore(subscribeAddress
 /** The tag of an address on a network, re-read when any tag changes; the same object until that address's tag changes. */
 export const useAddressTag = (address: string, chainId?: number): AddressTag | undefined =>
   useSyncExternalStore(subscribeAddressBook, () => getAddressTag(address, chainId))
+
+/** A color that depends only on the address: the same address gets the same color everywhere (another address may collide). */
+export function addressColor(address: string): string {
+  let h = 0x811c9dc5
+  for (const ch of address.toLowerCase()) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0
+  const lightness = [62, 70, 54][(h >>> 9) % 3]
+  return `oklch(${lightness}% 0.14 ${h % 360})`
+}
+
+// The switch that gives every address its own color, not only the highlighted ones. Off by default. A viewer's
+// preference, kept in this browser (`addr-auto-color` in localStorage).
+const AUTO_COLOR_KEY = 'addr-auto-color'
+const readAutoColor = () => {
+  try {
+    return localStorage.getItem(AUTO_COLOR_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+let autoColor = readAutoColor()
+const autoListeners = new Set<() => void>()
+export const getAutoColor = () => autoColor
+export function setAutoColor(on: boolean) {
+  autoColor = on
+  try {
+    if (on) localStorage.setItem(AUTO_COLOR_KEY, '1')
+    else localStorage.removeItem(AUTO_COLOR_KEY)
+  } catch {
+    // Storage unavailable: the switch holds until the page is closed.
+  }
+  autoListeners.forEach((l) => l())
+}
+const subscribeAutoColor = (listener: () => void) => {
+  autoListeners.add(listener)
+  return () => { autoListeners.delete(listener) }
+}
+export const useAutoColor = () => useSyncExternalStore(subscribeAutoColor, getAutoColor)
+
+/** The color an address shows: its highlight color if it has one, else its own color when the switch is on. */
+export const useAddressColor = (address: string, chainId?: number): string | undefined => {
+  const slot = useAddressTag(address, chainId)?.slot
+  const auto = useAutoColor()
+  return colorCss(slot) ?? (auto ? addressColor(address) : undefined)
+}

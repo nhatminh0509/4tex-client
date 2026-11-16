@@ -3,6 +3,7 @@ import { useAccount, useConnect, useDisconnect, useSwitchChain } from 'wagmi'
 import { V4_CHAINS } from '../v4/chains'
 import { wcProjectId } from '../wagmi'
 import { CopyButton, Icon, Modal, shortHex, useDismissable } from './ui'
+import { SettingsMenu } from './settings-menu'
 
 export function useConnectModal() {
   const [open, setOpen] = useState(false)
@@ -49,6 +50,7 @@ export function WalletControls({ chainId, onChainChange, onConnect }: { chainId:
         <select id="chain" className="input chain-select" value={chainId} onChange={(e) => selectChain(Number(e.target.value))}>
           {V4_CHAINS.map(({ chain }) => <option key={chain.id} value={chain.id}>{chain.name}</option>)}
         </select>
+        <SettingsMenu chainId={chainId} />
         {isConnected && address ? (
           <div className="popover-anchor" ref={menu.ref}>
             <button className="btn btn-outline" aria-expanded={menu.open} onClick={() => menu.setOpen(!menu.open)}>
@@ -57,7 +59,7 @@ export function WalletControls({ chainId, onChainChange, onConnect }: { chainId:
             </button>
             {menu.open && (
               <div className="popover" role="menu">
-                <div className="cluster" style={{ justifyContent: 'space-between' }}>
+                <div className="popover-address">
                   <span className="mono break">{address}</span>
                   <CopyButton value={address} label="Copy address" />
                 </div>

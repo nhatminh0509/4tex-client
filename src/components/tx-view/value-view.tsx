@@ -4,7 +4,7 @@ import type { AbiSource } from '../../explorer/abi-sources'
 import { siblingHints, type Hint } from '../../explorer/nested'
 import type { DecodedParam } from '../../explorer/params'
 import { useContractName } from '../../hooks/use-contract-name'
-import { colorCss, useAddressTag } from '../../lib/address-book'
+import { useAddressColor, useAddressTag } from '../../lib/address-book'
 import { useChainScope } from '../../lib/chain-scope'
 import { ADDR_ATTR, addrKey } from '../../lib/address-highlight'
 import { openAddressEditor } from '../address-tag-editor'
@@ -48,8 +48,9 @@ export function SourceBadge({ source, name }: { source?: AbiSource; name?: strin
  * `lib/address-highlight.ts`). `compact` leaves out the buttons, for an address inside running text.
  */
 export function AddressText({ address, explorer, short = false, compact = false }: { address: Address; explorer?: string; short?: boolean; compact?: boolean }) {
-  const tag = useAddressTag(address, useChainScope())
-  const color = colorCss(tag?.slot)
+  const chainId = useChainScope()
+  const tag = useAddressTag(address, chainId)
+  const color = useAddressColor(address, chainId)
   const label = tag?.label
   const text = label ?? (short ? shortHex(address, 8, 6) : address)
   const style: CSSProperties = { gap: 2, display: 'inline-flex', ...(color ? ({ '--addr-c': color } as CSSProperties) : {}) }
@@ -93,12 +94,13 @@ export function NamedAddress({ address, explorer, short = false, chainId, lookup
 
 /** The contract's name when known, else `fallback`: for running text where the full address would not fit. */
 export function ContractNameOr({ address, fallback, chainId, prefix }: { address: Address; fallback?: string; chainId?: number; prefix?: ReactNode }) {
-  const tag = useAddressTag(address, useChainScope())
+  const scope = useChainScope()
+  const tag = useAddressTag(address, scope)
+  const color = useAddressColor(address, scope)
   const { label: contractName } = useContractName(address, { chainId })
   // Your own label comes first, then the contract's name, then `fallback`; with none of them, nothing (not even `prefix`).
   const label = tag?.label ?? contractName ?? fallback
   if (!label) return null
-  const color = colorCss(tag?.slot)
   const style: CSSProperties = { display: 'inline-flex', ...(color ? ({ '--addr-c': color } as CSSProperties) : {}) }
   return (
     <>
