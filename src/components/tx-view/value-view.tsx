@@ -8,7 +8,7 @@ import { useAddressColor, useAddressTag } from '../../lib/address-book'
 import { useChainScope } from '../../lib/chain-scope'
 import { ADDR_ATTR, addrKey } from '../../lib/address-highlight'
 import { openAddressEditor, usePageOnlyTags } from '../address-tag-editor'
-import { CopyButton, Icon, shortHex } from '../ui'
+import { CopyButton, Icon, shortHex, useDismissable } from '../ui'
 import { lowerAddress } from '../../lib/address-case'
 import { AddAbiButton } from './abi-input'
 import { NestedLevelProvider, useNestedCall, useNestedLevel, useNestedManual } from './nested-context'
@@ -44,34 +44,44 @@ export function SourceBadge({ source, name }: { source?: AbiSource; name?: strin
 }
 
 /**
- * An address with its tools: copy, open in the explorer, and a button to give it a label and a color.
- * With a label the label is shown instead of the address (pointing at it shows the address in a tooltip), and
- * a color tints the text. Pointing at the address underlines every other place that shows it (see
- * `lib/address-highlight.ts`). `compact` leaves out the buttons, for an address inside running text.
+ * An address with its tools: copy and open in the explorer, beside its name. The name is a button: pointing at
+ * it opens a popover with the full address and a button to give it a label and a color. With a label the label
+ * is shown instead of the address, and a color tints the text. Pointing at the address underlines every other
+ * place that shows it (see `lib/address-highlight.ts`). `compact` shows only the name, for an address inside running text.
  */
 export function AddressText({ address, explorer, short = false, compact = false, name }: { address: Address; explorer?: string; short?: boolean; compact?: boolean; name?: string }) {
   const chainId = useChainScope()
   const pageOnly = usePageOnlyTags()
   const tag = useAddressTag(address, chainId)
   const color = useAddressColor(address, chainId)
+  const menu = useDismissable<HTMLSpanElement>()
   // Your own label comes first, then the contract's name (`name`), then the address itself.
   const label = tag?.label ?? name
   const shown = lowerAddress(address)
   const text = label ?? (short ? shortHex(shown, 8, 6) : shown)
   const style: CSSProperties = { gap: 2, display: 'inline-flex', ...(color ? ({ '--addr-c': color } as CSSProperties) : {}) }
+  const nameText = <span className={`break addr-text ${label ? 'is-label' : 'mono'}`}>{text}</span>
+  if (compact) {
+    return (
+      <span className={`cluster addr ${color ? 'addr-colored' : ''}`} {...{ [ADDR_ATTR]: addrKey(address) }} style={style} title={shown}>{nameText}</span>
+    )
+  }
   return (
     <span className={`cluster addr ${color ? 'addr-colored' : ''}`} {...{ [ADDR_ATTR]: addrKey(address) }} style={style}>
-      <span className={`break addr-text ${label ? 'is-label' : 'mono'}`} title={shown}>{text}</span>
-      {!compact && <CopyButton value={shown} label="Copy address" />}
-      {!compact && explorer && (
+      <span className="popover-anchor" ref={menu.ref}>
+        <button type="button" className="btn btn-ghost btn-sm" aria-expanded={menu.open} onClick={() => menu.setOpen(!menu.open)}>{nameText}</button>
+        {menu.open && (
+          <div className="popover" role="dialog" aria-label="Address">
+            <span className="mono break">{shown}</span>
+            <button type="button" className="btn btn-outline" onClick={() => { menu.setOpen(false); openAddressEditor(address, pageOnly) }}>Label this address</button>
+          </div>
+        )}
+      </span>
+      <CopyButton value={shown} label="Copy address" />
+      {explorer && (
         <a className="btn btn-ghost btn-sm" href={`${explorer}/address/${shown}`} target="_blank" rel="noreferrer" aria-label="Open address in explorer">
           <Icon.external />
         </a>
-      )}
-      {!compact && (
-        <button type="button" className="btn btn-ghost btn-sm addr-tag-btn" aria-label="Label this address" title="Label and color this address" onClick={() => openAddressEditor(address, pageOnly)}>
-          <Icon.tag />
-        </button>
       )}
     </span>
   )

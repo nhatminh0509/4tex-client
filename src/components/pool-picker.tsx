@@ -14,7 +14,7 @@ export type SelectedPool = PoolRef
 type KeyForm = { currency0: string; currency1: string; fee: string; tickSpacing: string; hooks: string }
 const emptyForm: KeyForm = { currency0: zeroAddress, currency1: '', fee: '3000', tickSpacing: '60', hooks: zeroAddress }
 
-export function PoolPicker({ chainId, onSelect, onClose }: { chainId: number; onSelect: (pool: SelectedPool) => void; onClose?: () => void }) {
+export function PoolPicker({ chainId, onSelect, onClose, initialId }: { chainId: number; onSelect: (pool: SelectedPool) => void; onClose?: () => void; initialId?: string }) {
   const client = usePublicClient({ chainId })
   const [mode, setMode] = useState<'id' | 'key'>('id')
   const [poolIdInput, setPoolIdInput] = useState('')
@@ -38,6 +38,13 @@ export function PoolPicker({ chainId, onSelect, onClose }: { chainId: number; on
     cancelLookup()
     setRecent(loadRecentPools(chainId))
   }, [chainId])
+  // A pool named in the URL is looked up once, when the client is ready.
+  const autoLoaded = useRef(false)
+  useEffect(() => {
+    if (!initialId || !client || autoLoaded.current) return
+    autoLoaded.current = true
+    load({ label: initialId, id: initialId })
+  }, [initialId, client]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const formKey = (): PoolKey => ({
     currency0: form.currency0.trim() as Address,

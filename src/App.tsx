@@ -26,10 +26,10 @@ const DEFAULT_CHAIN_ID = 8453
 const BridgePage = lazy(() => import('./components/bridge-page').then((m) => ({ default: m.BridgePage })))
 
 export function App() {
-  // A tx or address link carries its chain; start on it so the first read goes to the right network.
+  // A tx, address or swap link carries its chain; start on it so the first read goes to the right network.
   const [chainId, setChainId] = useState(() => {
     const r = parseRoute(window.location.hash)
-    return (r.view === 'tx' || r.view === 'address') && r.chainId ? r.chainId : DEFAULT_CHAIN_ID
+    return (r.view === 'tx' || r.view === 'address' || r.view === 'swap') && r.chainId ? r.chainId : DEFAULT_CHAIN_ID
   })
   const [selected, setSelected] = useState<SelectedPool>()
   const [picking, setPicking] = useState(false)
@@ -44,9 +44,9 @@ export function App() {
     if (tool && TOOLS.includes(tool)) recordToolUse(tool.view)
   }, [route.view])
   useEffect(() => installAddressHighlight(), [])
-  // A tx or address link carries its chain; follow it so it is read on the right network.
+  // A tx, address or swap link carries its chain; follow it so it is read on the right network.
   useEffect(() => {
-    if ((route.view === 'tx' || route.view === 'address') && route.chainId && route.chainId !== chainId) {
+    if ((route.view === 'tx' || route.view === 'address' || route.view === 'swap') && route.chainId && route.chainId !== chainId) {
       setChainId(route.chainId)
       setSelected(undefined)
     }
@@ -59,10 +59,13 @@ export function App() {
     setChainId(id)
     setSelected(undefined)
     if (route.view === 'tx' || route.view === 'address') navigate({ ...route, chainId: id }, { replace: true })
+    if (route.view === 'swap') navigate({ view: 'swap', chainId: id }, { replace: true })
   }
+  // The pool is kept in the URL, so the swap page can be reopened or shared on the same pool.
   const selectPool = (p: SelectedPool) => {
     setSelected(p)
     setPicking(false)
+    navigate({ view: 'swap', pool: p.id, chainId }, { replace: true })
   }
 
   return (
@@ -72,7 +75,7 @@ export function App() {
         <div className={`column ${route.view === 'swap' || route.view === 'bridge' ? '' : 'column-wide'}`}>
           {route.view === 'tx' ? <TxView chainId={chainId} hash={route.hash} />
             : route.view === 'address' ? <AddressPage chainId={chainId} address={route.address} onConnect={connect.show} />
-            : route.view === 'decode' ? <DecoderPage chainId={chainId} />
+            : route.view === 'decode' ? <DecoderPage chainId={chainId} query={route.query} />
             : route.view === 'bridge' ? (
               <Suspense fallback={<div className="card muted cluster" role="status"><span className="spinner" aria-hidden /> Loading the bridge</div>}>
                 <BridgePage chainId={chainId} onConnect={connect.show} />
@@ -89,7 +92,7 @@ export function App() {
             </div>
           )}
           {(!pool || picking) && (
-            <PoolPicker chainId={chainId} onSelect={selectPool} onClose={pool ? () => setPicking(false) : undefined} />
+            <PoolPicker chainId={chainId} onSelect={selectPool} onClose={pool ? () => setPicking(false) : undefined} initialId={!pool && route.view === 'swap' ? route.pool : undefined} />
           )}
           {pool && !picking && (
             <>

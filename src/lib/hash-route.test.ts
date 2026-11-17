@@ -28,10 +28,34 @@ describe('parseRoute', () => {
   })
 })
 
+describe('swap route', () => {
+  it('carries the pool and its chain in the query and round-trips them', () => {
+    const r = { view: 'swap', pool: `0x${'ab'.repeat(32)}`, chainId: 8453 } as const
+    expect(routeHref(r)).toBe(`#/swap?pool=0x${'ab'.repeat(32)}&chain=8453`)
+    expect(parseRoute(routeHref(r))).toEqual(r)
+    expect(parseRoute('#/swap?pool=')).toEqual({ view: 'swap', pool: undefined, chainId: undefined })
+  })
+})
+
 describe('decode route', () => {
   it('opens the decoder', () => {
     expect(parseRoute('#/decode')).toEqual({ view: 'decode' })
     expect(routeHref({ view: 'decode' })).toBe('#/decode')
+  })
+
+  it('carries the decoder input in the query and round-trips it', () => {
+    const calldata = { view: 'decode', query: { data: '0xd6bda275' } } as const
+    expect(routeHref(calldata)).toBe('#/decode?data=0xd6bda275')
+    expect(parseRoute(routeHref(calldata))).toEqual(calldata)
+    expect(parseRoute('#/decode?data=0xd6bda275')).toEqual(calldata)
+
+    const event = { view: 'decode', query: { mode: 'event', topics: '0xaa,0xbb', eventData: '0x01' } } as const
+    expect(parseRoute(routeHref(event))).toEqual(event)
+  })
+
+  it('leaves out empty fields', () => {
+    expect(routeHref({ view: 'decode', query: { data: '' } })).toBe('#/decode')
+    expect(parseRoute('#/decode?data=')).toEqual({ view: 'decode' })
   })
 })
 

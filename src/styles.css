@@ -579,9 +579,6 @@ details:not([open]).tuple-fold > .tuple-fold-head::before { content: '▸'; }
 .addr-text.is-label { font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* A color tints the text; mixing in the text color keeps it readable on the light and the dark theme. */
 .addr-colored .addr-text { color: color-mix(in oklch, var(--addr-c) 78%, var(--text)); font-weight: var(--weight-medium); }
-.addr-tag-btn { opacity: 0; transition: opacity var(--dur) var(--ease); }
-.addr:hover .addr-tag-btn, .addr:focus-within .addr-tag-btn, .addr-tag-btn:focus-visible { opacity: 1; }
-@media (hover: none) { .addr-tag-btn { opacity: 1; } }
 .book-dot { width: 14px; height: 14px; flex: none; border-radius: 50%; background: repeating-linear-gradient(45deg, var(--surface) 0 3px, var(--surface-sunken) 3px 6px); box-shadow: 0 0 0 1px var(--border-strong); }
 
 /* Contract functions on the explorer's address page: one collapsible form per function. */

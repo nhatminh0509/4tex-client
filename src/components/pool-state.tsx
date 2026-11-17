@@ -10,7 +10,7 @@ import { poolFeeLabel } from '../pools/pool-ref'
 import { isSwappable, readPoolStateFor, type PoolStateView } from '../pools/swap'
 import type { SelectedPool } from './pool-picker'
 import { CopyButton, Icon, TokenAvatar, shortHex } from './ui'
-import { AddressText } from './tx-view/value-view'
+import { AddressText, NamedAddress } from './tx-view/value-view'
 import { lowerAddress } from '../lib/address-case'
 
 export function usePoolState(chainId: number, pool: SelectedPool | undefined) {
@@ -33,6 +33,18 @@ function spotPrice(pool: SelectedPool, state: PoolStateView): number | undefined
   return state.sqrtPriceX96 > 0n ? priceFromSqrt(state.sqrtPriceX96, pool.token0.decimals, pool.token1.decimals) : undefined
 }
 
+/**
+ * The price with the more valuable token as the base, so a pair reads `1 BTC = 65000 USDC` rather than `1 USDC = 0.000015 BTC`.
+ * Without prices to compare, the token whose one unit is worth at least one unit of the other is the base.
+ * `flipped` reads the same price with the other token as the base.
+ */
+function displayPrice(pool: SelectedPool, price: number, flipped: boolean): { base: string; quote: string; value: number } {
+  const token0IsBase = (price >= 1) !== flipped
+  return token0IsBase
+    ? { base: pool.token0.symbol, quote: pool.token1.symbol, value: price }
+    : { base: pool.token1.symbol, quote: pool.token0.symbol, value: 1 / price }
+}
+
 const notSwappable = (state?: PoolStateView) => !!state && !isSwappable(state)
 
 /** The pinned pool: every swap below goes to exactly this pool. */
@@ -50,7 +62,7 @@ export function PoolStrip({ pool, state, onChange }: { pool: SelectedPool; state
           <span className="tag tag-accent">{pool.version}</span>
           <span className="tag">{poolFeeLabel(pool)}</span>
           {pool.version === 'v4' && (hasHook
-            ? <span className="tag tag-accent">Hook <AddressText address={pool.key.hooks} short compact /></span>
+            ? <span className="tag tag-accent cluster"><span>Hook</span><AddressText address={pool.key.hooks} short compact /></span>
             : <span className="tag">No hook</span>)}
           {notSwappable(state) && <span className="tag tag-danger">{state!.version === 'v2' ? 'Empty pair' : 'Not initialized'}</span>}
         </div>
@@ -69,17 +81,28 @@ export function PoolDetails({ pool, state, error, refreshing, onRefresh }: {
   onRefresh: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const [flipped, setFlipped] = useState(false)
   const price = state ? spotPrice(pool, state) : undefined
+  const shown = price !== undefined && price > 0 ? displayPrice(pool, price, flipped) : undefined
 
   return (
     <section className="card">
-      <button className="details-toggle" aria-expanded={open} aria-controls="pool-details" onClick={() => setOpen(!open)}>
-        <span className="cluster">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', minWidth: 0 }}>
           <strong>Pool state</strong>
-          {price !== undefined && <span className="muted num">1 {pool.token0.symbol} = {fmt(price)} {pool.token1.symbol}</span>}
-        </span>
-        <Icon.chevronDown />
-      </button>
+          {shown && (
+            <>
+              <span className="muted num">1 {shown.base} = {fmt(shown.value)} {shown.quote}</span>
+              <button type="button" className="btn btn-ghost btn-sm" style={{ flexShrink: 0, color: 'var(--text-muted)' }} onClick={() => setFlipped(!flipped)} aria-label="Flip the price direction" title="Show the price the other way round">
+                <Icon.swap />
+              </button>
+            </>
+          )}
+        </div>
+        <button className="details-toggle" style={{ width: 'auto', padding: 'var(--space-1)', flexShrink: 0 }} aria-expanded={open} aria-controls="pool-details" aria-label={open ? 'Hide pool details' : 'Show pool details'} onClick={() => setOpen(!open)}>
+          <Icon.chevronDown />
+        </button>
+      </div>
       {error && <div className="notice notice-danger" style={{ marginTop: 'var(--space-2)' }}>{error.message.split('\n')[0]}</div>}
       {open && (
         <div id="pool-details" className="stack" style={{ marginTop: 'var(--space-3)' }}>
@@ -98,7 +121,7 @@ export function PoolDetails({ pool, state, error, refreshing, onRefresh }: {
               <>
                 <div className="row-kv"><span>Fee field</span><span className="mono">{pool.key.fee === DYNAMIC_FEE_FLAG ? '0x800000 (dynamic)' : pool.key.fee}</span></div>
                 <div className="row-kv"><span>Tick spacing</span><span className="mono">{pool.key.tickSpacing}</span></div>
-                <div className="row-kv"><span>Hooks</span><span className="cluster" style={{ justifyContent: 'flex-end' }}>{pool.key.hooks !== zeroAddress ? <><AddressText address={pool.key.hooks} short /></> : <span className="mono">{shortHex(lowerAddress(pool.key.hooks), 8, 6)}</span>}</span></div>
+                <div className="row-kv"><span>Hooks</span><span className="cluster" style={{ justifyContent: 'flex-end' }}>{pool.key.hooks !== zeroAddress ? <NamedAddress address={pool.key.hooks} short chainId={pool.chainId} /> :<span className="mono">{shortHex(lowerAddress(pool.key.hooks), 8, 6)}</span>}</span></div>
               </>
             )}
             {pool.version === 'v3' && <div className="row-kv"><span>Tick spacing</span><span className="mono">{pool.tickSpacing}</span></div>}

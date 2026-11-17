@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { getAddress, isAddress, type Abi, type Address, type Hex } from 'viem'
 import { usePublicClient } from 'wagmi'
 import { useAbiStoreVersion, listAbis } from '../lib/abi-store'
@@ -10,6 +10,7 @@ import { RouterCommands } from './tx-view/tx-view'
 import { NestedDecodeProvider } from './tx-view/nested-context'
 import type { ResolvedAbi } from '../explorer/resolve-abi'
 import { CopyButton, shortHex } from './ui'
+import { navigate, routeHref, type DecodeQuery } from '../lib/hash-route'
 
 type Mode = ManualInputFields['mode']
 type Outcome =
@@ -29,19 +30,39 @@ const NO_CONTRACTS: Record<Address, ResolvedAbi> = {}
  * The ABI is the one picked from the library or pasted here (JSON or readable signatures); without one, the
  * saved ABIs, the common ABIs and the public signature databases are tried.
  */
-export function DecoderPage({ chainId }: { chainId: number }) {
+export function DecoderPage({ chainId, query }: { chainId: number; query?: DecodeQuery }) {
   const uid = useId()
   const version = useAbiStoreVersion()
   const saved = useMemo(() => listAbis().filter((r) => r.abi), [version])
 
-  const [mode, setMode] = useState<Mode>('calldata')
-  const [data, setData] = useState('')
-  const [topics, setTopics] = useState('')
-  const [eventData, setEventData] = useState('')
+  const [mode, setMode] = useState<Mode>(query?.mode === 'event' ? 'event' : 'calldata')
+  const [data, setData] = useState(query?.data ?? '')
+  const [topics, setTopics] = useState(query?.topics ?? '')
+  const [eventData, setEventData] = useState(query?.eventData ?? '')
   const [picked, setPicked] = useState(AUTO)
   const [abiText, setAbiText] = useState('')
   const [contractText, setContractText] = useState('')
   const client = usePublicClient({ chainId })
+
+  // The input is kept in the URL so a decode can be reopened or shared. Typing writes the URL; a route with other input
+  // (a link opened while this page is showing) is read in. The last href either side handled stops the two from looping.
+  const inputQuery = useMemo<DecodeQuery>(() => ({ mode: mode === 'event' ? 'event' : undefined, data, topics, eventData }), [mode, data, topics, eventData])
+  const inputHref = routeHref({ view: 'decode', query: inputQuery })
+  const syncedHref = useRef(inputHref)
+  useEffect(() => {
+    if (inputHref === syncedHref.current) return
+    syncedHref.current = inputHref
+    navigate({ view: 'decode', query: inputQuery }, { replace: true })
+  }, [inputHref, inputQuery])
+  useEffect(() => {
+    const href = routeHref({ view: 'decode', query })
+    if (href === syncedHref.current) return
+    syncedHref.current = href
+    setMode(query?.mode === 'event' ? 'event' : 'calldata')
+    setData(query?.data ?? '')
+    setTopics(query?.topics ?? '')
+    setEventData(query?.eventData ?? '')
+  }, [query])
 
   const fields: ManualInputFields = { mode, data, topics, eventData }
   const contractTrim = contractText.trim()
