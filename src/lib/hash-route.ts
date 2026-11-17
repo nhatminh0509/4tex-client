@@ -9,7 +9,7 @@ export type DecodeQuery = { mode?: 'event'; data?: string; topics?: string; even
 /** `#/` is the home page with every tool; `#/swap?pool=<id>&chain=<id>` is the swap page on a pool; `#/tx/<hash>?chain=<id>` opens a transaction; `#/address/<address>?chain=<id>` opens an address or contract; `#/decode?data=<hex>` is the decoder with its input; `#/bridge` is the Wallet Connect bridge; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings. */
 export type Route =
   | { view: 'home' } | { view: 'swap'; pool?: string; chainId?: number } | { view: 'tx'; hash?: Hex; chainId?: number } | { view: 'address'; address?: Address; chainId?: number }
-  | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string }
+  | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert' }
 
 /** A configured chain id from the `chain` query parameter. */
 function chainParam(query: string): number | undefined {
@@ -51,6 +51,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'addresses') return { view: 'addresses' }
   if (parts[0] === 'rpc') return { view: 'rpc' }
   if (parts[0] === 'text') return { view: 'text' }
+  if (parts[0] === 'calculator') return { view: 'calculator' }
+  if (parts[0] === 'convert') return { view: 'convert' }
   if (parts[0] === 'epoch') return { view: 'epoch', input: new URLSearchParams(query).get('input') || undefined }
   if (parts[0] === 'address') {
     return { view: 'address', address: parts[1] && isAddress(parts[1], { strict: false }) ? getAddress(parts[1]) : undefined, chainId: chainParam(query) }
@@ -74,6 +76,8 @@ export function routeHref(route: Route): string {
   if (route.view === 'addresses') return '#/addresses'
   if (route.view === 'rpc') return '#/rpc'
   if (route.view === 'text') return '#/text'
+  if (route.view === 'calculator') return '#/calculator'
+  if (route.view === 'convert') return '#/convert'
   if (route.view === 'epoch') return `#/epoch${route.input ? `?${new URLSearchParams({ input: route.input })}` : ''}`
   const query = route.chainId ? `?chain=${route.chainId}` : ''
   if (route.view === 'address') return `#/address${route.address ? `/${route.address.toLowerCase()}` : ''}${query}`

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { AddressTagEditor } from './components/address-tag-editor'
+import { QuickCalc } from './components/quick-calc'
 import { AppHeader } from './components/app-header'
 import { ConnectModal, useConnectModal } from './components/wallet-bar'
 import { PoolPicker, type SelectedPool } from './components/pool-picker'
@@ -13,6 +14,8 @@ import { AddressBookPage } from './components/address-book-page'
 import { RpcPage } from './components/rpc-page'
 import { TextCasePage } from './components/text-case-page'
 import { EpochPage } from './components/epoch-page'
+import { CalculatorPage } from './components/calculator-page'
+import { ConvertPage } from './components/convert-page'
 import { DecoderPage } from './components/decoder-page'
 import { HomePage } from './components/home-page'
 import { AddressPage } from './components/address-page'
@@ -88,6 +91,8 @@ export function App() {
             : route.view === 'rpc' ? <RpcPage chainId={chainId} />
             : route.view === 'text' ? <TextCasePage />
             : route.view === 'epoch' ? <EpochPage routeInput={route.input} />
+            : route.view === 'calculator' ? <CalculatorPage />
+            : route.view === 'convert' ? <ConvertPage />
             : route.view === 'home' ? <HomePage chainId={chainId} /> : <>
           {!pool && (
             <div className="intro">
@@ -128,6 +133,7 @@ export function App() {
         </div>
       </main>
       <AddressTagEditor />
+      <QuickCalc />
       {connect.open && <ConnectModal chainId={chainId} onClose={connect.hide} />}
     </ChainScope.Provider>
   )

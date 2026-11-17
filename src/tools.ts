@@ -48,6 +48,8 @@ export const TOOLS: readonly Tool[] = [
   { view: 'decode', label: 'Decoder', title: 'Decode calldata or an event', href: () => routeHref({ view: 'decode' }), roles: ['developer'] },
   { view: 'bridge', label: 'WC Bridge', title: 'Wallet Connect Bridge', href: () => routeHref({ view: 'bridge' }), roles: ['developer'] },
   { view: 'text', label: 'Text case', title: 'Convert text to each case', href: () => routeHref({ view: 'text' }), roles: ['developer'] },
+  { view: 'calculator', label: 'Calculator', title: 'Calculate like a search box, with exact decimals', href: () => routeHref({ view: 'calculator' }), roles: ['developer'] },
+  { view: 'convert', label: 'Convert', title: 'Convert units of data and transfer time', href: () => routeHref({ view: 'convert' }), roles: ['developer'] },
   { view: 'epoch', label: 'Epoch', title: 'Convert Unix timestamps and dates', href: () => routeHref({ view: 'epoch' }), roles: ['developer'] },
 ]
 
