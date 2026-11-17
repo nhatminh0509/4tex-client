@@ -19,6 +19,8 @@ type Outcome =
   | { status: 'unknown'; key: Hex }
 
 const AUTO = 'auto'
+/** How long the input must stay unchanged before it is decoded. */
+const AUTO_DECODE_DELAY_MS = 400
 /** The decoder has no transaction, so no contract ABIs of its own; nested calls use the chosen ABI, the library and the explorers. */
 const NO_CONTRACTS: Record<Address, ResolvedAbi> = {}
 
@@ -53,7 +55,7 @@ export function DecoderPage({ chainId }: { chainId: number }) {
   const abiName = pasted.abi ? undefined : pickedRecord?.name
   const extra = useMemo(() => (abi ? { abi, name: abiName } : undefined), [abi, abiName])
 
-  // Decoding runs only when Decode is pressed, with the input and ABI as they were at that moment.
+  // Decoding runs after the input or ABI has stopped changing for a moment, or at once when Decode is pressed.
   const [request, setRequest] = useState<{ input: ManualInput; abi?: Abi; abiName?: string; contract?: Address }>()
   const [outcome, setOutcome] = useState<Outcome>({ status: 'idle' })
   useEffect(() => {
@@ -90,6 +92,14 @@ export function DecoderPage({ chainId }: { chainId: number }) {
     if (!parsed.input || pasted.error || contractError) return
     setRequest({ input: parsed.input, abi, abiName, contract: contractAddr })
   }
+
+  // Decodes as the user types: waits for a short pause so a partly typed input is not looked up on every keystroke.
+  useEffect(() => {
+    if (!parsed.input || pasted.error || contractError) return
+    const input = parsed.input
+    const timer = setTimeout(() => setRequest({ input, abi, abiName, contract: contractAddr }), AUTO_DECODE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [parsed.input, pasted.error, contractError, abi, abiName, contractAddr])
 
   const inputError = typed ? parsed.error : undefined
   const resolved = outcome.status === 'decoded' && outcome.contracts ? outcome.contracts : NO_CONTRACTS
