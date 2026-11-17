@@ -12,10 +12,12 @@ import { AbiLibrary } from './components/abi-library'
 import { AddressBookPage } from './components/address-book-page'
 import { RpcPage } from './components/rpc-page'
 import { DecoderPage } from './components/decoder-page'
+import { HomePage } from './components/home-page'
 import { navigate, parseRoute, useHashRoute } from './lib/hash-route'
 import { ChainScope } from './lib/chain-scope'
 import { installAddressHighlight } from './lib/address-highlight'
-import { pageTitle } from './tools'
+import { recordToolUse } from './lib/tool-usage'
+import { pageTitle, TOOLS } from './tools'
 
 const DEFAULT_CHAIN_ID = 8453
 
@@ -31,6 +33,8 @@ export function App() {
   const connect = useConnectModal()
   const route = useHashRoute()
   useEffect(() => { document.title = pageTitle(route.view) }, [route.view])
+  // Only tools are counted: not the home page, and not the settings pages (ABIs, address book, RPC).
+  useEffect(() => { if (TOOLS.some((t) => t.view === route.view)) recordToolUse(route.view) }, [route.view])
   useEffect(() => installAddressHighlight(), [])
   // A tx link carries its chain; follow it so the hash is read on the right network.
   useEffect(() => {
@@ -62,7 +66,8 @@ export function App() {
             : route.view === 'decode' ? <DecoderPage chainId={chainId} />
             : route.view === 'abis' ? <AbiLibrary chainId={chainId} />
             : route.view === 'addresses' ? <AddressBookPage />
-            : route.view === 'rpc' ? <RpcPage chainId={chainId} /> : <>
+            : route.view === 'rpc' ? <RpcPage chainId={chainId} />
+            : route.view === 'home' ? <HomePage chainId={chainId} /> : <>
           {!pool && (
             <div className="intro">
               <h1>Swap on one exact pool</h1>

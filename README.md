@@ -4,7 +4,8 @@ Small web utilities for testing Uniswap, in one app. The header shows the projec
 
 | Tool | Menu | What it does |
 |---|---|---|
-| Swap | `Swap` (`#/`) | Paste one exact pool and swap into it (below). |
+| Home | Logo (`#/`) | Every tool, plus the tools you opened recently and most often (counted in this browser only). |
+| Swap | `Swap` (`#/swap`) | Paste one exact pool and swap into it (below). |
 | Transaction | `Transaction` (`#/tx/<hash>`) | Read a transaction like a block explorer, with ABIs you choose (see "Transaction view"). |
 | ABI library | `ABIs` (`#/abis`) | The ABIs saved in this browser and the contracts that use them (see "ABI library"). |
 | Address book | `Address book` (`#/addresses`) | Every address you labelled or highlighted: add, edit, delete, search (see "Address labels and colors"). |

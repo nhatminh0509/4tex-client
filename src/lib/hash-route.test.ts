@@ -4,10 +4,16 @@ import { parseRoute, routeHref } from './hash-route'
 const HASH = `0x${'ab'.repeat(32)}` as const
 
 describe('parseRoute', () => {
-  it('treats an empty or unknown hash as the swap page', () => {
-    expect(parseRoute('')).toEqual({ view: 'swap' })
-    expect(parseRoute('#/')).toEqual({ view: 'swap' })
-    expect(parseRoute('#/pool/1')).toEqual({ view: 'swap' })
+  it('treats an empty or unknown hash as the home page', () => {
+    expect(parseRoute('')).toEqual({ view: 'home' })
+    expect(parseRoute('#/')).toEqual({ view: 'home' })
+    expect(parseRoute('#/pool/1')).toEqual({ view: 'home' })
+  })
+
+  it('opens the swap page at #/swap', () => {
+    expect(parseRoute('#/swap')).toEqual({ view: 'swap' })
+    expect(routeHref({ view: 'swap' })).toBe('#/swap')
+    expect(routeHref({ view: 'home' })).toBe('#/')
   })
 
   it('reads the tx view with an optional hash and known chain', () => {
@@ -58,6 +64,5 @@ describe('routeHref', () => {
     const r = { view: 'tx', hash: HASH, chainId: 1 } as const
     expect(routeHref(r)).toBe(`#/tx/${HASH}?chain=1`)
     expect(parseRoute(routeHref(r))).toEqual(r)
-    expect(routeHref({ view: 'swap' })).toBe('#/')
   })
 })

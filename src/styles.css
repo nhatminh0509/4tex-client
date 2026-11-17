@@ -180,6 +180,15 @@ a { color: var(--accent-text); }
 .intro h1 { margin: 0 0 var(--space-2); font-size: 1.75rem; line-height: 1.2; font-weight: var(--weight-semibold); letter-spacing: -0.02em; text-wrap: balance; }
 .intro p { margin: 0; font-size: var(--text-md); max-width: 44ch; }
 
+.home { display: flex; flex-direction: column; gap: var(--space-5); }
+.home-section { display: flex; flex-direction: column; gap: var(--space-2); }
+.home-heading { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-semibold); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.tool-grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.tool-card { display: flex; flex-direction: column; gap: var(--space-1); text-decoration: none; color: var(--text); transition: border-color 0.15s, box-shadow 0.15s; }
+.tool-card:hover { border-color: var(--accent); box-shadow: var(--shadow-card); }
+.tool-card-label { font-weight: var(--weight-semibold); font-size: var(--text-md); }
+.tool-card-desc { font-size: var(--text-sm); }
+
 /* Buttons */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);

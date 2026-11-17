@@ -3,6 +3,15 @@ import { routeHref, type Route } from './lib/hash-route'
 /** The project's name: shown in the header, the browser tab title and the wallet's connection prompt. */
 export const APP_NAME = '4tex'
 
+/** A kind of user a tool is grouped under on the home page. */
+export type Role = 'trader' | 'developer'
+
+/** The role groups on the home page, in the order they are shown. */
+export const ROLES: readonly { id: Role; heading: string }[] = [
+  { id: 'trader', heading: 'For traders' },
+  { id: 'developer', heading: 'For developers' },
+]
+
 /**
  * One tool of the app. The header menu and the browser tab title are built from this list, so adding a tool
  * is: a `Route` variant in `lib/hash-route.ts`, an entry here, and the page for it in `App.tsx`.
@@ -16,13 +25,15 @@ export type Tool = {
   title: string
   /** Where the entry links to; the selected network is passed for tools that depend on it. */
   href: (chainId: number) => string
+  /** The roles the tool is grouped under on the home page. Settings pages have none. */
+  roles?: readonly Role[]
 }
 
 /** The features, in the header menu. */
 export const TOOLS: readonly Tool[] = [
-  { view: 'swap', label: 'Swap', title: 'Swap on one pool', href: () => routeHref({ view: 'swap' }) },
-  { view: 'tx', label: 'Transaction', title: 'View a transaction', href: (chainId) => routeHref({ view: 'tx', chainId }) },
-  { view: 'decode', label: 'Decoder', title: 'Decode calldata or an event', href: () => routeHref({ view: 'decode' }) },
+  { view: 'swap', label: 'Swap', title: 'Swap on one pool', href: () => routeHref({ view: 'swap' }), roles: ['trader'] },
+  { view: 'tx', label: 'Transaction', title: 'View a transaction', href: (chainId) => routeHref({ view: 'tx', chainId }), roles: ['developer'] },
+  { view: 'decode', label: 'Decoder', title: 'Decode calldata or an event', href: () => routeHref({ view: 'decode' }), roles: ['developer'] },
 ]
 
 /** The pages that configure the app, listed in the Settings menu rather than the header. */
@@ -32,8 +43,11 @@ export const SETTINGS_PAGES: readonly Tool[] = [
   { view: 'rpc', label: 'RPC', title: 'RPC settings', href: () => routeHref({ view: 'rpc' }) },
 ]
 
+/** Every tool and settings page, used for page titles. */
+export const ALL_TOOLS: readonly Tool[] = [...TOOLS, ...SETTINGS_PAGES]
+
 /** The browser tab title for a page, e.g. "View a transaction · 4tex". */
 export const pageTitle = (view: Route['view']) => {
-  const tool = [...TOOLS, ...SETTINGS_PAGES].find((t) => t.view === view)
+  const tool = ALL_TOOLS.find((t) => t.view === view)
   return tool ? `${tool.title} · ${APP_NAME}` : APP_NAME
 }
