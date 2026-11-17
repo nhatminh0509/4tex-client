@@ -46,7 +46,7 @@ export const TOOLS: readonly Tool[] = [
     roles: ['developer'],
   },
   { view: 'decode', label: 'Decoder', title: 'Decode calldata or an event', href: () => routeHref({ view: 'decode' }), roles: ['developer'] },
-  { view: 'bridge', label: 'Bridge', title: 'Wallet Connect Bridge', href: () => routeHref({ view: 'bridge' }), roles: ['developer'] },
+  { view: 'bridge', label: 'WC Bridge', title: 'Wallet Connect Bridge', href: () => routeHref({ view: 'bridge' }), roles: ['developer'] },
 ]
 
 /** The pages that configure the app, listed in the Settings menu rather than the header. */
