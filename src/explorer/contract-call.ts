@@ -1,4 +1,4 @@
-import { encodeFunctionData, toFunctionSelector, toFunctionSignature, toHex, type Abi, type AbiFunction, type Address, type Hex } from 'viem'
+import { decodeFunctionData, encodeFunctionData, sliceHex, toFunctionSelector, toFunctionSignature, toHex, type Abi, type AbiFunction, type Address, type Hex } from 'viem'
 import { simulateTransaction, type SimClient, type SimulationOutcome } from '../bridge/simulate'
 import { decodeOutput } from './decode'
 import type { DecodedParam } from './params'
@@ -31,6 +31,28 @@ export function functionSignature(fn: AbiFunction): string {
 }
 
 export const functionSelector = (fn: AbiFunction): Hex => toFunctionSelector(fn)
+
+/**
+ * The function that calldata calls, out of a contract's functions, with its arguments decoded from the calldata.
+ * Overloads may share a selector, so the first candidate whose re-encoding gives back the calldata exactly wins.
+ */
+export function matchCalldata(fns: readonly AbiFunction[], data: Hex): { fn: AbiFunction; args: unknown[] } | { error: string } {
+  const selector = sliceHex(data, 0, 4).toLowerCase()
+  const candidates = fns.filter((fn) => functionSelector(fn).toLowerCase() === selector)
+  if (candidates.length === 0) return { error: `No function of this contract has the selector ${selector}.` }
+  let loose: { fn: AbiFunction; args: unknown[] } | undefined
+  for (const fn of candidates) {
+    try {
+      const args = [...(decodeFunctionData({ abi: [fn], data }).args ?? [])]
+      const exact = encodeFunctionData({ abi: [fn], functionName: fn.name, args } as Parameters<typeof encodeFunctionData>[0]).toLowerCase() === data.toLowerCase()
+      if (exact) return { fn, args }
+      loose ??= { fn, args }
+    } catch {
+      // Try the next candidate.
+    }
+  }
+  return loose ?? { error: `The arguments do not fit ${functionSignature(candidates[0])}.` }
+}
 
 export type CallOutcome =
   | { status: 'success'; returnData: Hex; outputs?: DecodedParam[]; gas?: bigint }

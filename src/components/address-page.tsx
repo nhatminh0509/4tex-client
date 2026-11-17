@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { usePublicClient } from 'wagmi'
-import { formatEther, type Address } from 'viem'
+import { formatEther, size, type Address } from 'viem'
 import { resolveAbi } from '../explorer/resolve-abi'
 import { codeKind } from '../explorer/delegation'
-import { contractFunctions } from '../explorer/contract-call'
+import { contractFunctions, functionSignature, matchCalldata } from '../explorer/contract-call'
+import { argTexts } from '../explorer/abi-args'
+import { normalizeHex } from '../explorer/manual-decode'
 import { useAbiFingerprint } from '../lib/abi-store'
 import { useAddressTag } from '../lib/address-book'
 import { addressHref } from '../lib/hash-route'
@@ -13,7 +15,7 @@ import { useContractName } from '../hooks/use-contract-name'
 import { getV4Chain } from '../v4/chains'
 import { AbiInput } from './abi-assign'
 import { ExplorerSearch } from './explorer-search'
-import { FunctionList, type FunctionMode } from './contract-functions'
+import { FunctionList, type FunctionMode, type Prefill } from './contract-functions'
 import { NestedDecodeProvider } from './tx-view/nested-context'
 import { AddressText, SourceBadge } from './tx-view/value-view'
 
@@ -48,6 +50,10 @@ function AddressBody({ chainId, address, onConnect }: { chainId: number; address
   const explorer = chain.blockExplorers?.default.url
   const abiVersion = useAbiFingerprint()
   const [tab, setTab] = useState<FunctionMode>('read')
+  const uid = useId()
+  const [calldata, setCalldata] = useState('')
+  const [calldataNote, setCalldataNote] = useState<{ error?: string; signature?: string }>()
+  const [prefill, setPrefill] = useState<Prefill>()
 
   const info = useQuery({
     queryKey: ['address-info', chainId, address],
@@ -73,6 +79,28 @@ function AddressBody({ chainId, address, onConnect }: { chainId: number; address
     queryFn: ({ signal }) => resolveAbi({ client: client! }, chainId, abiAddress!, { signal }),
   })
   const fns = useMemo(() => contractFunctions(abi.data?.abi), [abi.data?.abi])
+  const allFns = useMemo(() => [...fns.read, ...fns.write], [fns])
+
+  // Calldata is matched to the contract's functions as it is typed: the function opens on its tab with its arguments filled in.
+  const parseCalldata = (text: string) => {
+    setCalldata(text)
+    const data = text.trim() ? normalizeHex(text) : undefined
+    if (!text.trim()) {
+      setCalldataNote(undefined)
+      setPrefill(undefined)
+      return
+    }
+    const match = data && size(data) >= 4 ? matchCalldata(allFns, data) : undefined
+    if (!match || 'error' in match) {
+      setCalldataNote({ error: match?.error ?? 'Paste hex calldata: a 4-byte selector followed by the arguments.' })
+      setPrefill(undefined)
+      return
+    }
+    const isRead = match.fn.stateMutability === 'view' || match.fn.stateMutability === 'pure'
+    setTab(isRead ? 'read' : 'write')
+    setCalldataNote({ signature: functionSignature(match.fn) })
+    setPrefill((previous) => ({ fn: match.fn, texts: argTexts(match.fn.inputs, match.args), nonce: (previous?.nonce ?? 0) + 1 }))
+  }
   // The same names as everywhere else in the app: a Uniswap contract this app knows, a name an explorer gave, or a
   // token's own name; then what the ABI lookup learned. Your own label from the address book comes on top.
   // An account, delegated or not, has no contract or token name of its own, so it is not looked up.
@@ -139,6 +167,18 @@ function AddressBody({ chainId, address, onConnect }: { chainId: number; address
 
       {abiAddress && abi.data?.abi && (
         <section className="card stack" aria-label="Contract functions">
+          <div className="field">
+            <label className="field-label" htmlFor={`${uid}-calldata`}>Parse calldata</label>
+            <input
+              id={`${uid}-calldata`} className="input mono" value={calldata} placeholder="0xa9059cbb…" spellCheck={false} autoComplete="off"
+              onChange={(e) => parseCalldata(e.target.value)} aria-invalid={Boolean(calldataNote?.error)}
+            />
+            {calldataNote?.error
+              ? <span className="field-error">{calldataNote.error}</span>
+              : calldataNote?.signature
+                ? <span className="subtle mono break">Parsed as {calldataNote.signature}; its arguments are filled in below.</span>
+                : <span className="subtle">Paste a transaction's input to open its function with the arguments filled in.</span>}
+          </div>
           <div className="segmented segmented-sm" role="group" aria-label="Contract functions" style={{ alignSelf: 'flex-start' }}>
             <button type="button" aria-pressed={tab === 'read'} onClick={() => setTab('read')}>Read ({fns.read.length})</button>
             <button type="button" aria-pressed={tab === 'write'} onClick={() => setTab('write')}>Write ({fns.write.length})</button>
@@ -160,6 +200,7 @@ function AddressBody({ chainId, address, onConnect }: { chainId: number; address
             <FunctionList
               key={tab}
               fns={tab === 'read' ? fns.read : fns.write}
+              prefill={prefill}
               mode={tab}
               chainId={chainId}
               address={address}

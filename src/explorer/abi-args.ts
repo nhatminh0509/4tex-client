@@ -98,6 +98,19 @@ export function parseArgs(inputs: readonly AbiParameter[], texts: readonly strin
   return inputs.map((param, i) => coerce(param, param.type, texts[i] ?? ''))
 }
 
+/**
+ * The texts that `parseArgs` reads back as these values: the inverse of parseArgs, used to fill a function's form
+ * from decoded calldata. Arrays and tuples become JSON, with integers written as digit strings.
+ */
+export function argTexts(inputs: readonly AbiParameter[], args: readonly unknown[]): string[] {
+  const text = (value: unknown) => (typeof value === 'bigint' ? value.toString() : JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? v.toString() : v)))
+  return inputs.map((param, i) => {
+    const value = args[i]
+    if (ARRAY.test(param.type) || param.type === 'tuple') return text(value)
+    return typeof value === 'string' ? value : String(value)
+  })
+}
+
 /** A native amount typed in ether units ("0.5"), as wei; empty is zero. */
 export function parseNativeAmount(text: string): bigint {
   const value = text.trim()

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BaseError, encodeErrorResult, encodeFunctionResult, parseAbi, type AbiFunction, type Address } from 'viem'
-import { callFunction, contractFunctions, functionSignature } from './contract-call'
+import { BaseError, encodeErrorResult, encodeFunctionData, encodeFunctionResult, parseAbi, type AbiFunction, type Address, type Hex } from 'viem'
+import { callFunction, contractFunctions, functionSignature, matchCalldata } from './contract-call'
 import type { SimClient } from '../bridge/simulate'
 
 const TOKEN = '0x00000000000000000000000000000000000000cc' as Address
@@ -56,5 +56,21 @@ describe('callFunction', () => {
     const data = encodeErrorResult({ abi: parseAbi(['error Error(string)']), errorName: 'Error', args: ['no balance'] })
     const { c } = client(async () => { throw Object.assign(new BaseError('reverted'), { data }) })
     expect(await callFunction(c, TOKEN, fn('transfer'), [FROM, 1n], { from: FROM })).toEqual({ status: 'reverted', reason: 'Error(no balance)', data })
+  })
+})
+
+describe('matchCalldata', () => {
+  const transfer = fn('transfer')
+  const data = encodeFunctionData({ abi: [transfer], functionName: 'transfer', args: [TOKEN, 5n] })
+
+  it('finds the function by its selector and decodes its arguments', () => {
+    const match = matchCalldata(contractFunctions(abi).write, data)
+    expect(match).toEqual({ fn: transfer, args: [TOKEN, 5n] })
+  })
+
+  it('says when no function has the selector or the arguments do not fit', () => {
+    expect(matchCalldata(contractFunctions(abi).write, '0x12345678')).toEqual({ error: 'No function of this contract has the selector 0x12345678.' })
+    const short = `${data.slice(0, 10)}${'00'.repeat(4)}` as Hex
+    expect(matchCalldata([transfer], short)).toEqual({ error: 'The arguments do not fit transfer(address,uint256).' })
   })
 })

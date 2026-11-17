@@ -5,9 +5,11 @@ import { encodeFunctionData, getAddress, isAddress, type AbiFunction, type Addre
 import { config } from '../wagmi'
 import { parseArgs, parseNativeAmount, placeholderFor } from '../explorer/abi-args'
 import { callFunction, functionSelector, functionSignature, type CallOutcome } from '../explorer/contract-call'
+import { castCommand } from '../explorer/cast'
 import type { SimClient } from '../bridge/simulate'
 import { txHref } from '../lib/hash-route'
 import { lowerAddress } from '../lib/address-case'
+import { defaultRpcUrls } from '../lib/rpc-config'
 import { getV4Chain } from '../v4/chains'
 import { ParamTable } from './tx-view/value-view'
 import { CopyButton, shortHex } from './ui'
@@ -16,6 +18,9 @@ import { CopyButton, shortHex } from './ui'
 // simulations are eth_calls on the latest state; writes are sent by the connected wallet, which asks the user.
 
 export type FunctionMode = 'read' | 'write' | 'simulate'
+
+/** A function to open with its arguments filled in, from calldata that was parsed; a new nonce each time. */
+export type Prefill = { fn: AbiFunction; texts: string[]; nonce: number }
 
 type Result =
   | { kind: 'call'; outcome: CallOutcome; simulated: boolean }
@@ -65,40 +70,68 @@ type FunctionProps = {
   defaultFrom?: Address
 }
 
+type Collected = { args: unknown[]; amount?: bigint; sender?: Address }
+
 /** One function's form: its arguments, a value when payable, a sender when simulated, and the result. */
-function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, defaultFrom }: FunctionProps & { fn: AbiFunction }) {
+function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, defaultFrom, initialTexts }: FunctionProps & { fn: AbiFunction; initialTexts?: string[] }) {
   // Overloads share a name, so field ids come from React rather than from the function name.
   const uid = useId()
   const client = usePublicClient({ chainId })
   const { address: account, chainId: walletChainId, isConnected } = useAccount()
   const { switchChainAsync } = useSwitchChain()
-  const [texts, setTexts] = useState<string[]>(() => fn.inputs.map(() => ''))
+  const [texts, setTexts] = useState<string[]>(() => initialTexts ?? fn.inputs.map(() => ''))
   const [value, setValue] = useState('')
   const [from, setFrom] = useState(() => {
     const start = defaultFrom ?? account
     return start ? lowerAddress(start) : ''
   })
   const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState(false)
   const [result, setResult] = useState<Result>()
   const payable = fn.stateMutability === 'payable'
   const nativeSymbol = getV4Chain(chainId).chain.nativeCurrency.symbol
 
-  const run = async () => {
-    setResult(undefined)
-    let args: unknown[]
-    let amount: bigint | undefined
+  // The arguments as the form holds them, checked; throws with the first problem found.
+  const collect = (): Collected => {
+    const args = parseArgs(fn.inputs, texts)
+    const amount = payable ? parseNativeAmount(value) : undefined
     let sender: Address | undefined
+    if (mode === 'simulate' && from.trim()) {
+      if (!isAddress(from.trim(), { strict: false })) throw new Error('From: expected a 0x address of 40 hex characters.')
+      sender = getAddress(from.trim())
+    }
+    return { args, amount, sender }
+  }
+
+  const copyCast = async () => {
+    setResult(undefined)
+    let command: string
     try {
-      args = parseArgs(fn.inputs, texts)
-      amount = payable ? parseNativeAmount(value) : undefined
-      if (mode === 'simulate' && from.trim()) {
-        if (!isAddress(from.trim(), { strict: false })) throw new Error('From: expected a 0x address of 40 hex characters.')
-        sender = getAddress(from.trim())
-      }
+      const { args, amount, sender } = collect()
+      command = castCommand({ write: mode === 'write', address, fn, args, from: sender, value: amount, rpcUrl: defaultRpcUrls(chainId)[0] })
     } catch (e) {
       setResult({ kind: 'error', message: messageOf(e) })
       return
     }
+    try {
+      await navigator.clipboard.writeText(command)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1200)
+    } catch {
+      setResult({ kind: 'error', message: 'Could not copy to the clipboard.' })
+    }
+  }
+
+  const run = async () => {
+    setResult(undefined)
+    let input: Collected
+    try {
+      input = collect()
+    } catch (e) {
+      setResult({ kind: 'error', message: messageOf(e) })
+      return
+    }
+    const { args, amount, sender } = input
     setBusy(true)
     try {
       if (mode === 'write') {
@@ -164,9 +197,12 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
       )}
       <div className="cluster" style={{ justifyContent: 'space-between' }}>
         <span className="subtle mono">{functionSelector(fn)}</span>
-        <button className={mode === 'write' ? 'btn btn-accent' : 'btn btn-soft'} type="submit" disabled={busy}>
-          {busy && <span className="spinner" aria-hidden />} {button}
-        </button>
+        <span className="cluster">
+          <button className="btn btn-ghost btn-sm" type="button" onClick={() => void copyCast()}>{copied ? 'Copied' : 'Copy cast'}</button>
+          <button className={mode === 'write' ? 'btn btn-accent' : 'btn btn-soft'} type="submit" disabled={busy}>
+            {busy && <span className="spinner" aria-hidden />} {button}
+          </button>
+        </span>
       </div>
       {mode === 'write' && <span className="subtle">Your wallet shows the transaction and asks you to approve it.</span>}
       {result?.kind === 'error' && <div className="field-error">{result.message}</div>}
@@ -180,23 +216,29 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
   )
 }
 
-function FunctionItem(props: FunctionProps & { fn: AbiFunction; index: number }) {
-  const [open, setOpen] = useState(false)
+function FunctionItem({ prefill, ...props }: FunctionProps & { fn: AbiFunction; index: number; prefill?: Prefill }) {
   const { fn, index } = props
+  // A prefill for this function opens it and fills its arguments; a later prefill with a new nonce does so again.
+  const matched = prefill && functionSignature(prefill.fn) === functionSignature(fn) ? prefill : undefined
+  const nonce = matched?.nonce
+  const [open, setOpen] = useState(matched !== undefined)
+  useEffect(() => {
+    if (nonce !== undefined) setOpen(true)
+  }, [nonce])
   return (
-    <details className="fn-item" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+    <details className="fn-item" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary className="fn-head">
         <span className="subtle">{index + 1}.</span> <span className="mono break">{functionSignature(fn)}</span>
         {fn.stateMutability === 'payable' && <span className="tag tag-warning">payable</span>}
       </summary>
       {/* Mounted only while open, so a read without arguments queries when it is opened. */}
-      {open && <FunctionForm {...props} />}
+      {open && <FunctionForm {...props} key={nonce ?? 'form'} initialTexts={matched?.texts} />}
     </details>
   )
 }
 
-/** A contract's functions for one tab, with a filter when there are many. */
-export function FunctionList({ fns, ...props }: FunctionProps & { fns: AbiFunction[] }) {
+/** A contract's functions for one tab, with a filter when there are many; `prefill` opens one with its arguments filled. */
+export function FunctionList({ fns, prefill, ...props }: FunctionProps & { fns: AbiFunction[]; prefill?: Prefill }) {
   const { mode } = props
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
@@ -211,7 +253,7 @@ export function FunctionList({ fns, ...props }: FunctionProps & { fns: AbiFuncti
       )}
       <div className="fn-list">
         {shown.map((fn) => (
-          <FunctionItem key={`${mode}:${functionSignature(fn)}`} fn={fn} index={fns.indexOf(fn)} {...props} />
+          <FunctionItem key={`${mode}:${functionSignature(fn)}`} fn={fn} index={fns.indexOf(fn)} prefill={prefill} {...props} />
         ))}
         {shown.length === 0 && <p className="subtle" style={{ margin: 0 }}>No function matches "{query.trim()}".</p>}
       </div>

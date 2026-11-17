@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { encodeFunctionData, parseAbiItem, type AbiFunction } from 'viem'
-import { parseArgs, parseNativeAmount, placeholderFor } from './abi-args'
+import { argTexts, parseArgs, parseNativeAmount, placeholderFor } from './abi-args'
 
 const fn = (sig: string) => parseAbiItem(sig) as AbiFunction
 const LOWER = '0x00000000000000000000000000000000000000aa'
@@ -51,5 +51,15 @@ describe('placeholderFor', () => {
   it('hints how to type each kind', () => {
     const f = fn('function f(address a, uint256 n, address[] l, (uint256 x) t)')
     expect(f.inputs.map(placeholderFor)).toEqual(['0x…', 'uint256 (digits or 0x hex)', 'JSON array, e.g. ["0x…"]', 'JSON, e.g. ["0x…", "1"] or {"field": …}'])
+  })
+})
+
+describe('argTexts', () => {
+  it('writes decoded values as the texts parseArgs reads back', () => {
+    const f = fn('function f(address a, uint256 n, bool b, bytes d, string s, address[] l, (uint256 x, bool y)[] many)')
+    const args = [CHECKSUM, 10n ** 18n, true, '0xdead', 'a, b', [CHECKSUM], [{ x: 7n, y: false }]]
+    const texts = argTexts(f.inputs, args)
+    expect(texts).toEqual([CHECKSUM, '1000000000000000000', 'true', '0xdead', 'a, b', `["${CHECKSUM}"]`, '[{"x":"7","y":false}]'])
+    expect(parseArgs(f.inputs, texts)).toEqual(args)
   })
 })
