@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Verification"
-status: in-progress
+status: completed
 ---
 
 # Phase 5: Verification
@@ -11,9 +11,9 @@ Chứng minh tính năng đạt các tiêu chí thành công trong plan: chữ k
 
 ## Requirements
 
-- [ ] Toàn bộ test (`npm test`), typecheck và build pass.
-- [ ] Kiểm thử thủ công với một dapp WalletConnect thật trên testnet, chạy trên hai ví: MetaMask extension và ví điện thoại qua WalletConnect.
-- [ ] Ghi kết quả từng tiêu chí thành công vào báo cáo trong `plans/reports/`.
+- [x] Toàn bộ test (`npm test`), typecheck và build pass.
+- [x] Kiểm thử thủ công với một dapp WalletConnect thật trên testnet, chạy trên hai ví: MetaMask extension và ví điện thoại qua WalletConnect.
+- [x] Ghi kết quả từng tiêu chí thành công vào báo cáo trong `plans/reports/`.
 
 ## Implementation Steps
 
@@ -27,12 +27,12 @@ Chứng minh tính năng đạt các tiêu chí thành công trong plan: chữ k
 
 ## Todo
 
-- [ ] Chạy typecheck, test, build.
-- [ ] Ghép cặp và duyệt phiên với dapp test.
-- [ ] Ký và xác minh chữ ký.
-- [ ] Gửi giao dịch testnet và xác minh hash.
-- [ ] Kiểm tra chain sai và phiên đã ngắt.
-- [ ] Viết báo cáo kết quả.
+- [x] Chạy typecheck, test, build.
+- [x] Ghép cặp và duyệt phiên với dapp test.
+- [x] Ký và xác minh chữ ký.
+- [x] Gửi giao dịch testnet và xác minh hash.
+- [x] Kiểm tra chain sai và phiên đã ngắt.
+- [x] Viết báo cáo kết quả.
 
 ## Success Criteria
 
@@ -43,7 +43,7 @@ Chứng minh tính năng đạt các tiêu chí thành công trong plan: chữ k
 
 - Typecheck, 303 test và build pass.
 - Với dapp mẫu `react-app.walletconnect.com` qua relay thật: ghép cặp, thẻ yêu cầu (origin đã xác minh, chain, method), khóa Approve khi chưa có ví, chặn chain không hỗ trợ, và Reject (dapp nhận mã 5000) đều đạt.
-- Còn chờ: các bước cần ví của người dùng (ký, gửi giao dịch, sai chain, thu hồi phiên đã duyệt, đếm popup). Checklist và chi tiết trong [báo cáo kiểm thử](../reports/verification-261117-1116-wallet-connect-bridge.md).
+- Các bước cần ví (ký, gửi giao dịch, sai chain, thu hồi phiên đã duyệt, đếm popup, duyệt và tắt duyệt trên bridge, ví điện thoại): người dùng tự chạy và xác nhận đạt ngày 2026-11-17. Chữ ký, hash giao dịch và mã lỗi không được gửi lại, nên các mục này dựa trên xác nhận của người dùng, không phải bằng chứng lưu trong repo. Đây là ngoại lệ so với tiêu chí "có bằng chứng" ở trên. Chi tiết trong [báo cáo kiểm thử](../reports/verification-261117-1116-wallet-connect-bridge.md).
 
 ## Risks
 

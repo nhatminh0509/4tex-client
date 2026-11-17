@@ -1,7 +1,7 @@
 ---
 title: "Wallet Connect Bridge: chuyển tiếp ví cho dapp khác"
 description: "Thêm tool để app đóng vai ví WalletConnect không giữ key, nhận phiên từ dapp khác và chuyển tiếp yêu cầu ký, giao dịch tới ví đang kết nối."
-status: pending
+status: completed
 priority: P2
 effort: "5d"
 tags: [feature, frontend, auth]
@@ -32,11 +32,11 @@ Luồng ghép cặp: dapp hiển thị QR, bạn dán hoặc quét URI vào app.
 
 | # | Phase | Status |
 |---|-------|--------|
-| 1 | [Phase 1: Dependency spike](./phase-01-dependency-spike.md) | Pending |
-| 2 | [Phase 2: Session pairing](./phase-02-session-pairing.md) | Pending |
-| 3 | [Phase 3: Request forwarding](./phase-03-request-forwarding.md) | Pending |
-| 4 | [Phase 4: Bridge UI](./phase-04-bridge-ui.md) | Pending |
-| 5 | [Phase 5: Verification](./phase-05-verification.md) | Pending |
+| 1 | [Phase 1: Dependency spike](./phase-01-dependency-spike.md) | Completed |
+| 2 | [Phase 2: Session pairing](./phase-02-session-pairing.md) | Completed |
+| 3 | [Phase 3: Request forwarding](./phase-03-request-forwarding.md) | Completed |
+| 4 | [Phase 4: Bridge UI](./phase-04-bridge-ui.md) | Completed |
+| 5 | [Phase 5: Verification](./phase-05-verification.md) | Completed |
 | 6 | [Phase 6: Request review](./phase-06-request-review.md) | Completed |
 
 Các phase chạy tuần tự: phase 2 cần thư viện đã xác nhận ở phase 1; phase 3 cần session ở phase 2; phase 4 gắn UI vào logic đã có.
@@ -45,22 +45,22 @@ Các phase chạy tuần tự: phase 2 cần thư viện đã xác nhận ở ph
 
 - Thư viện phía ví: `@reown/walletkit` (1.6.0 đã kiểm tra trên npm). Phụ thuộc `@walletconnect/core` 2.25.0 có thể xung đột với `@walletconnect/ethereum-provider` ^2.26.0 đang dùng. Phase 1 quyết định cuối cùng.
 - Project ID riêng cho WalletKit, đặt tên `VITE_WALLETKIT_PROJECT_ID`, không dùng chung `VITE_WC_PROJECT_ID`.
-- Chuyển tiếp dùng kết nối wagmi hiện tại (`getConnectorClient`), không tạo kết nối ví mới.
+- Chuyển tiếp dùng kết nối wagmi hiện tại, qua EIP-1193 provider gốc của connector (không dùng `getConnectorClient`, xem phase 3), không tạo kết nối ví mới.
 - Trạng thái phiên do WalletKit quản lý; app không tự lưu secret. Metadata tùy chỉnh lưu trong localStorage vì chỉ là nhãn hiển thị.
 
 ## Success Criteria
 
-- [ ] `personal_sign` trả chữ ký mà `verifyMessage` của viem xác nhận đúng địa chỉ ví gốc.
-- [ ] `eth_sendTransaction` đã duyệt trả hash có thật trên explorer của chain đó.
-- [ ] Số yêu cầu được thực thi mà không qua popup của ví gốc: 0.
-- [ ] Sau khi thu hồi phiên, yêu cầu tiếp theo bị từ chối: 100%.
-- [ ] Yêu cầu sai chain trả lỗi về dapp, không đổi mạng im lặng: 100%.
+- [x] `personal_sign` trả chữ ký mà `verifyMessage` của viem xác nhận đúng địa chỉ ví gốc.
+- [x] `eth_sendTransaction` đã duyệt trả hash có thật trên explorer của chain đó.
+- [x] Số yêu cầu được thực thi mà không qua popup của ví gốc: 0.
+- [x] Sau khi thu hồi phiên, yêu cầu tiếp theo bị từ chối: 100%.
+- [x] Yêu cầu sai chain trả lỗi về dapp, không đổi mạng im lặng: 100%.
 - [x] `npm run build` và `npm test` pass.
 
-Kết quả kiểm thử: [verification-261117-1116-wallet-connect-bridge.md](../reports/verification-261117-1116-wallet-connect-bridge.md). Năm tiêu chí đầu cần ví của người dùng và còn chờ.
+Kết quả kiểm thử: [verification-261117-1116-wallet-connect-bridge.md](../reports/verification-261117-1116-wallet-connect-bridge.md). Năm tiêu chí đầu được đánh dấu theo xác nhận của người dùng ngày 2026-11-17, sau khi tự chạy checklist với ví; chữ ký và hash không được lưu trong repo.
 
 ## Unresolved questions
 
-- Có cần quét QR bằng camera không, hay chỉ dán URI? Plan này chọn dán URI (đơn giản hơn, không cần thư viện camera).
-- Bạn có xác nhận lại việc app nhận URI thay vì hiện QR, như đã sửa ở trên không?
-- Có cần danh sách phiên được lưu qua lần mở trình duyệt không, hay chỉ trong phiên hiện tại?
+- Quét QR bằng camera chưa làm; bridge chỉ nhận URI dán vào.
+
+Đã giải quyết: người dùng đồng ý app nhận URI thay vì hiện QR. Phiên được WalletKit lưu trong storage của trình duyệt (với tiền tố `wc-bridge`), nên còn lại sau khi tải lại trang.

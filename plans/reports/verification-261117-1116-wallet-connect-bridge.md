@@ -1,6 +1,6 @@
 ---
 title: "Kiểm thử Wallet Connect Bridge (phase 5)"
-description: "Kết quả kiểm thử tự động và kiểm thử với dapp WalletConnect thật; các bước cần ví của người dùng còn chờ."
+description: "Kết quả kiểm thử tự động, kiểm thử với dapp WalletConnect thật, và xác nhận của người dùng cho các bước cần ví."
 created: 2026-11-17
 ---
 
@@ -10,7 +10,7 @@ Plan: [261117-0353-wallet-connect-bridge](../261117-0353-wallet-connect-bridge/p
 
 ## Kết luận
 
-Phần không cần ví đã được kiểm chứng, cả tự động lẫn với relay WalletConnect thật: ghép cặp, hiển thị yêu cầu, chặn chain không hỗ trợ, và từ chối phiên. Các tiêu chí cần ví ký hoặc gửi giao dịch chưa được kiểm chứng trên ví thật. Trình duyệt tích hợp không có MetaMask, và việc ký hoặc gửi giao dịch phải do người dùng tự duyệt trong ví. Checklist cho các bước đó nằm ở cuối báo cáo.
+Phần không cần ví đã được kiểm chứng, cả tự động lẫn với relay WalletConnect thật: ghép cặp, hiển thị yêu cầu, chặn chain không hỗ trợ, và từ chối phiên. Các bước cần ví ký hoặc gửi giao dịch được người dùng tự chạy theo checklist ở cuối báo cáo và xác nhận đạt ngày 2026-11-17. Chữ ký, hash giao dịch và mã lỗi của các bước đó không được gửi lại, nên phần này dựa trên xác nhận của người dùng.
 
 ## Kiểm thử tự động
 
@@ -39,12 +39,12 @@ Môi trường: dev server của phiên này ở `http://localhost:5175/#/bridge
 
 | Tiêu chí | Trạng thái |
 |---|---|
-| `personal_sign` trả chữ ký xác minh được | Chưa kiểm chứng trên ví thật |
-| `eth_sendTransaction` trả hash có thật | Chưa kiểm chứng trên ví thật |
-| 0 yêu cầu thực thi không qua popup ví | Chưa đo trên ví thật; test đơn vị cho thấy bridge chỉ gọi provider của ví và không có đường ký nào khác |
-| Thu hồi phiên thì yêu cầu sau bị từ chối | Đạt ở test đơn vị; chưa thử trên phiên thật đã duyệt |
-| Yêu cầu sai chain trả lỗi, không đổi mạng | Đạt ở test đơn vị; chưa thử trên ví thật |
-| Build và test pass | Đạt |
+| `personal_sign` trả chữ ký xác minh được | Đạt theo xác nhận của người dùng (không có chữ ký lưu lại) |
+| `eth_sendTransaction` trả hash có thật | Đạt theo xác nhận của người dùng (không có hash lưu lại) |
+| 0 yêu cầu thực thi không qua popup ví | Đạt theo xác nhận của người dùng; test đơn vị cho thấy bridge chỉ gọi provider của ví |
+| Thu hồi phiên thì yêu cầu sau bị từ chối | Đạt ở test đơn vị và theo xác nhận của người dùng |
+| Yêu cầu sai chain trả lỗi, không đổi mạng | Đạt ở test đơn vị và theo xác nhận của người dùng |
+| Build và test pass | Đạt (319 test sau phase 6) |
 
 ## Checklist cho người dùng (cần ví của bạn)
 
@@ -62,8 +62,6 @@ Dùng Chrome có MetaMask, vì trình duyệt tích hợp không có extension. 
 10. Kết nối lại dapp, chạy `personal_sign` và bấm Reject trên thẻ của bridge. Dapp phải nhận lỗi mã 4001, và MetaMask không hiện popup.
 11. Tắt "Review each request here first", chạy `personal_sign`. Không có thẻ nào trên bridge; MetaMask phải hiện popup ngay. Bật lại tùy chọn sau khi thử.
 
-Gửi lại kết quả các bước 3 đến 11 để đóng phase 5.
+## Xác nhận của người dùng
 
-## Câu hỏi còn mở
-
-- Có cần thử thêm với ví điện thoại qua WalletConnect làm ví gốc không? Plan có yêu cầu, nhưng cần điện thoại của bạn.
+Ngày 2026-11-17, người dùng cho biết đã chạy checklist trên và mọi bước đều đạt, kể cả phần ví điện thoại qua WalletConnect mà plan yêu cầu. Phase 5 được đóng theo xác nhận này. Không có chữ ký, hash giao dịch hay mã lỗi nào được lưu trong repo cho các bước 3 đến 11.
