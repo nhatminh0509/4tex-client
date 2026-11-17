@@ -103,28 +103,27 @@ describe('revert data', () => {
   const blockedAbi = parseAbi(['error Blocked(address user)'])
   const blocked = encodeErrorResult({ abi: blockedAbi, errorName: 'Blocked', args: [USER] })
 
-  it('reads the error mode and needs at least a selector', () => {
-    expect(parseManualInput({ mode: 'error', data: blocked, topics: '', eventData: '' }).input).toEqual({ kind: 'error', data: blocked })
-    expect(parseManualInput({ mode: 'error', data: '', topics: '', eventData: '' }).error).toMatch(/revert data/)
-    expect(parseManualInput({ mode: 'error', data: '0x12', topics: '', eventData: '' }).error).toMatch(/selector/)
+  it('reads revert data in the same input as calldata, and needs at least a selector', () => {
+    expect(parseManualInput({ mode: 'calldata', data: blocked, topics: '', eventData: '' }).input).toEqual({ kind: 'calldata', data: blocked })
+    expect(parseManualInput({ mode: 'calldata', data: '0x12', topics: '', eventData: '' }).error).toMatch(/selector/)
   })
 
   it('decodes a custom error with the ABI the user chose', async () => {
-    const decoded = await decodeManual({ kind: 'error', data: blocked }, { abi: blockedAbi, abiName: 'Hook', chainId: BASE, lookup: noLookup })
+    const decoded = await decodeManual({ kind: 'calldata', data: blocked }, { abi: blockedAbi, abiName: 'Hook', chainId: BASE, lookup: noLookup })
     expect(decoded).toMatchObject({ name: 'Blocked', signature: 'Blocked(address)', source: 'user', abiName: 'Hook' })
     expect(decoded?.params[0].value).toBe(USER)
   })
 
   it('decodes Error(string) without any ABI', async () => {
     const data = encodeErrorResult({ abi: parseAbi(['error Error(string)']), errorName: 'Error', args: ['STF'] })
-    const decoded = await decodeManual({ kind: 'error', data }, { chainId: BASE, lookup: noLookup })
+    const decoded = await decodeManual({ kind: 'calldata', data }, { chainId: BASE, lookup: noLookup })
     expect(decoded).toMatchObject({ name: 'Error', source: 'built-in' })
     expect(decoded?.params[0].value).toBe('STF')
   })
 
   it('names an unknown error from the signature lookup, marked as guessed', async () => {
     const lookup = async () => new Map([[blocked.slice(0, 10).toLowerCase() as Hex, ['Blocked(address)']]])
-    const decoded = await decodeManual({ kind: 'error', data: blocked }, { chainId: BASE, lookup })
+    const decoded = await decodeManual({ kind: 'calldata', data: blocked }, { chainId: BASE, lookup })
     expect(decoded).toMatchObject({ name: 'Blocked', source: 'guessed' })
   })
 })

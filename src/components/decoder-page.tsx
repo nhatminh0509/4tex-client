@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { Abi, Address, Hex } from 'viem'
 import { useAbiStoreVersion, listAbis } from '../lib/abi-store'
-import { decodeManual, parseAbiInput, parseManualInput, selectorKeyOf, type ManualInputFields } from '../explorer/manual-decode'
+import { decodeManual, parseAbiInput, parseManualInput, selectorKeyOf, type ManualInput, type ManualInputFields } from '../explorer/manual-decode'
 import type { Decoded } from '../explorer/decode'
 import { ParamTable, SourceBadge } from './tx-view/value-view'
 import { NestedDecodeProvider } from './tx-view/nested-context'
@@ -41,14 +41,16 @@ export function DecoderPage({ chainId }: { chainId: number }) {
   const abiName = pasted.abi ? undefined : pickedRecord?.name
   const extra = useMemo(() => (abi ? { abi, name: abiName } : undefined), [abi, abiName])
 
+  // Decoding runs only when Decode is pressed, with the input and ABI as they were at that moment.
+  const [request, setRequest] = useState<{ input: ManualInput; abi?: Abi; abiName?: string }>()
   const [outcome, setOutcome] = useState<Outcome>({ status: 'idle' })
   useEffect(() => {
-    if (!parsed.input || pasted.error) { setOutcome({ status: 'idle' }); return }
-    const input = parsed.input
+    if (!request) return
+    const { input, abi: requestAbi, abiName: requestAbiName } = request
     const controller = new AbortController()
     setOutcome({ status: 'loading' })
     const key = selectorKeyOf(input)
-    decodeManual(input, { abi, abiName, chainId, signal: controller.signal })
+    decodeManual(input, { abi: requestAbi, abiName: requestAbiName, chainId, signal: controller.signal })
       .then((decoded) => {
         if (controller.signal.aborted) return
         setOutcome(decoded ? { status: 'decoded', decoded } : { status: 'unknown', key })
@@ -57,7 +59,13 @@ export function DecoderPage({ chainId }: { chainId: number }) {
         if (!controller.signal.aborted) setOutcome({ status: 'unknown', key })
       })
     return () => controller.abort()
-  }, [parsed.input, abi, abiName, chainId, pasted.error]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [request, chainId])
+
+  const canDecode = Boolean(parsed.input) && !pasted.error
+  const decode = () => {
+    if (!parsed.input || pasted.error) return
+    setRequest({ input: parsed.input, abi, abiName })
+  }
 
   const inputError = typed ? parsed.error : undefined
 
@@ -65,22 +73,21 @@ export function DecoderPage({ chainId }: { chainId: number }) {
     <NestedDecodeProvider chainId={chainId} contracts={NO_CONTRACTS} extra={extra} manual>
       <div className="intro">
         <h1>Decode calldata or an event</h1>
-        <p className="muted">Paste a transaction's input, an event's topics and data, or the revert data of a failed call. The ABI is optional: without one, saved ABIs, common ABIs and public signature databases are tried.</p>
+        <p className="muted">Paste a transaction's input, the revert data of a failed call, or an event's topics and data. The ABI is optional: without one, saved ABIs, common ABIs and public signature databases are tried.</p>
       </div>
 
       <section className="card card-raised stack" aria-label="Data to decode">
         <div className="segmented segmented-sm" role="group" aria-label="What to decode" style={{ alignSelf: 'flex-start' }}>
-          <button type="button" aria-pressed={mode === 'calldata'} onClick={() => setMode('calldata')}>Transaction input</button>
+          <button type="button" aria-pressed={mode === 'calldata'} onClick={() => setMode('calldata')}>Input or revert data</button>
           <button type="button" aria-pressed={mode === 'event'} onClick={() => setMode('event')}>Event log</button>
-          <button type="button" aria-pressed={mode === 'error'} onClick={() => setMode('error')}>Revert data</button>
         </div>
 
         {mode !== 'event' ? (
           <div className="field">
-            <label className="field-label" htmlFor={`${uid}-data`}>{mode === 'error' ? 'Revert data (the error selector and its arguments)' : 'Input (calldata)'}</label>
+            <label className="field-label" htmlFor={`${uid}-data`}>Input (calldata) or revert data</label>
             <textarea
               id={`${uid}-data`} className="input mono" rows={4} spellCheck={false} autoComplete="off" value={data}
-              placeholder={mode === 'error' ? '0x08c379a0…' : '0xa9059cbb000000000000000000000000…'} onChange={(e) => setData(e.target.value)}
+              placeholder="0xa9059cbb000000000000000000000000…" onChange={(e) => setData(e.target.value)}
               aria-invalid={Boolean(inputError)}
             />
           </div>
@@ -120,6 +127,9 @@ export function DecoderPage({ chainId }: { chainId: number }) {
           />
           {pasted.error ? <span className="field-error">{pasted.error}</span> : abiText.trim() && <span className="subtle">The pasted ABI is used instead of the selection above.</span>}
         </div>
+        <div className="cluster" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-accent" onClick={decode} disabled={!canDecode}>Decode</button>
+        </div>
       </section>
 
       <Result mode={mode} input={parsed.input} inputError={inputError} outcome={outcome} />
@@ -134,8 +144,8 @@ function Result({ mode, input, inputError, outcome }: {
   outcome: Outcome
 }) {
   if (inputError) return <div className="card muted" role="alert"><span className="field-error">{inputError}</span></div>
-  if (!input) return null
-  if (outcome.status === 'loading' || outcome.status === 'idle') {
+  if (!input || outcome.status === 'idle') return null
+  if (outcome.status === 'loading') {
     return <div className="card card-raised muted cluster" role="status"><span className="spinner" aria-hidden /> Decoding</div>
   }
   if (outcome.status === 'unknown') {
@@ -154,7 +164,7 @@ function Result({ mode, input, inputError, outcome }: {
         <div className="cluster" style={{ minWidth: 0 }}>
           <span className="card-title mono break">{decoded.name}</span>
           <SourceBadge source={decoded.source} name={decoded.abiName} />
-          <span className="tag mono" title={mode === 'event' ? 'Event topic0' : mode === 'error' ? 'Error selector' : 'Function selector'}>{decoded.selector.slice(0, 10)}</span>
+          <span className="tag mono" title={mode === 'event' ? 'Event topic0' : 'Function or error selector'}>{decoded.selector.slice(0, 10)}</span>
         </div>
         <CopyButton value={decoded.signature} label="Copy the signature" />
       </div>
