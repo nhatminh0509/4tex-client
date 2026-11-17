@@ -1,9 +1,8 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { formatEther, formatGwei, formatUnits, getAddress, isAddressEqual, size, sliceHex, type Address, type Hex } from 'viem'
 import { getV4Chain } from '../../v4/chains'
 import { formatFrame, type RevertFrame } from '../../v4/errors'
-import { navigate } from '../../lib/hash-route'
-import { confirmationsOf, parseTxHash } from '../../explorer/load-tx'
+import { confirmationsOf } from '../../explorer/load-tx'
 import type { RouterCommand } from '../../router/decode-commands'
 import type { ResolvedAbi } from '../../explorer/resolve-abi'
 import type { DecodedFrame } from '../../explorer/trace'
@@ -21,35 +20,17 @@ import { siblingHints } from '../../explorer/nested'
 import { lowerAddress } from '../../lib/address-case'
 import { clearPageTags } from '../../lib/address-book'
 import { PageTagsContext } from '../address-tag-editor'
+import { ExplorerSearch } from '../explorer-search'
 
 type Tab = 'overview' | 'flow' | 'logs' | 'trace' | 'abi'
 
 export function TxView({ chainId, hash }: { chainId: number; hash?: Hex }) {
-  const [text, setText] = useState(hash ?? '')
-  const [touched, setTouched] = useState(false)
-  useEffect(() => { setText(hash ?? ''); setTouched(false) }, [hash])
-  const parsed = parseTxHash(text)
   const v4 = getV4Chain(chainId)
   const details = useTxDetails(chainId, hash)
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    setTouched(true)
-    if (parsed) navigate({ view: 'tx', hash: parsed, chainId })
-  }
-
   return (
     <>
-      <form className="tx-search-bar" onSubmit={submit} role="search">
-        <label className="sr-only" htmlFor="txhash">Transaction hash on {v4.chain.name}</label>
-        <input
-          id="txhash" className="input mono" spellCheck={false} autoComplete="off"
-          placeholder={`Search by transaction hash on ${v4.chain.name}`}
-          value={text} onChange={(e) => setText(e.target.value)} aria-invalid={touched && !parsed}
-        />
-        <button className="btn btn-accent" type="submit">View</button>
-      </form>
-      {touched && !parsed && <span className="field-error">Enter a 32-byte transaction hash (0x followed by 64 hex characters).</span>}
+      <ExplorerSearch chainId={chainId} initial={hash} />
       <div className="tx-page-head">
         <h1>Transaction Details</h1>
         <span className="tag">{v4.chain.name}</span>

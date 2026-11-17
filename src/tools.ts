@@ -17,12 +17,16 @@ export const ROLES: readonly { id: Role; heading: string }[] = [
  * is: a `Route` variant in `lib/hash-route.ts`, an entry here, and the page for it in `App.tsx`.
  */
 export type Tool = {
-  /** The route that opens it; also tells which menu entry is current. */
+  /** The route that opens it; also tells which menu entry is current, and keys the tool's usage count. */
   view: Route['view']
+  /** Other routes that are pages of the same tool (the explorer's address page, say). */
+  views?: readonly Route['view'][]
   /** The menu entry. */
   label: string
   /** What the tool is for, shown as the entry's tooltip and in the browser tab title. */
   title: string
+  /** A browser tab title for one of its pages, when the page says more than the tool's title. */
+  pageTitles?: Partial<Record<Route['view'], string>>
   /** Where the entry links to; the selected network is passed for tools that depend on it. */
   href: (chainId: number) => string
   /** The roles the tool is grouped under on the home page. Settings pages have none. */
@@ -32,7 +36,15 @@ export type Tool = {
 /** The features, in the header menu. */
 export const TOOLS: readonly Tool[] = [
   { view: 'swap', label: 'Swap', title: 'Swap on one pool', href: () => routeHref({ view: 'swap' }), roles: ['trader'] },
-  { view: 'tx', label: 'Transaction', title: 'View a transaction', href: (chainId) => routeHref({ view: 'tx', chainId }), roles: ['developer'] },
+  {
+    view: 'tx',
+    views: ['address'],
+    label: 'Explorer',
+    title: 'Explore transactions, addresses and contracts',
+    pageTitles: { tx: 'Transaction', address: 'Address' },
+    href: (chainId) => routeHref({ view: 'tx', chainId }),
+    roles: ['developer'],
+  },
   { view: 'decode', label: 'Decoder', title: 'Decode calldata or an event', href: () => routeHref({ view: 'decode' }), roles: ['developer'] },
   { view: 'bridge', label: 'Bridge', title: 'Wallet Connect Bridge', href: () => routeHref({ view: 'bridge' }), roles: ['developer'] },
 ]
@@ -47,8 +59,12 @@ export const SETTINGS_PAGES: readonly Tool[] = [
 /** Every tool and settings page, used for page titles. */
 export const ALL_TOOLS: readonly Tool[] = [...TOOLS, ...SETTINGS_PAGES]
 
-/** The browser tab title for a page, e.g. "View a transaction · 4tex". */
+/** The tool or settings page a route belongs to. */
+export const toolOf = (view: Route['view']): Tool | undefined =>
+  ALL_TOOLS.find((t) => t.view === view || t.views?.includes(view))
+
+/** The browser tab title for a page, e.g. "Transaction · 4tex". */
 export const pageTitle = (view: Route['view']) => {
-  const tool = ALL_TOOLS.find((t) => t.view === view)
-  return tool ? `${tool.title} · ${APP_NAME}` : APP_NAME
+  const tool = toolOf(view)
+  return tool ? `${tool.pageTitles?.[view] ?? tool.title} · ${APP_NAME}` : APP_NAME
 }

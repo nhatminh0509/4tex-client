@@ -1,5 +1,5 @@
 import { useHashRoute } from '../lib/hash-route'
-import { APP_NAME, TOOLS } from '../tools'
+import { APP_NAME, TOOLS, toolOf } from '../tools'
 import { WalletControls } from './wallet-bar'
 
 /** The header: the project's name, the menu of tools, and the network and wallet controls. */
@@ -13,7 +13,7 @@ export function AppHeader({ chainId, onChainChange, onConnect }: { chainId: numb
       </a>
       <nav className="main-nav" aria-label="Tools">
         {TOOLS.map((tool) => (
-          <a key={tool.view} href={tool.href(chainId)} title={tool.title} aria-current={route.view === tool.view ? 'page' : undefined}>{tool.label}</a>
+          <a key={tool.view} href={tool.href(chainId)} title={tool.title} aria-current={toolOf(route.view) === tool ? 'page' : undefined}>{tool.label}</a>
         ))}
       </nav>
       <WalletControls chainId={chainId} onChainChange={onChainChange} onConnect={onConnect} />

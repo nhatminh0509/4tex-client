@@ -30,7 +30,8 @@ const shortMessage = (e: unknown) => {
   return text.split('\n')[0]
 }
 
-export async function simulateTransaction(client: SimClient, from: Address, tx: DappTransaction): Promise<SimulationOutcome> {
+/** Runs `tx` as an eth_call on the latest state, from `from` when given (a plain read needs no sender). */
+export async function simulateTransaction(client: SimClient, from: Address | undefined, tx: DappTransaction): Promise<SimulationOutcome> {
   const to = typeof tx.to === 'string' && isAddress(tx.to) ? tx.to : undefined
   const rawData = typeof tx.data === 'string' ? tx.data : tx.input
   const data = typeof rawData === 'string' && isHex(rawData) ? rawData : undefined

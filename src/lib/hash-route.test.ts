@@ -35,6 +35,22 @@ describe('decode route', () => {
   })
 })
 
+describe('address route', () => {
+  const ADDRESS = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238'
+  it('opens an address on a known chain, in any letter case', () => {
+    expect(parseRoute(`#/address/${ADDRESS.toLowerCase()}?chain=11155111`)).toEqual({ view: 'address', address: ADDRESS, chainId: 11155111 })
+    expect(parseRoute('#/address')).toEqual({ view: 'address', address: undefined, chainId: undefined })
+    expect(parseRoute('#/address/0x1234?chain=999999')).toEqual({ view: 'address', address: undefined, chainId: undefined })
+  })
+
+  it('round-trips', () => {
+    const r = { view: 'address', address: ADDRESS, chainId: 8453 } as const
+    expect(routeHref(r)).toBe(`#/address/${ADDRESS.toLowerCase()}?chain=8453`)
+    expect(parseRoute(routeHref(r))).toEqual(r)
+    expect(routeHref({ view: 'address' })).toBe('#/address')
+  })
+})
+
 describe('bridge route', () => {
   it('opens the Wallet Connect bridge', () => {
     expect(parseRoute('#/bridge')).toEqual({ view: 'bridge' })

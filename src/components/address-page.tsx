@@ -1,0 +1,192 @@
+import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { usePublicClient } from 'wagmi'
+import { formatEther, type Address } from 'viem'
+import { resolveAbi } from '../explorer/resolve-abi'
+import { codeKind } from '../explorer/delegation'
+import { contractFunctions } from '../explorer/contract-call'
+import { useAbiFingerprint } from '../lib/abi-store'
+import { useAddressTag } from '../lib/address-book'
+import { addressHref } from '../lib/hash-route'
+import { lowerAddress } from '../lib/address-case'
+import { useContractName } from '../hooks/use-contract-name'
+import { getV4Chain } from '../v4/chains'
+import { AbiInput } from './abi-assign'
+import { ExplorerSearch } from './explorer-search'
+import { FunctionList, type FunctionMode } from './contract-functions'
+import { NestedDecodeProvider } from './tx-view/nested-context'
+import { AddressText, SourceBadge } from './tx-view/value-view'
+
+// The explorer's address page: what an address is (account, contract, proxy, delegated account), its balance and
+// nonce, and for a contract its functions to read, write and simulate.
+
+const NO_CONTRACTS = {}
+
+/** The contract an account delegates to (EIP-7702), named the way contracts are named everywhere in the app. */
+function DelegateLink({ delegate, chainId }: { delegate: Address; chainId: number }) {
+  const { label } = useContractName(delegate, { chainId })
+  return (
+    <span className="stack" style={{ gap: 0, alignItems: 'flex-end' }}>
+      <a href={addressHref(delegate, chainId)}>{label ?? <span className="mono">{lowerAddress(delegate)}</span>}</a>
+      {label && <span className="mono subtle">{lowerAddress(delegate)}</span>}
+    </span>
+  )
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="row-kv">
+      <span>{label}</span>
+      <span>{children}</span>
+    </div>
+  )
+}
+
+function AddressBody({ chainId, address, onConnect }: { chainId: number; address: Address; onConnect: () => void }) {
+  const client = usePublicClient({ chainId })
+  const chain = getV4Chain(chainId).chain
+  const explorer = chain.blockExplorers?.default.url
+  const abiVersion = useAbiFingerprint()
+  const [tab, setTab] = useState<FunctionMode>('read')
+
+  const info = useQuery({
+    queryKey: ['address-info', chainId, address],
+    enabled: Boolean(client),
+    queryFn: async () => {
+      const [balance, nonce, code] = await Promise.all([
+        client!.getBalance({ address }),
+        client!.getTransactionCount({ address }),
+        client!.getCode({ address }),
+      ])
+      return { balance, nonce, code: codeKind(code) }
+    },
+  })
+  const code = info.data?.code
+  const isContract = code?.kind === 'contract'
+  const delegate = code?.kind === 'delegated' ? code.delegate : undefined
+  // A delegated account runs its delegate's code, so its functions are the delegate's, called on the account.
+  const abiAddress = isContract ? address : delegate
+
+  const abi = useQuery({
+    queryKey: ['address-abi', chainId, abiAddress, abiVersion],
+    enabled: Boolean(client && abiAddress),
+    queryFn: ({ signal }) => resolveAbi({ client: client! }, chainId, abiAddress!, { signal }),
+  })
+  const fns = useMemo(() => contractFunctions(abi.data?.abi), [abi.data?.abi])
+  // The same names as everywhere else in the app: a Uniswap contract this app knows, a name an explorer gave, or a
+  // token's own name; then what the ABI lookup learned. Your own label from the address book comes on top.
+  // An account, delegated or not, has no contract or token name of its own, so it is not looked up.
+  const known = useContractName(address, { chainId, lookup: isContract })
+  const name = isContract ? known.label ?? abi.data?.name ?? abi.data?.implementationName : undefined
+  const tag = useAddressTag(address, chainId)
+
+  return (
+    <>
+      <section className="card card-raised stack" aria-label="Overview">
+        <div className="stack" style={{ gap: 'var(--space-1)', minWidth: 0 }}>
+          <span style={{ fontSize: 'var(--text-md)' }}>
+            <AddressText address={address} explorer={explorer} name={name} />
+          </span>
+          {(tag?.label || name) && <span className="mono subtle break">{lowerAddress(address)}</span>}
+        </div>
+        {info.isPending && <div className="muted cluster" role="status"><span className="spinner" aria-hidden /> Reading the address</div>}
+        {info.error && <div className="notice notice-danger">Could not read the address: {(info.error as Error).message.split('\n')[0]}</div>}
+        {info.data && (
+          <div className="rows">
+            <Row label="Type">
+              {info.data.code.kind === 'delegated' ? 'Account with delegated code (EIP-7702)'
+                : info.data.code.kind === 'account' ? 'Account (no code)'
+                : abi.data?.implementation ? 'Proxy contract'
+                : `Contract (${info.data.code.size.toLocaleString('en-US')} bytes)`}
+            </Row>
+            {tag?.label && <Row label="Your label">{tag.label}</Row>}
+            {name && <Row label="Name"><span title={known.title}>{name}</span></Row>}
+            {!isContract && (
+              <Row label="EIP-7702">
+                {delegate ? (
+                  <span className="cluster" style={{ justifyContent: 'flex-end', alignItems: 'flex-start' }}>
+                    <span className="tag tag-accent">Delegated to</span>
+                    <DelegateLink delegate={delegate} chainId={chainId} />
+                  </span>
+                ) : <span className="subtle">Not delegated</span>}
+              </Row>
+            )}
+            {isContract && abi.data?.implementation && (
+              <Row label="Implementation">
+                <a className="mono" href={addressHref(abi.data.implementation, chainId)}>{lowerAddress(abi.data.implementation)}</a>
+              </Row>
+            )}
+            <Row label="Balance"><span className="num">{formatEther(info.data.balance)} {chain.nativeCurrency.symbol}</span></Row>
+            <Row label="Nonce"><span className="num">{info.data.nonce.toLocaleString('en-US')}</span></Row>
+            {abiAddress && (
+              <Row label={delegate ? "Delegate's ABI" : 'ABI'}>
+                <span className="cluster" style={{ justifyContent: 'flex-end' }}>
+                  {abi.isPending ? <span className="spinner" aria-label="Looking for the ABI" />
+                    : abi.data?.abi ? <SourceBadge source={abi.data.source} name={abi.data.abiName} />
+                    : <span className="subtle">none found</span>}
+                </span>
+              </Row>
+            )}
+          </div>
+        )}
+        {abiAddress && !abi.isPending && (
+          <div className="cluster" style={{ justifyContent: 'flex-end' }}>
+            {/* A delegate's ABI is the delegate contract's own, so it is aliased to the delegate. */}
+            <AbiInput chainId={chainId} address={abiAddress} missing={!abi.data?.abi} />
+          </div>
+        )}
+      </section>
+
+      {abiAddress && abi.data?.abi && (
+        <section className="card stack" aria-label="Contract functions">
+          <div className="segmented segmented-sm" role="group" aria-label="Contract functions" style={{ alignSelf: 'flex-start' }}>
+            <button type="button" aria-pressed={tab === 'read'} onClick={() => setTab('read')}>Read ({fns.read.length})</button>
+            <button type="button" aria-pressed={tab === 'write'} onClick={() => setTab('write')}>Write ({fns.write.length})</button>
+            <button type="button" aria-pressed={tab === 'simulate'} onClick={() => setTab('simulate')}>Simulate ({fns.write.length})</button>
+          </div>
+          {delegate && (
+            <div className="notice notice-info">
+              These are the delegate contract's functions, called on this account: they run on the account's own storage
+              and balance. Most delegates only accept calls from the account itself, so Simulate starts from it, and a
+              write from your wallet works only if the delegate lets your wallet call it.
+            </div>
+          )}
+          <p className="subtle" style={{ margin: 0 }}>
+            {tab === 'read' && 'Calls on the latest state. Functions without arguments show their value when opened.'}
+            {tab === 'write' && 'Sends a transaction from your connected wallet, which asks you to approve it.'}
+            {tab === 'simulate' && 'Runs a write as an eth_call from any address, without sending it: shows the result, the gas, or why it would revert.'}
+          </p>
+          <NestedDecodeProvider chainId={chainId} contracts={NO_CONTRACTS}>
+            <FunctionList
+              key={tab}
+              fns={tab === 'read' ? fns.read : fns.write}
+              mode={tab}
+              chainId={chainId}
+              address={address}
+              explorer={explorer}
+              onConnect={onConnect}
+              defaultFrom={delegate ? address : undefined}
+            />
+          </NestedDecodeProvider>
+        </section>
+      )}
+    </>
+  )
+}
+
+/** The explorer's address page: the shared search box, then the address, or a prompt when none is given. */
+export function AddressPage({ chainId, address, onConnect }: { chainId: number; address?: Address; onConnect: () => void }) {
+  const chain = getV4Chain(chainId).chain
+  return (
+    <>
+      <ExplorerSearch chainId={chainId} initial={address ? lowerAddress(address) : undefined} />
+      <div className="tx-page-head">
+        <h1>Address</h1>
+        <span className="tag">{chain.name}</span>
+      </div>
+      {address
+        ? <AddressBody key={`${chainId}:${address}`} chainId={chainId} address={address} onConnect={onConnect} />
+        : <p className="muted" style={{ margin: 0 }}>Paste an address or a transaction hash above.</p>}
+    </>
+  )
+}

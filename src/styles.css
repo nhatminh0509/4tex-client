@@ -583,3 +583,14 @@ details:not([open]).tuple-fold > .tuple-fold-head::before { content: '▸'; }
 .addr:hover .addr-tag-btn, .addr:focus-within .addr-tag-btn, .addr-tag-btn:focus-visible { opacity: 1; }
 @media (hover: none) { .addr-tag-btn { opacity: 1; } }
 .book-dot { width: 14px; height: 14px; flex: none; border-radius: 50%; background: repeating-linear-gradient(45deg, var(--surface) 0 3px, var(--surface-sunken) 3px 6px); box-shadow: 0 0 0 1px var(--border-strong); }
+
+/* Contract functions on the explorer's address page: one collapsible form per function. */
+.fn-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.fn-item + .fn-item { border-top: 1px solid var(--border); }
+.fn-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); cursor: pointer; list-style: none; min-width: 0; }
+.fn-head::-webkit-details-marker { display: none; }
+.fn-head::before { content: '▸'; color: var(--text-muted); }
+.fn-item[open] > .fn-head::before { content: '▾'; }
+.fn-head:hover { background: var(--surface-hover); }
+.fn-form { padding: 0 var(--space-3) var(--space-3); }
+.fn-result { padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-sunken); }
