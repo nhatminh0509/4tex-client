@@ -10,7 +10,6 @@ Small web utilities for testing Uniswap, in one app. The header shows the projec
 | Wallet Connect Bridge | `Bridge` (`#/bridge`) | Act as a WalletConnect wallet for another dapp: paste its `wc:` link, approve the session, and every request is forwarded to the wallet connected here, which asks you to approve it. Or impersonate any address on the network selected in the header, like impersonator.xyz: the dapp sees that address, its transactions are simulated with `eth_call` (outcome, gas and decoded revert shown on the page) and never sent, and signature requests are shown and refused. Holds no key. Needs `VITE_WALLETKIT_PROJECT_ID`. |
 | ABI library | `ABIs` (`#/abis`) | The ABIs saved in this browser and the contracts that use them (see "ABI library"). |
 | Address book | `Address book` (`#/addresses`) | Every address you labelled or highlighted: add, edit, delete, search (see "Address labels and colors"). |
-| API test | `API test` (`#/api`) | Send requests to an API imported from a Swagger or OpenAPI link, like Postman (see "API test"). |
 
 Adding a tool takes three steps: a variant in the `Route` type and its parser in [src/lib/hash-route.ts](src/lib/hash-route.ts), an entry in the `TOOLS` list in [src/tools.ts](src/tools.ts) (the header menu and the browser tab title are built from it), and the page itself in [src/App.tsx](src/App.tsx). The project's name is `APP_NAME` in the same file.
 
@@ -19,14 +18,6 @@ Adding a tool takes three steps: a variant in the `Route` type and its parser in
 The Swap tool tests Uniswap pools: connect MetaMask or WalletConnect, paste one exact pool (a v4 PoolId or a v2/v3 pool address, or enter a v4 PoolKey), see its state, and swap into that pool through the Universal Router. v4 swaps can carry your own hookData. Results show the decoded `Swap` event, your balance changes, and decoded reverts (including errors raised inside a hook).
 
 It routes nothing: the swap always goes to the pool you selected.
-
-## API test
-
-The API test tool (`#/api`) works like a small Postman. Paste an OpenAPI 3.x or Swagger 2.0 link (JSON or YAML) and it becomes a collection of requests, with an environment that holds `baseUrl`. Each request has params, headers, a body, checks on the status, a JSON field or the time, and extractions that copy a JSON value into the active environment (for example a login token for the next request). Collections, environments and history are kept in this browser; the Export and Import file buttons move collections and environments between browsers.
-
-Requests to other origins need the API to allow CORS. In `npm run dev` they go through a local proxy at `/__api-proxy`, which forwards only http and https URLs, refuses calls from other sites, and does not forward your cookies. A production build has no proxy, so a request the browser blocks shows an error that names this.
-
-Drag-and-drop steps that chain requests into a flow are planned for a later phase.
 
 ## Setup
 
