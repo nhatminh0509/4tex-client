@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useAccount, useConnect, useDisconnect, useSwitchChain } from 'wagmi'
-import { V4_CHAINS } from '../v4/chains'
 import { wcProjectId } from '../wagmi'
 import { lowerAddress } from '../lib/address-case'
 import { CopyButton, Icon, Modal, shortHex, useDismissable } from './ui'
 import { SettingsMenu } from './settings-menu'
+import { ChainSelect } from './chain-select'
 
 export function useConnectModal() {
   const [open, setOpen] = useState(false)
@@ -37,7 +37,7 @@ export function ConnectModal({ chainId, onClose }: { chainId: number; onClose: (
 export function WalletControls({ chainId, onChainChange, onConnect }: { chainId: number; onChainChange: (id: number) => void; onConnect: () => void }) {
   const { address, isConnected, chainId: walletChainId } = useAccount()
   const { disconnect } = useDisconnect()
-  const { switchChain, error: switchError } = useSwitchChain()
+  const { switchChain, error: switchError, isPending: switching } = useSwitchChain()
   const menu = useDismissable<HTMLDivElement>()
 
   const selectChain = (id: number) => {
@@ -47,17 +47,15 @@ export function WalletControls({ chainId, onChainChange, onConnect }: { chainId:
 
   return (
     <div className="topbar-actions">
-        <label className="sr-only" htmlFor="chain">Network</label>
-        <select id="chain" className="input chain-select" value={chainId} onChange={(e) => selectChain(Number(e.target.value))}>
-          {V4_CHAINS.map(({ chain }) => <option key={chain.id} value={chain.id}>{chain.name}</option>)}
-        </select>
+        <ChainSelect chainId={chainId} onChange={selectChain} />
         <SettingsMenu chainId={chainId} />
         {isConnected && address ? (
           <div className="popover-anchor" ref={menu.ref}>
             <button className="btn btn-outline" aria-expanded={menu.open} onClick={() => menu.setOpen(!menu.open)}>
-              {walletChainId !== chainId && <span className="tag tag-danger">Wrong network</span>}
               <span className="num">{shortHex(lowerAddress(address))}</span>
             </button>
+            {/* Hidden while the wallet is being switched to this network: the app changes first, the wallet a moment later. */}
+            {walletChainId !== chainId && !switching && <span className="tag tag-danger wrong-network-badge">Wrong network</span>}
             {menu.open && (
               <div className="popover" role="menu">
                 <div className="popover-address">

@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { Abi, Address, Hex } from 'viem'
 import { useAbiStoreVersion, listAbis } from '../lib/abi-store'
-import { decodeManual, parseAbiInput, parseManualInput, type ManualInputFields } from '../explorer/manual-decode'
+import { decodeManual, parseAbiInput, parseManualInput, selectorKeyOf, type ManualInputFields } from '../explorer/manual-decode'
 import type { Decoded } from '../explorer/decode'
 import { ParamTable, SourceBadge } from './tx-view/value-view'
 import { NestedDecodeProvider } from './tx-view/nested-context'
@@ -47,7 +47,7 @@ export function DecoderPage({ chainId }: { chainId: number }) {
     const input = parsed.input
     const controller = new AbortController()
     setOutcome({ status: 'loading' })
-    const key: Hex = input.kind === 'calldata' ? input.data.slice(0, 10) as Hex : input.topics[0]
+    const key = selectorKeyOf(input)
     decodeManual(input, { abi, abiName, chainId, signal: controller.signal })
       .then((decoded) => {
         if (controller.signal.aborted) return
@@ -65,21 +65,22 @@ export function DecoderPage({ chainId }: { chainId: number }) {
     <NestedDecodeProvider chainId={chainId} contracts={NO_CONTRACTS} extra={extra} manual>
       <div className="intro">
         <h1>Decode calldata or an event</h1>
-        <p className="muted">Paste a transaction's input or an event's topics and data. The ABI is optional: without one, saved ABIs, common ABIs and public signature databases are tried.</p>
+        <p className="muted">Paste a transaction's input, an event's topics and data, or the revert data of a failed call. The ABI is optional: without one, saved ABIs, common ABIs and public signature databases are tried.</p>
       </div>
 
       <section className="card card-raised stack" aria-label="Data to decode">
         <div className="segmented segmented-sm" role="group" aria-label="What to decode" style={{ alignSelf: 'flex-start' }}>
           <button type="button" aria-pressed={mode === 'calldata'} onClick={() => setMode('calldata')}>Transaction input</button>
           <button type="button" aria-pressed={mode === 'event'} onClick={() => setMode('event')}>Event log</button>
+          <button type="button" aria-pressed={mode === 'error'} onClick={() => setMode('error')}>Revert data</button>
         </div>
 
-        {mode === 'calldata' ? (
+        {mode !== 'event' ? (
           <div className="field">
-            <label className="field-label" htmlFor={`${uid}-data`}>Input (calldata)</label>
+            <label className="field-label" htmlFor={`${uid}-data`}>{mode === 'error' ? 'Revert data (the error selector and its arguments)' : 'Input (calldata)'}</label>
             <textarea
               id={`${uid}-data`} className="input mono" rows={4} spellCheck={false} autoComplete="off" value={data}
-              placeholder="0xa9059cbb000000000000000000000000…" onChange={(e) => setData(e.target.value)}
+              placeholder={mode === 'error' ? '0x08c379a0…' : '0xa9059cbb000000000000000000000000…'} onChange={(e) => setData(e.target.value)}
               aria-invalid={Boolean(inputError)}
             />
           </div>
@@ -138,7 +139,7 @@ function Result({ mode, input, inputError, outcome }: {
     return <div className="card card-raised muted cluster" role="status"><span className="spinner" aria-hidden /> Decoding</div>
   }
   if (outcome.status === 'unknown') {
-    const what = mode === 'calldata' ? 'selector' : 'topic0'
+    const what = mode === 'event' ? 'topic0' : 'selector'
     return (
       <div className="card card-raised stack">
         <span className="muted">No ABI or public signature matches this {what} <span className="mono">{shortHex(outcome.key, 10, 4)}</span>. Paste its ABI or a signature above.</span>
@@ -153,7 +154,7 @@ function Result({ mode, input, inputError, outcome }: {
         <div className="cluster" style={{ minWidth: 0 }}>
           <span className="card-title mono break">{decoded.name}</span>
           <SourceBadge source={decoded.source} name={decoded.abiName} />
-          <span className="tag mono" title={mode === 'calldata' ? 'Function selector' : 'Event topic0'}>{decoded.selector.slice(0, 10)}</span>
+          <span className="tag mono" title={mode === 'event' ? 'Event topic0' : mode === 'error' ? 'Error selector' : 'Function selector'}>{decoded.selector.slice(0, 10)}</span>
         </div>
         <CopyButton value={decoded.signature} label="Copy the signature" />
       </div>
