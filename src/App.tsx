@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { AddressTagEditor } from './components/address-tag-editor'
 import { AppHeader } from './components/app-header'
 import { ConnectModal, useConnectModal } from './components/wallet-bar'
@@ -20,6 +20,9 @@ import { recordToolUse } from './lib/tool-usage'
 import { pageTitle, TOOLS } from './tools'
 
 const DEFAULT_CHAIN_ID = 8453
+
+// WalletKit is large and only the bridge needs it, so the bridge loads when it is first opened.
+const BridgePage = lazy(() => import('./components/bridge-page').then((m) => ({ default: m.BridgePage })))
 
 export function App() {
   // A tx link carries its chain; start on it so the first read goes to the right network.
@@ -61,9 +64,14 @@ export function App() {
     <ChainScope.Provider value={chainId}>
       <AppHeader chainId={chainId} onChainChange={changeChain} onConnect={connect.show} />
       <main className="page">
-        <div className={`column ${route.view === 'swap' ? '' : 'column-wide'}`}>
+        <div className={`column ${route.view === 'swap' || route.view === 'bridge' ? '' : 'column-wide'}`}>
           {route.view === 'tx' ? <TxView chainId={chainId} hash={route.hash} />
             : route.view === 'decode' ? <DecoderPage chainId={chainId} />
+            : route.view === 'bridge' ? (
+              <Suspense fallback={<div className="card muted cluster" role="status"><span className="spinner" aria-hidden /> Loading the bridge</div>}>
+                <BridgePage chainId={chainId} onConnect={connect.show} />
+              </Suspense>
+            )
             : route.view === 'abis' ? <AbiLibrary chainId={chainId} />
             : route.view === 'addresses' ? <AddressBookPage />
             : route.view === 'rpc' ? <RpcPage chainId={chainId} />

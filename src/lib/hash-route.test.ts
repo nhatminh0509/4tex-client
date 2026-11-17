@@ -35,6 +35,13 @@ describe('decode route', () => {
   })
 })
 
+describe('bridge route', () => {
+  it('opens the Wallet Connect bridge', () => {
+    expect(parseRoute('#/bridge')).toEqual({ view: 'bridge' })
+    expect(routeHref({ view: 'bridge' })).toBe('#/bridge')
+  })
+})
+
 describe('abis route', () => {
   it('opens the ABI library', () => {
     expect(parseRoute('#/abis')).toEqual({ view: 'abis' })

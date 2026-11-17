@@ -7,6 +7,7 @@ Small web utilities for testing Uniswap, in one app. The header shows the projec
 | Home | Logo (`#/`) | Every tool, plus the tools you opened recently and most often (counted in this browser only). |
 | Swap | `Swap` (`#/swap`) | Paste one exact pool and swap into it (below). |
 | Transaction | `Transaction` (`#/tx/<hash>`) | Read a transaction like a block explorer, with ABIs you choose (see "Transaction view"). |
+| Wallet Connect Bridge | `Bridge` (`#/bridge`) | Act as a WalletConnect wallet for another dapp: paste its `wc:` link, approve the session, and every request is forwarded to the wallet connected here, which asks you to approve it. Holds no key. Needs `VITE_WALLETKIT_PROJECT_ID`. |
 | ABI library | `ABIs` (`#/abis`) | The ABIs saved in this browser and the contracts that use them (see "ABI library"). |
 | Address book | `Address book` (`#/addresses`) | Every address you labelled or highlighted: add, edit, delete, search (see "Address labels and colors"). |
 
@@ -29,6 +30,7 @@ npm run dev            # http://localhost:5173
 | Variable | Used by | Purpose |
 |---|---|---|
 | `VITE_WC_PROJECT_ID` | page | Reown (WalletConnect) project id. Without it only MetaMask is offered. |
+| `VITE_WALLETKIT_PROJECT_ID` | page | Reown project id for the Wallet Connect Bridge, where the app acts as a wallet for another dapp. Use a separate project from `VITE_WC_PROJECT_ID`. Without it the bridge is off. |
 | `VITE_RPC_<chainId>` | page | Optional RPC override per chain, e.g. `VITE_RPC_8453=http://127.0.0.1:8546` for a local fork. |
 | `VITE_ETHERSCAN_API_KEY` | page | Optional Etherscan API V2 key: the transaction view uses it for verified ABIs that Sourcify and Blockscout lack, and as a source of transaction data. Compiled into the bundle, so anyone who loads the page can read it; use a free key you can rotate. The free tier does not cover every chain (for example Base, OP, BNB, Avalanche). |
 | `FORK_RPC_URL` | `npm run test:fork` | Base RPC with historical state. Never exposed to the page. |

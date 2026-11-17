@@ -34,6 +34,7 @@ export const TOOLS: readonly Tool[] = [
   { view: 'swap', label: 'Swap', title: 'Swap on one pool', href: () => routeHref({ view: 'swap' }), roles: ['trader'] },
   { view: 'tx', label: 'Transaction', title: 'View a transaction', href: (chainId) => routeHref({ view: 'tx', chainId }), roles: ['developer'] },
   { view: 'decode', label: 'Decoder', title: 'Decode calldata or an event', href: () => routeHref({ view: 'decode' }), roles: ['developer'] },
+  { view: 'bridge', label: 'Bridge', title: 'Wallet Connect Bridge', href: () => routeHref({ view: 'bridge' }), roles: ['developer'] },
 ]
 
 /** The pages that configure the app, listed in the Settings menu rather than the header. */
