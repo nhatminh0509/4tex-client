@@ -1,14 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAccount } from 'wagmi'
+import { isAddress, type Address } from 'viem'
 import { V4_BY_ID } from '../v4/chains'
 import { lowerAddress } from '../lib/address-case'
 import { loadBridgeMetadata, parseBridgeMetadata, resetBridgeMetadata, saveBridgeMetadata } from '../lib/bridge-metadata'
 import { saveReviewRequests, useReviewRequests } from '../lib/bridge-review'
-import { startBridge, useBridgeSnapshot, useBridgeStatus } from '../bridge/bridge-store'
+import { setBridgeChain, startBridge, useBridgeSnapshot, useBridgeStatus } from '../bridge/bridge-store'
 import { describeRequest } from '../bridge/describe'
+import {
+  clearSimulations, setImpersonatedAddress, useImpersonatedAddress, useSimulations, type SimulationEntry,
+} from '../bridge/impersonation'
 import type { BridgeSession, BridgeSessions, PendingProposal, PendingRequest } from '../bridge/sessions'
 import { walletKitProjectId } from '../bridge/walletkit'
-import { shortHex } from './ui'
+import { CopyButton, shortHex } from './ui'
 
 const chainName = (id: number) => V4_BY_ID.get(id)?.chain.name ?? `Chain ${id}`
 const chainOfCaip = (caip2: string) => {
@@ -49,7 +53,7 @@ function useAction() {
   return { busy, error, run }
 }
 
-function ProposalCard({ proposal, bridge, address }: { proposal: PendingProposal; bridge: BridgeSessions; address?: string }) {
+function ProposalCard({ proposal, bridge, address, impersonating }: { proposal: PendingProposal; bridge: BridgeSessions; address?: string; impersonating: boolean }) {
   const action = useAction()
   const { check } = proposal
   const verified = proposal.validation === 'VALID' && !proposal.isScam
@@ -97,7 +101,9 @@ function ProposalCard({ proposal, bridge, address }: { proposal: PendingProposal
       {check.ok && address && (
         <div className="notice notice-info">
           Approving gives the dapp <span className="mono">{shortHex(lowerAddress(address))}</span> on {check.chainIds.map(chainName).join(', ')}.
-          Every signature and transaction it asks for still opens your wallet for approval.
+          {impersonating
+            ? ' This address is impersonated: its transactions are only simulated and its signatures refused.'
+            : ' Every signature and transaction it asks for still opens your wallet for approval.'}
         </div>
       )}
       {action.error && <div className="field-error">{action.error}</div>}
@@ -116,7 +122,7 @@ function ProposalCard({ proposal, bridge, address }: { proposal: PendingProposal
 }
 
 /** A signature or transaction a connected dapp asks for, waiting for the user before it reaches the wallet. */
-function RequestCard({ request, bridge }: { request: PendingRequest; bridge: BridgeSessions }) {
+function RequestCard({ request, bridge, impersonating }: { request: PendingRequest; bridge: BridgeSessions; impersonating: boolean }) {
   const chainId = Number(request.chainId.split(':')[1])
   const description = describeRequest(request.method, request.params, V4_BY_ID.get(chainId)?.chain.nativeCurrency.symbol)
   return (
@@ -138,11 +144,163 @@ function RequestCard({ request, bridge }: { request: PendingRequest; bridge: Bri
         <summary className="subtle">Raw request ({request.method})</summary>
         <pre className="mono bridge-raw">{description.raw}</pre>
       </details>
-      <p className="subtle" style={{ margin: 0 }}>Sending it to your wallet does not sign it: your wallet asks you to confirm it again.</p>
+      <p className="subtle" style={{ margin: 0 }}>
+        {impersonating
+          ? 'The bridge holds no key for the impersonated address: a transaction is only simulated, a signature is refused. The dapp is told either way.'
+          : 'Sending it to your wallet does not sign it: your wallet asks you to confirm it again.'}
+      </p>
       <div className="cluster" style={{ justifyContent: 'flex-end' }}>
         <button className="btn" onClick={() => bridge.rejectRequest(request.key)}>Reject</button>
-        <button className="btn btn-accent" onClick={() => bridge.approveRequest(request.key)}>Send to wallet</button>
+        <button className="btn btn-accent" onClick={() => bridge.approveRequest(request.key)}>
+          {!impersonating ? 'Send to wallet' : request.method === 'eth_sendTransaction' ? 'Simulate' : 'Continue'}
+        </button>
       </div>
+    </section>
+  )
+}
+
+/**
+ * Who the dapps see: the wallet connected in this app, or any address impersonated on the app's network, whose
+ * transactions are simulated instead of sent.
+ */
+function IdentityCard({ chainId, onConnect }: { chainId: number; onConnect: () => void }) {
+  const { address, isConnected, chainId: walletChainId } = useAccount()
+  const impersonated = useImpersonatedAddress()
+  const [mode, setMode] = useState<'wallet' | 'impersonate'>(impersonated ? 'impersonate' : 'wallet')
+  const [input, setInput] = useState(impersonated ?? '')
+  const [error, setError] = useState<string>()
+
+  const useWallet = () => {
+    setMode('wallet')
+    setError(undefined)
+    setImpersonatedAddress(undefined)
+  }
+  const impersonate = (e: FormEvent) => {
+    e.preventDefault()
+    const value = input.trim()
+    if (!isAddress(value, { strict: false })) return setError('Enter a 0x address of 40 hex characters.')
+    setError(undefined)
+    setImpersonatedAddress(value as Address)
+  }
+
+  return (
+    <section className="card stack" aria-label="Account shown to dapps">
+      <div className="segmented segmented-sm" role="group" aria-label="Account shown to dapps" style={{ alignSelf: 'flex-start' }}>
+        <button type="button" aria-pressed={mode === 'wallet'} onClick={useWallet}>Connected wallet</button>
+        <button type="button" aria-pressed={mode === 'impersonate'} onClick={() => setMode('impersonate')}>Impersonate an address</button>
+      </div>
+
+      {mode === 'wallet' && (isConnected && address ? (
+        <div className="cluster" style={{ justifyContent: 'space-between' }}>
+          <span>Forwarding to <span className="mono">{shortHex(lowerAddress(address))}</span> on {walletChainId ? chainName(walletChainId) : 'an unknown network'}</span>
+          {walletChainId !== undefined && walletChainId !== chainId && <span className="tag tag-warning">App network is {chainName(chainId)}</span>}
+        </div>
+      ) : (
+        <div className="cluster" style={{ justifyContent: 'space-between' }}>
+          <span className="muted">No wallet connected. Dapps can pair, but nothing can be approved or signed until you connect one.</span>
+          <button className="btn btn-soft" onClick={onConnect}>Connect</button>
+        </div>
+      ))}
+
+      {mode === 'impersonate' && (
+        <form className="stack" onSubmit={impersonate}>
+          <div className="field">
+            <label className="field-label" htmlFor="bridge-impersonate">Address to impersonate</label>
+            <div className="cluster" style={{ flexWrap: 'nowrap' }}>
+              <input
+                id="bridge-impersonate"
+                className="input mono"
+                style={{ flex: 1, minWidth: 0 }}
+                placeholder="0x…"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <button className="btn btn-accent" type="submit" disabled={!input.trim()}>Impersonate</button>
+            </div>
+          </div>
+          {error && <div className="field-error">{error}</div>}
+          {impersonated ? (
+            <div className="notice notice-info">
+              Dapps see <span className="mono">{lowerAddress(impersonated)}</span> on {chainName(chainId)} (the network selected in the header).
+              Transactions are simulated with eth_call and never sent; signature requests are shown and refused.
+            </div>
+          ) : (
+            <div className="notice notice-warning">Enter an address: until then the bridge answers for no account.</div>
+          )}
+        </form>
+      )}
+    </section>
+  )
+}
+
+function OutcomeTag({ outcome }: { outcome: SimulationEntry['outcome'] }) {
+  if (outcome.status === 'success') return <span className="tag tag-success">Would succeed</span>
+  if (outcome.status === 'reverted') return <span className="tag tag-danger">Would revert</span>
+  if (outcome.status === 'failed') return <span className="tag tag-warning">Simulation failed</span>
+  return <span className="tag">Signature refused</span>
+}
+
+/** What happened to the requests made while impersonating, newest first. */
+function SimulationLog() {
+  const entries = useSimulations()
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2 className="card-title">Simulations</h2>
+        {entries.length > 0 && <button className="btn btn-sm" onClick={clearSimulations}>Clear</button>}
+      </div>
+      {entries.length === 0 ? (
+        <p className="subtle" style={{ margin: 0 }}>Transactions and signatures a dapp asks for while impersonating appear here.</p>
+      ) : (
+        <ul className="tx-list">
+          {entries.map((entry) => {
+            const { outcome } = entry
+            return (
+              <li className="tx-item" key={entry.id}>
+                <div className="cluster" style={{ justifyContent: 'space-between' }}>
+                  <strong>{entry.description.title}</strong>
+                  <OutcomeTag outcome={outcome} />
+                </div>
+                <span className="subtle">
+                  {chainName(entry.chainId)} · as <span className="mono">{shortHex(lowerAddress(entry.address))}</span> · {new Date(entry.at).toLocaleTimeString()}
+                </span>
+                {entry.functionName && <span className="mono break">{entry.functionName}</span>}
+                <div className="rows">
+                  {entry.description.rows.map(([label, value]) => (
+                    <div className="row-kv" key={label}>
+                      <span>{label}</span>
+                      <span className="mono bridge-value">{value}</span>
+                    </div>
+                  ))}
+                  {outcome.status === 'success' && (
+                    <>
+                      {outcome.gas !== undefined && (
+                        <div className="row-kv"><span>Estimated gas</span><span className="mono">{outcome.gas.toString()}</span></div>
+                      )}
+                      <div className="row-kv">
+                        <span>Return data</span>
+                        <span className="cluster" style={{ justifyContent: 'flex-end' }}>
+                          <span className="mono">{outcome.returnData === '0x' ? 'none' : shortHex(outcome.returnData, 18, 8)}</span>
+                          {outcome.returnData !== '0x' && <CopyButton value={outcome.returnData} label="Copy the return data" />}
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+                {(outcome.status === 'reverted' || outcome.status === 'failed') && (
+                  <div className={`notice ${outcome.status === 'reverted' ? 'notice-danger' : 'notice-warning'} mono`}>{outcome.reason}</div>
+                )}
+                <details>
+                  <summary className="subtle">Raw request ({entry.method})</summary>
+                  <pre className="mono bridge-raw">{entry.description.raw}</pre>
+                </details>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </section>
   )
 }
@@ -289,14 +447,20 @@ function MetadataForm({ started }: { started: boolean }) {
 /**
  * The Wallet Connect bridge: this app acts as a WalletConnect wallet for another dapp, holding no key. The user
  * pastes the dapp's pairing link, approves each session, and every request is forwarded to the wallet connected
- * here, which asks for approval again.
+ * here, which asks for approval again. Or the dapp is shown any address, whose transactions are simulated.
  */
 export function BridgePage({ chainId, onConnect }: { chainId: number; onConnect: () => void }) {
   const status = useBridgeStatus()
   const bridge = status.state === 'ready' ? status.bridge : undefined
   const { proposals, sessions, requests } = useBridgeSnapshot(bridge)
-  const { address, isConnected, chainId: walletChainId } = useAccount()
+  const { address } = useAccount()
+  const impersonated = useImpersonatedAddress()
+  const simulations = useSimulations()
+  // The account a new session is approved with.
+  const sessionAddress = impersonated ?? address
 
+  // Declared before the start, so an impersonated address knows its network from the first request.
+  useEffect(() => { setBridgeChain(chainId) }, [chainId])
   useEffect(() => {
     if (walletKitProjectId) startBridge(loadBridgeMetadata())
   }, [])
@@ -306,8 +470,9 @@ export function BridgePage({ chainId, onConnect }: { chainId: number; onConnect:
       <div className="intro">
         <h1>Wallet Connect Bridge</h1>
         <p className="muted">
-          Connect another dapp to the wallet you use here. This page acts as a WalletConnect wallet but holds no key:
-          each request goes to your connected wallet, which asks you to approve it.
+          Connect another dapp to the wallet you use here, or show it any address. This page acts as a WalletConnect
+          wallet but holds no key: requests go to your connected wallet, which asks you to approve them, or, for an
+          impersonated address, transactions are only simulated.
         </p>
       </div>
 
@@ -315,19 +480,7 @@ export function BridgePage({ chainId, onConnect }: { chainId: number; onConnect:
         <div className="notice notice-warning">The bridge is off: set VITE_WALLETKIT_PROJECT_ID in .env and restart the dev server.</div>
       )}
 
-      <div className="card cluster" style={{ justifyContent: 'space-between' }}>
-        {isConnected && address ? (
-          <>
-            <span>Forwarding to <span className="mono">{shortHex(lowerAddress(address))}</span> on {walletChainId ? chainName(walletChainId) : 'an unknown network'}</span>
-            {walletChainId !== undefined && walletChainId !== chainId && <span className="tag tag-warning">App network is {chainName(chainId)}</span>}
-          </>
-        ) : (
-          <>
-            <span className="muted">No wallet connected. Dapps can pair, but nothing can be approved or signed until you connect one.</span>
-            <button className="btn btn-soft" onClick={onConnect}>Connect</button>
-          </>
-        )}
-      </div>
+      <IdentityCard chainId={chainId} onConnect={onConnect} />
 
       {status.state === 'starting' && <div className="card muted cluster" role="status"><span className="spinner" aria-hidden /> Starting the bridge</div>}
       {status.state === 'error' && (
@@ -337,10 +490,11 @@ export function BridgePage({ chainId, onConnect }: { chainId: number; onConnect:
         </div>
       )}
 
-      {bridge && requests.map((r) => <RequestCard key={r.key} request={r} bridge={bridge} />)}
-      {bridge && proposals.map((p) => <ProposalCard key={p.id} proposal={p} bridge={bridge} address={address} />)}
+      {bridge && requests.map((r) => <RequestCard key={r.key} request={r} bridge={bridge} impersonating={Boolean(impersonated)} />)}
+      {bridge && proposals.map((p) => <ProposalCard key={p.id} proposal={p} bridge={bridge} address={sessionAddress} impersonating={Boolean(impersonated)} />)}
       {bridge && <PairForm bridge={bridge} />}
       <ReviewToggle />
+      {(impersonated || simulations.length > 0) && <SimulationLog />}
 
       {bridge && (
         <section className="card">

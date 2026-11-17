@@ -27,6 +27,7 @@ Luồng ghép cặp: dapp hiển thị QR, bạn dán hoặc quét URI vào app.
 | 5 | Thu hồi phiên; yêu cầu sau khi thu hồi bị từ chối | P1 |
 | 6 | Metadata ví tùy chỉnh (tên, icon, URL) hiển thị cho dapp, ghi rõ là không xác thực | P2 |
 | 7 | Duyệt từng yêu cầu ký/giao dịch trên bridge trước khi tới ví, có tùy chọn tắt (thêm ngày 2026-11-17) | P1 |
+| 8 | Impersonate một địa chỉ bất kỳ như impersonator.xyz: giao dịch giả lập bằng `eth_call`, yêu cầu ký bị từ chối (thêm ngày 2026-11-17) | P1 |
 
 ## Phases
 
@@ -38,6 +39,7 @@ Luồng ghép cặp: dapp hiển thị QR, bạn dán hoặc quét URI vào app.
 | 4 | [Phase 4: Bridge UI](./phase-04-bridge-ui.md) | Completed |
 | 5 | [Phase 5: Verification](./phase-05-verification.md) | Completed |
 | 6 | [Phase 6: Request review](./phase-06-request-review.md) | Completed |
+| 7 | [Phase 7: Impersonation](./phase-07-impersonation.md) | Completed |
 
 Các phase chạy tuần tự: phase 2 cần thư viện đã xác nhận ở phase 1; phase 3 cần session ở phase 2; phase 4 gắn UI vào logic đã có.
 

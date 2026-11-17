@@ -1,13 +1,19 @@
 import { useSyncExternalStore } from 'react'
-import { getConnection, watchConnection } from 'wagmi/actions'
+import { getConnection, getPublicClient, watchConnection } from 'wagmi/actions'
 import { config } from '../wagmi'
-import { V4_CHAINS } from '../v4/chains'
+import { V4_BY_ID, V4_CHAINS } from '../v4/chains'
 import { reviewRequestsNow } from '../lib/bridge-review'
+import { decodeManual } from '../explorer/manual-decode'
 import type { ForwardWallet } from './forward'
+import {
+  createImpersonatedWallet, getImpersonatedAddress, recordSimulation, subscribeImpersonation, type ImpersonationDeps,
+} from './impersonation'
 import { createBridgeSessions, type BridgeSessions, type BridgeSnapshot } from './sessions'
+import type { SimClient } from './simulate'
 import { createWalletKit, type WalletMetadata } from './walletkit'
 
-// One bridge per page, started on demand by the bridge page, and tied to the wallet connected in this app.
+// One bridge per page, started on demand by the bridge page. It answers for the wallet connected in this app,
+// or, while an address is impersonated, for that address on the network selected in the app.
 
 export type BridgeStatus =
   | { state: 'idle' }
@@ -25,11 +31,52 @@ async function connectedWallet(): Promise<ForwardWallet> {
   return { address, chainId, request: (args) => provider.request(args) }
 }
 
+const impersonationDeps: ImpersonationDeps = {
+  client: (chainId) => {
+    const client = getPublicClient(config, { chainId })
+    if (!client) throw new Error(`No RPC for chain ${chainId}.`)
+    return client as SimClient
+  },
+  nameCall: async (chainId, data) => (await decodeManual({ kind: 'calldata', data }, { chainId }))?.signature,
+  nativeSymbol: (chainId) => V4_BY_ID.get(chainId)?.chain.nativeCurrency.symbol,
+  record: recordSimulation,
+}
+
+// The network selected in the app; an impersonated address answers on it.
+let appChainId: number | undefined
+
+/** The wallet a request goes to: the impersonated address when there is one, else the connected wallet. */
+async function currentWallet(): Promise<ForwardWallet> {
+  const impersonated = getImpersonatedAddress()
+  if (impersonated) return appChainId ? createImpersonatedWallet(impersonated, appChainId, impersonationDeps) : {}
+  return connectedWallet()
+}
+
+/** The account and chain the dapps should see now. */
+function currentIdentity(): { address?: string; chainId?: number } {
+  const impersonated = getImpersonatedAddress()
+  if (impersonated) return { address: impersonated, chainId: appChainId }
+  const { address, chainId } = getConnection(config)
+  return { address, chainId }
+}
+
 let status: BridgeStatus = { state: 'idle' }
 const listeners = new Set<() => void>()
 const setStatus = (next: BridgeStatus) => {
   status = next
   listeners.forEach((l) => l())
+}
+
+/** Tells the connected dapps about the account and chain they should see now. */
+const resync = () => {
+  if (status.state === 'ready') void status.bridge.syncWallet(currentIdentity())
+}
+
+/** The network selected in the app, which an impersonated address answers on. */
+export function setBridgeChain(chainId: number) {
+  if (appChainId === chainId) return
+  appChainId = chainId
+  if (getImpersonatedAddress()) resync()
 }
 
 /** Starts the bridge once; a failed start can be retried. */
@@ -38,12 +85,12 @@ export function startBridge(metadata: WalletMetadata) {
   setStatus({ state: 'starting' })
   createWalletKit(metadata).then(
     (kit) => {
-      const bridge = createBridgeSessions(kit, SUPPORTED_CHAIN_IDS, connectedWallet, reviewRequestsNow)
-      // Sessions restored from an earlier visit may carry an account the wallet no longer uses.
-      const now = getConnection(config)
-      void bridge.syncWallet({ address: now.address, chainId: now.chainId })
-      watchConnection(config, { onChange: (c) => { void bridge.syncWallet({ address: c.address, chainId: c.chainId }) } })
+      const bridge = createBridgeSessions(kit, SUPPORTED_CHAIN_IDS, currentWallet, reviewRequestsNow)
       setStatus({ state: 'ready', bridge })
+      // Sessions restored from an earlier visit may carry an account the dapps should no longer see.
+      resync()
+      watchConnection(config, { onChange: () => { if (!getImpersonatedAddress()) resync() } })
+      subscribeImpersonation(resync)
     },
     (e: unknown) => setStatus({ state: 'error', error: e instanceof Error ? e.message : String(e) }),
   )

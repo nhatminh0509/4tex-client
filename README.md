@@ -7,7 +7,7 @@ Small web utilities for testing Uniswap, in one app. The header shows the projec
 | Home | Logo (`#/`) | Every tool, plus the tools you opened recently and most often (counted in this browser only). |
 | Swap | `Swap` (`#/swap`) | Paste one exact pool and swap into it (below). |
 | Transaction | `Transaction` (`#/tx/<hash>`) | Read a transaction like a block explorer, with ABIs you choose (see "Transaction view"). |
-| Wallet Connect Bridge | `Bridge` (`#/bridge`) | Act as a WalletConnect wallet for another dapp: paste its `wc:` link, approve the session, and every request is forwarded to the wallet connected here, which asks you to approve it. Holds no key. Needs `VITE_WALLETKIT_PROJECT_ID`. |
+| Wallet Connect Bridge | `Bridge` (`#/bridge`) | Act as a WalletConnect wallet for another dapp: paste its `wc:` link, approve the session, and every request is forwarded to the wallet connected here, which asks you to approve it. Or impersonate any address on the network selected in the header, like impersonator.xyz: the dapp sees that address, its transactions are simulated with `eth_call` (outcome, gas and decoded revert shown on the page) and never sent, and signature requests are shown and refused. Holds no key. Needs `VITE_WALLETKIT_PROJECT_ID`. |
 | ABI library | `ABIs` (`#/abis`) | The ABIs saved in this browser and the contracts that use them (see "ABI library"). |
 | Address book | `Address book` (`#/addresses`) | Every address you labelled or highlighted: add, edit, delete, search (see "Address labels and colors"). |
 
