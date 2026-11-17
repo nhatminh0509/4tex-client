@@ -51,6 +51,7 @@ export const TOOLS: readonly Tool[] = [
   { view: 'calculator', label: 'Calculator', title: 'Calculate like a search box, with exact decimals', href: () => routeHref({ view: 'calculator' }), roles: ['developer'] },
   { view: 'convert', label: 'Convert', title: 'Convert units of data and transfer time', href: () => routeHref({ view: 'convert' }), roles: ['developer'] },
   { view: 'epoch', label: 'Epoch', title: 'Convert Unix timestamps and dates', href: () => routeHref({ view: 'epoch' }), roles: ['developer'] },
+  { view: 'api', label: 'API test', title: 'Send requests to an API, imported from a Swagger or OpenAPI link', href: () => routeHref({ view: 'api' }), roles: ['developer'] },
 ]
 
 /** The pages that configure the app, listed in the Settings menu rather than the header. */

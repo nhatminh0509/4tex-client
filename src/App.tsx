@@ -16,6 +16,7 @@ import { TextCasePage } from './components/text-case-page'
 import { EpochPage } from './components/epoch-page'
 import { CalculatorPage } from './components/calculator-page'
 import { ConvertPage } from './components/convert-page'
+import { ApiTesterPage } from './components/api-tester-page'
 import { DecoderPage } from './components/decoder-page'
 import { HomePage } from './components/home-page'
 import { AddressPage } from './components/address-page'
@@ -93,6 +94,7 @@ export function App() {
             : route.view === 'epoch' ? <EpochPage routeInput={route.input} />
             : route.view === 'calculator' ? <CalculatorPage />
             : route.view === 'convert' ? <ConvertPage />
+            : route.view === 'api' ? <ApiTesterPage />
             : route.view === 'home' ? <HomePage chainId={chainId} /> : <>
           {!pool && (
             <div className="intro">

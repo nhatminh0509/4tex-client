@@ -122,3 +122,10 @@ describe('routeHref', () => {
     expect(parseRoute(routeHref(r))).toEqual(r)
   })
 })
+
+describe('api route', () => {
+  it('opens the API test tool', () => {
+    expect(routeHref({ view: 'api' })).toBe('#/api')
+    expect(parseRoute('#/api')).toEqual({ view: 'api' })
+  })
+})

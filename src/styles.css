@@ -591,3 +591,7 @@ details:not([open]).tuple-fold > .tuple-fold-head::before { content: '▸'; }
 .fn-head:hover { background: var(--surface-hover); }
 .fn-form { padding: 0 var(--space-3) var(--space-3); }
 .fn-result { padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-sunken); }
+
+/* API test: the collections list sits beside the request editor, and stacks on a narrow screen. */
+.api-layout { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+@media (max-width: 720px) { .api-layout { grid-template-columns: minmax(0, 1fr); } }
