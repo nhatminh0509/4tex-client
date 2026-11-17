@@ -47,6 +47,8 @@ export const TOOLS: readonly Tool[] = [
   },
   { view: 'decode', label: 'Decoder', title: 'Decode calldata or an event', href: () => routeHref({ view: 'decode' }), roles: ['developer'] },
   { view: 'bridge', label: 'WC Bridge', title: 'Wallet Connect Bridge', href: () => routeHref({ view: 'bridge' }), roles: ['developer'] },
+  { view: 'text', label: 'Text case', title: 'Convert text to each case', href: () => routeHref({ view: 'text' }), roles: ['developer'] },
+  { view: 'epoch', label: 'Epoch', title: 'Convert Unix timestamps and dates', href: () => routeHref({ view: 'epoch' }), roles: ['developer'] },
 ]
 
 /** The pages that configure the app, listed in the Settings menu rather than the header. */

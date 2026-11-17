@@ -37,6 +37,15 @@ describe('swap route', () => {
   })
 })
 
+describe('epoch route', () => {
+  it('carries the input in the query and round-trips it', () => {
+    expect(routeHref({ view: 'epoch', input: '2023-11-14T22:13:20Z' })).toBe('#/epoch?input=2023-11-14T22%3A13%3A20Z')
+    expect(parseRoute('#/epoch?input=2023-11-14T22%3A13%3A20Z')).toEqual({ view: 'epoch', input: '2023-11-14T22:13:20Z' })
+    expect(routeHref({ view: 'epoch', input: '' })).toBe('#/epoch')
+    expect(parseRoute('#/epoch')).toEqual({ view: 'epoch', input: undefined })
+  })
+})
+
 describe('decode route', () => {
   it('opens the decoder', () => {
     expect(parseRoute('#/decode')).toEqual({ view: 'decode' })

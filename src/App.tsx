@@ -11,6 +11,8 @@ import { TxView } from './components/tx-view/tx-view'
 import { AbiLibrary } from './components/abi-library'
 import { AddressBookPage } from './components/address-book-page'
 import { RpcPage } from './components/rpc-page'
+import { TextCasePage } from './components/text-case-page'
+import { EpochPage } from './components/epoch-page'
 import { DecoderPage } from './components/decoder-page'
 import { HomePage } from './components/home-page'
 import { AddressPage } from './components/address-page'
@@ -84,6 +86,8 @@ export function App() {
             : route.view === 'abis' ? <AbiLibrary chainId={chainId} />
             : route.view === 'addresses' ? <AddressBookPage />
             : route.view === 'rpc' ? <RpcPage chainId={chainId} />
+            : route.view === 'text' ? <TextCasePage />
+            : route.view === 'epoch' ? <EpochPage routeInput={route.input} />
             : route.view === 'home' ? <HomePage chainId={chainId} /> : <>
           {!pool && (
             <div className="intro">

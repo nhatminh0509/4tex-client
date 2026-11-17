@@ -99,6 +99,19 @@ export function Modal({ title, onClose, children, wide = false }: { title: strin
   )
 }
 
+/** A labelled value on one row, with a button to copy it. */
+export function ValueRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="row-kv">
+      <span className="muted">{label}</span>
+      <span className="cluster" style={{ justifyContent: 'flex-end', minWidth: 0 }}>
+        <span className="mono break">{value}</span>
+        <CopyButton value={value} label={`Copy ${label}`} />
+      </span>
+    </div>
+  )
+}
+
 export function CopyButton({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false)
   return (
