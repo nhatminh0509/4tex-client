@@ -3,8 +3,10 @@ import { useAccount } from 'wagmi'
 import { V4_BY_ID } from '../v4/chains'
 import { lowerAddress } from '../lib/address-case'
 import { loadBridgeMetadata, parseBridgeMetadata, resetBridgeMetadata, saveBridgeMetadata } from '../lib/bridge-metadata'
+import { saveReviewRequests, useReviewRequests } from '../lib/bridge-review'
 import { startBridge, useBridgeSnapshot, useBridgeStatus } from '../bridge/bridge-store'
-import type { BridgeSession, BridgeSessions, PendingProposal } from '../bridge/sessions'
+import { describeRequest } from '../bridge/describe'
+import type { BridgeSession, BridgeSessions, PendingProposal, PendingRequest } from '../bridge/sessions'
 import { walletKitProjectId } from '../bridge/walletkit'
 import { shortHex } from './ui'
 
@@ -110,6 +112,56 @@ function ProposalCard({ proposal, bridge, address }: { proposal: PendingProposal
         </button>
       </div>
     </section>
+  )
+}
+
+/** A signature or transaction a connected dapp asks for, waiting for the user before it reaches the wallet. */
+function RequestCard({ request, bridge }: { request: PendingRequest; bridge: BridgeSessions }) {
+  const chainId = Number(request.chainId.split(':')[1])
+  const description = describeRequest(request.method, request.params, V4_BY_ID.get(chainId)?.chain.nativeCurrency.symbol)
+  return (
+    <section className="card card-raised stack" aria-label={`${description.title} for ${request.dappName || 'a dapp'}`}>
+      <div className="card-head" style={{ marginBottom: 0 }}>
+        <h2 className="card-title">{description.title}</h2>
+        <span className="tag tag-accent">{chainOfCaip(request.chainId)}</span>
+      </div>
+      <span className="subtle break">Asked by {request.dappName || 'a dapp'}{request.dappUrl && ` · ${request.dappUrl}`}</span>
+      <div className="rows">
+        {description.rows.map(([label, value]) => (
+          <div className="row-kv" key={label}>
+            <span>{label}</span>
+            <span className="mono bridge-value">{value}</span>
+          </div>
+        ))}
+      </div>
+      <details>
+        <summary className="subtle">Raw request ({request.method})</summary>
+        <pre className="mono bridge-raw">{description.raw}</pre>
+      </details>
+      <p className="subtle" style={{ margin: 0 }}>Sending it to your wallet does not sign it: your wallet asks you to confirm it again.</p>
+      <div className="cluster" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn" onClick={() => bridge.rejectRequest(request.key)}>Reject</button>
+        <button className="btn btn-accent" onClick={() => bridge.approveRequest(request.key)}>Send to wallet</button>
+      </div>
+    </section>
+  )
+}
+
+/** Whether requests wait here for the user before reaching the wallet. */
+function ReviewToggle() {
+  const review = useReviewRequests()
+  return (
+    <label className="card cluster bridge-toggle">
+      <input type="checkbox" checked={review} onChange={(e) => saveReviewRequests(e.target.checked)} />
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <strong>Review each request here first</strong>
+        <span className="subtle" style={{ display: 'block' }}>
+          {review
+            ? 'Signatures and transactions wait on this page for your decision; then your wallet asks you again.'
+            : 'Off: signatures and transactions go straight to your wallet, which still asks you to approve each one.'}
+        </span>
+      </span>
+    </label>
   )
 }
 
@@ -242,7 +294,7 @@ function MetadataForm({ started }: { started: boolean }) {
 export function BridgePage({ chainId, onConnect }: { chainId: number; onConnect: () => void }) {
   const status = useBridgeStatus()
   const bridge = status.state === 'ready' ? status.bridge : undefined
-  const { proposals, sessions } = useBridgeSnapshot(bridge)
+  const { proposals, sessions, requests } = useBridgeSnapshot(bridge)
   const { address, isConnected, chainId: walletChainId } = useAccount()
 
   useEffect(() => {
@@ -285,8 +337,10 @@ export function BridgePage({ chainId, onConnect }: { chainId: number; onConnect:
         </div>
       )}
 
+      {bridge && requests.map((r) => <RequestCard key={r.key} request={r} bridge={bridge} />)}
       {bridge && proposals.map((p) => <ProposalCard key={p.id} proposal={p} bridge={bridge} address={address} />)}
       {bridge && <PairForm bridge={bridge} />}
+      <ReviewToggle />
 
       {bridge && (
         <section className="card">

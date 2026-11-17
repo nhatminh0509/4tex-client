@@ -34,7 +34,19 @@ export type PendingProposal = {
 /** An approved session with a dapp. */
 export type BridgeSession = { topic: string; name: string; url: string; icons: string[]; chainIds: number[]; account?: string; expiry: number }
 
-export type BridgeSnapshot = { proposals: PendingProposal[]; sessions: BridgeSession[] }
+/** A request from a connected dapp waiting for the user's decision in the bridge, before it reaches the wallet. */
+export type PendingRequest = {
+  /** Unique across sessions: request ids are only unique within one dapp. */
+  key: string
+  topic: string
+  dappName: string
+  dappUrl: string
+  method: string
+  params: unknown
+  chainId: string
+}
+
+export type BridgeSnapshot = { proposals: PendingProposal[]; sessions: BridgeSession[]; requests: PendingRequest[] }
 
 /** A WalletConnect v2 pairing URI: `wc:<topic>@2?...&symKey=<key>`. */
 export function isPairingUri(uri: string): boolean {
@@ -78,11 +90,18 @@ function summarizeSession(session: ActiveSession): BridgeSession {
 export type BridgeSessions = ReturnType<typeof createBridgeSessions>
 
 /**
- * @param getWallet the wallet connected in this app at the moment a request arrives.
+ * @param getWallet the wallet connected in this app at the moment it is asked.
+ * @param reviewRequests whether a request that would reach the wallet waits for the user's decision in the bridge
+ * first; read for each request, so a change applies to the next one.
  */
-export function createBridgeSessions(kit: BridgeKit, supportedChainIds: readonly number[], getWallet: () => Promise<ForwardWallet>) {
+export function createBridgeSessions(
+  kit: BridgeKit,
+  supportedChainIds: readonly number[],
+  getWallet: () => Promise<ForwardWallet>,
+  reviewRequests: () => boolean = () => false,
+) {
   const readSessions = () => Object.values(kit.getActiveSessions()).map(summarizeSession)
-  let snapshot: BridgeSnapshot = { proposals: [], sessions: readSessions() }
+  let snapshot: BridgeSnapshot = { proposals: [], sessions: readSessions(), requests: [] }
   let walletChainId: number | undefined
   const listeners = new Set<() => void>()
   const update = (next: Partial<BridgeSnapshot>) => {
@@ -92,19 +111,51 @@ export function createBridgeSessions(kit: BridgeKit, supportedChainIds: readonly
   const refreshSessions = () => update({ sessions: readSessions() })
   const dropProposal = (id: number) => update({ proposals: snapshot.proposals.filter((p) => p.id !== id) })
 
+  // The user's decision on each pending request, by its key.
+  const decisions = new Map<string, (approved: boolean) => void>()
+  const decide = (key: string, approved: boolean) => {
+    const resolve = decisions.get(key)
+    if (!resolve) return
+    decisions.delete(key)
+    update({ requests: snapshot.requests.filter((r) => r.key !== key) })
+    resolve(approved)
+  }
+  /** A gone session can no longer be answered for: its pending requests are rejected. */
+  const rejectPendingOf = (topic: string) => {
+    snapshot.requests.filter((r) => r.topic === topic).forEach((r) => decide(r.key, false))
+  }
+
   kit.on('session_proposal', (proposal) => {
     update({ proposals: [...snapshot.proposals.filter((p) => p.id !== proposal.id), summarizeProposal(proposal, supportedChainIds)] })
   })
   kit.on('proposal_expire', ({ id }) => dropProposal(id))
-  kit.on('session_delete', refreshSessions)
+  kit.on('session_delete', ({ topic }) => {
+    rejectPendingOf(topic)
+    refreshSessions()
+  })
 
   /** Answers one request from a dapp: forwarded to the wallet, or refused, and the outcome sent back. */
   async function handleRequest(event: WalletKitTypes.SessionRequest) {
     const session = snapshot.sessions.find((s) => s.topic === event.topic)
     const { request, chainId } = event.params
+    const pending: PendingRequest = {
+      key: `${event.topic}:${event.id}`,
+      topic: event.topic,
+      dappName: session?.name ?? '',
+      dappUrl: session?.url ?? '',
+      method: request.method,
+      params: request.params,
+      chainId,
+    }
+    const review = reviewRequests()
+      ? () => new Promise<boolean>((resolve) => {
+          decisions.set(pending.key, resolve)
+          update({ requests: [...snapshot.requests, pending] })
+        })
+      : undefined
     let outcome: ForwardOutcome
     try {
-      outcome = await forwardRequest({ method: request.method, params: request.params, chainId }, session, await getWallet())
+      outcome = await forwardRequest({ method: request.method, params: request.params, chainId }, session, getWallet, review)
     } catch (e) {
       outcome = { error: toRpcError(e) }
     }
@@ -121,6 +172,10 @@ export function createBridgeSessions(kit: BridgeKit, supportedChainIds: readonly
 
   return {
     handleRequest,
+    /** Lets a pending request go on to the wallet, which asks the user again. */
+    approveRequest: (key: string) => decide(key, true),
+    /** Answers a pending request with a rejection; the wallet never sees it. */
+    rejectRequest: (key: string) => decide(key, false),
     /**
      * Tells every session about a change of the connected wallet: a new account is given to the dapp (it was
      * approved with the old one), and a new chain is announced when the session covers it.
@@ -172,6 +227,7 @@ export function createBridgeSessions(kit: BridgeKit, supportedChainIds: readonly
       }
     },
     async disconnect(topic: string) {
+      rejectPendingOf(topic)
       try {
         await kit.disconnectSession({ topic, reason: getSdkError('USER_DISCONNECTED') })
       } finally {

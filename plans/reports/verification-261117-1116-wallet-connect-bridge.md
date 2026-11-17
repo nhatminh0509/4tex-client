@@ -53,14 +53,16 @@ Dùng Chrome có MetaMask, vì trình duyệt tích hợp không có extension. 
 1. Chạy `npm run dev`, mở `http://localhost:5173/#/bridge`, bấm Connect và kết nối MetaMask; chuyển MetaMask sang Sepolia.
 2. Mở `https://react-app.walletconnect.com`, chọn Ethereum Sepolia, bấm Connect, bấm "Copy link".
 3. Dán link vào bridge, bấm "Connect to dapp", kiểm tra thẻ yêu cầu rồi bấm Approve. Dapp phải hiện tài khoản của bạn.
-4. Trong dapp, chạy `personal_sign`. MetaMask phải hiện popup; duyệt. Ghi lại chữ ký và kết quả xác minh mà dapp hiển thị.
-5. Trong dapp, chạy `eth_sendTransaction`. MetaMask phải hiện popup; duyệt. Mở hash trên `https://sepolia.etherscan.io` và ghi lại.
+4. Trong dapp, chạy `personal_sign`. Với "Review each request here first" đang bật (mặc định), thẻ "Sign a message" phải hiện trên trang bridge với nội dung tin nhắn dạng chữ; bấm "Send to wallet". MetaMask phải hiện popup; duyệt. Ghi lại chữ ký và kết quả xác minh mà dapp hiển thị.
+5. Trong dapp, chạy `eth_sendTransaction`. Thẻ "Send a transaction" phải hiện người nhận, số tiền và dữ liệu; bấm "Send to wallet". MetaMask phải hiện popup; duyệt. Mở hash trên `https://sepolia.etherscan.io` và ghi lại.
 6. Từ chối một yêu cầu trong MetaMask. Dapp phải nhận lỗi mã 4001.
 7. Chuyển MetaMask sang Base Sepolia rồi chạy `personal_sign` trên Sepolia trong dapp. Dapp phải nhận lỗi mã 4901, và MetaMask không được tự đổi mạng.
 8. Trong bridge, bấm Disconnect ở dapp vừa kết nối. Chạy lại `personal_sign` trong dapp; yêu cầu phải thất bại và MetaMask không hiện popup.
 9. Ghi lại: mỗi lần ký hoặc gửi giao dịch ở bước 4 đến 7 đều có popup MetaMask.
+10. Kết nối lại dapp, chạy `personal_sign` và bấm Reject trên thẻ của bridge. Dapp phải nhận lỗi mã 4001, và MetaMask không hiện popup.
+11. Tắt "Review each request here first", chạy `personal_sign`. Không có thẻ nào trên bridge; MetaMask phải hiện popup ngay. Bật lại tùy chọn sau khi thử.
 
-Gửi lại kết quả các bước 3 đến 9 để đóng phase 5.
+Gửi lại kết quả các bước 3 đến 11 để đóng phase 5.
 
 ## Câu hỏi còn mở
 

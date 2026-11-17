@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { getConnection, watchConnection } from 'wagmi/actions'
 import { config } from '../wagmi'
 import { V4_CHAINS } from '../v4/chains'
+import { reviewRequestsNow } from '../lib/bridge-review'
 import type { ForwardWallet } from './forward'
 import { createBridgeSessions, type BridgeSessions, type BridgeSnapshot } from './sessions'
 import { createWalletKit, type WalletMetadata } from './walletkit'
@@ -37,7 +38,7 @@ export function startBridge(metadata: WalletMetadata) {
   setStatus({ state: 'starting' })
   createWalletKit(metadata).then(
     (kit) => {
-      const bridge = createBridgeSessions(kit, SUPPORTED_CHAIN_IDS, connectedWallet)
+      const bridge = createBridgeSessions(kit, SUPPORTED_CHAIN_IDS, connectedWallet, reviewRequestsNow)
       // Sessions restored from an earlier visit may carry an account the wallet no longer uses.
       const now = getConnection(config)
       void bridge.syncWallet({ address: now.address, chainId: now.chainId })
@@ -57,7 +58,7 @@ export function useBridgeStatus(): BridgeStatus {
   return useSyncExternalStore(subscribe, () => status)
 }
 
-const EMPTY: BridgeSnapshot = { proposals: [], sessions: [] }
+const EMPTY: BridgeSnapshot = { proposals: [], sessions: [], requests: [] }
 const noSubscribe = () => () => {}
 
 /** The proposals and sessions of a started bridge, or none before it starts. */

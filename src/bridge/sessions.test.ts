@@ -272,3 +272,66 @@ describe('syncWallet', () => {
     expect(calls).toEqual([])
   })
 })
+
+describe('requests waiting for review', () => {
+  async function reviewingBridge() {
+    const wallet = fakeWallet(async () => '0xsignature')
+    const fake = fakeKit()
+    const bridge = createBridgeSessions(fake.kit, [1, 8453], wallet.getWallet, () => true)
+    fake.emit('session_proposal', proposal(1, { eip155: { chains: ['eip155:8453'], methods: ['personal_sign'], events: [] } }))
+    await bridge.approve(1, ADDRESS)
+    fake.calls.length = 0
+    return { ...fake, bridge, wallet, topic: bridge.getSnapshot().sessions[0].topic }
+  }
+  const tick = () => new Promise((r) => setTimeout(r, 0))
+
+  it('holds a request until the user sends it to the wallet', async () => {
+    const { bridge, calls, wallet, topic } = await reviewingBridge()
+    const done = bridge.handleRequest(sessionRequest(topic, 'personal_sign', ['0xdead', ADDRESS]) as never)
+    await tick()
+    expect(bridge.getSnapshot().requests).toEqual([expect.objectContaining({
+      key: `${topic}:7`, topic, dappName: 'Dapp', dappUrl: 'https://dapp.example', method: 'personal_sign', chainId: 'eip155:8453',
+    })])
+    expect(wallet.received).toEqual([])
+    bridge.approveRequest(`${topic}:7`)
+    await done
+    expect(wallet.received).toEqual([{ method: 'personal_sign', params: ['0xdead', ADDRESS] }])
+    expect(calls).toEqual([{ method: 'respondSessionRequest', args: { topic, response: { id: 7, jsonrpc: '2.0', result: '0xsignature' } } }])
+    expect(bridge.getSnapshot().requests).toEqual([])
+  })
+
+  it('answers a rejected request without reaching the wallet', async () => {
+    const { bridge, calls, wallet, topic } = await reviewingBridge()
+    const done = bridge.handleRequest(sessionRequest(topic, 'personal_sign', ['0xdead', ADDRESS]) as never)
+    await tick()
+    bridge.rejectRequest(`${topic}:7`)
+    await done
+    expect(wallet.received).toEqual([])
+    expect(calls[0]).toMatchObject({ args: { response: { id: 7, error: { code: 4001 } } } })
+  })
+
+  it('rejects the pending requests of a session that is disconnected or ends', async () => {
+    const { bridge, wallet, topic } = await reviewingBridge()
+    const first = bridge.handleRequest(sessionRequest(topic, 'personal_sign', ['0xdead', ADDRESS]) as never)
+    await tick()
+    await bridge.disconnect(topic)
+    await first
+    expect(bridge.getSnapshot().requests).toEqual([])
+
+    const again = await reviewingBridge()
+    const second = again.bridge.handleRequest(sessionRequest(again.topic, 'personal_sign', ['0xdead', ADDRESS]) as never)
+    await tick()
+    again.emit('session_delete', { id: 0, topic: again.topic })
+    await second
+    expect(again.bridge.getSnapshot().requests).toEqual([])
+    expect(wallet.received).toEqual([])
+    expect(again.wallet.received).toEqual([])
+  })
+
+  it('answers accounts at once even while reviewing', async () => {
+    const { bridge, calls, topic } = await reviewingBridge()
+    await bridge.handleRequest(sessionRequest(topic, 'eth_accounts', []) as never)
+    expect(bridge.getSnapshot().requests).toEqual([])
+    expect(calls[0]).toMatchObject({ args: { response: { result: [ADDRESS] } } })
+  })
+})

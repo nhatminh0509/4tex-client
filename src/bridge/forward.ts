@@ -20,6 +20,7 @@ export type RpcError = { code: number; message: string }
 export type ForwardOutcome = { result: unknown } | { error: RpcError }
 
 // EIP-1193 provider error codes.
+const USER_REJECTED = 4001
 const UNAUTHORIZED = 4100
 const UNSUPPORTED_METHOD = 4200
 const DISCONNECTED = 4900
@@ -50,7 +51,41 @@ export function toRpcError(e: unknown): RpcError {
   return { code: typeof err?.code === 'number' ? err.code : INTERNAL_ERROR, message: message.split('\n')[0] }
 }
 
-export async function forwardRequest(request: ForwardRequest, session: ForwardSession | undefined, wallet: ForwardWallet): Promise<ForwardOutcome> {
+/**
+ * Asks the user, in the bridge, whether a request may go on to the wallet. Only requests that would reach the
+ * wallet are reviewed; refused ones and the ones the bridge answers itself never are.
+ */
+export type ReviewRequest = () => Promise<boolean>
+
+/**
+ * Answers a request: refused, answered by the bridge, or forwarded to the wallet. With `review`, a request that
+ * would reach the wallet waits for the user's decision first, and is checked again afterwards against the wallet
+ * as it is then, since its account or chain may have changed in the meantime.
+ */
+export async function forwardRequest(
+  request: ForwardRequest,
+  session: ForwardSession | undefined,
+  getWallet: () => Promise<ForwardWallet>,
+  review?: ReviewRequest,
+): Promise<ForwardOutcome> {
+  let checked = checkRequest(request, session, await getWallet())
+  if (!('forward' in checked)) return checked
+  if (review) {
+    if (!(await review())) return fail(USER_REJECTED, 'The request was rejected in the bridge.')
+    checked = checkRequest(request, session, await getWallet())
+    if (!('forward' in checked)) return checked
+  }
+  try {
+    return { result: await checked.forward({ method: request.method, params: request.params }) }
+  } catch (e) {
+    return { error: toRpcError(e) }
+  }
+}
+
+type Checked = ForwardOutcome | { forward: NonNullable<ForwardWallet['request']> }
+
+/** Refuses or answers a request, or hands back the wallet call that would forward it. */
+function checkRequest(request: ForwardRequest, session: ForwardSession | undefined, wallet: ForwardWallet): Checked {
   const { method, params } = request
   if (!session) return fail(UNAUTHORIZED, 'This session was disconnected in the bridge.')
   if (!forwarded.has(method)) return fail(UNSUPPORTED_METHOD, `The bridge does not forward ${method}.`)
@@ -76,10 +111,5 @@ export async function forwardRequest(request: ForwardRequest, session: ForwardSe
   if (!signer || signer.toLowerCase() !== wallet.address.toLowerCase()) {
     return fail(UNAUTHORIZED, `The request is for ${signer ?? 'no account'}, but the connected wallet is ${wallet.address}.`)
   }
-
-  try {
-    return { result: await wallet.request({ method, params }) }
-  } catch (e) {
-    return { error: toRpcError(e) }
-  }
+  return { forward: wallet.request }
 }
