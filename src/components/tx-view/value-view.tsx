@@ -49,12 +49,13 @@ export function SourceBadge({ source, name }: { source?: AbiSource; name?: strin
  * a color tints the text. Pointing at the address underlines every other place that shows it (see
  * `lib/address-highlight.ts`). `compact` leaves out the buttons, for an address inside running text.
  */
-export function AddressText({ address, explorer, short = false, compact = false }: { address: Address; explorer?: string; short?: boolean; compact?: boolean }) {
+export function AddressText({ address, explorer, short = false, compact = false, name }: { address: Address; explorer?: string; short?: boolean; compact?: boolean; name?: string }) {
   const chainId = useChainScope()
   const pageOnly = usePageOnlyTags()
   const tag = useAddressTag(address, chainId)
   const color = useAddressColor(address, chainId)
-  const label = tag?.label
+  // Your own label comes first, then the contract's name (`name`), then the address itself.
+  const label = tag?.label ?? name
   const shown = lowerAddress(address)
   const text = label ?? (short ? shortHex(shown, 8, 6) : shown)
   const style: CSSProperties = { gap: 2, display: 'inline-flex', ...(color ? ({ '--addr-c': color } as CSSProperties) : {}) }
@@ -77,8 +78,9 @@ export function AddressText({ address, explorer, short = false, compact = false 
 }
 
 /**
- * An address with the name of the contract when one is known (an explorer's name, a token's name, a proxy's
- * implementation). `lookup` asks for names not yet known; leave it off for lists of arguments.
+ * An address shown by the name of the contract when one is known (an explorer's name, a token's name, a proxy's
+ * implementation), in place of the address; the address stays in the tooltip. `lookup` asks for names not yet
+ * known; leave it off for lists of arguments.
  */
 export function NamedAddress({ address, explorer, short = false, chainId, lookup = true }: {
   address: Address
@@ -87,13 +89,8 @@ export function NamedAddress({ address, explorer, short = false, chainId, lookup
   chainId?: number
   lookup?: boolean
 }) {
-  const { label, title } = useContractName(address, { chainId, lookup })
-  return (
-    <span className="cluster named-addr">
-      <AddressText address={address} explorer={explorer} short={short} />
-      {label && <span className="contract-name" title={title}>{label}</span>}
-    </span>
-  )
+  const { label } = useContractName(address, { chainId, lookup })
+  return <AddressText address={address} explorer={explorer} short={short} name={label} />
 }
 
 /** The contract's name when known, else `fallback`: for running text where the full address would not fit. */
@@ -213,7 +210,13 @@ export function Value({ value, type, components, explorer, hint }: {
       name: c.name || `[${i}]`, type: c.type, value: c.name && c.name in rec ? rec[c.name] : rec[i],
       components: 'components' in c ? (c.components as readonly AbiParameter[]) : undefined,
     }))
-    return <ParamTable params={params} explorer={explorer} nested />
+    // A tuple folds to its header, so a struct with many fields takes one line until it is opened.
+    return (
+      <details className="tuple-fold" open>
+        <summary className="cluster tuple-fold-head"><span className="tag">tuple</span><span className="subtle">{params.length} {params.length === 1 ? 'field' : 'fields'}</span></summary>
+        <ParamTable params={params} explorer={explorer} nested />
+      </details>
+    )
   }
   if (type === 'address' && typeof value === 'string' && isAddress(value)) return <NamedAddress address={value} explorer={explorer} lookup={false} />
   if (typeof value === 'bigint') return <span className="num break">{value.toString()}</span>

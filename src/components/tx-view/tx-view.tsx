@@ -447,7 +447,7 @@ function DecodedTable({ call, explorer }: { call: NonNullable<NonNullable<TxDeta
 
 const hexByte = (n: number) => `0x${n.toString(16).padStart(2, '0')}`
 
-function RouterCommands({ commands, explorer, nested = false }: { commands: RouterCommand[]; explorer?: string; nested?: boolean }) {
+export function RouterCommands({ commands, explorer, nested = false }: { commands: RouterCommand[]; explorer?: string; nested?: boolean }) {
   return (
     <ol className={`cmd-list ${nested ? 'cmd-nested' : ''}`} start={0}>
       {commands.map((c) => (

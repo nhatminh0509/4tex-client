@@ -239,6 +239,13 @@ a { color: var(--accent-text); }
 textarea.input { height: auto; padding: var(--space-2) var(--space-3); resize: vertical; }
 select.input { padding-right: var(--space-6); }
 .field-error { color: var(--danger); font-size: var(--text-xs); }
+/* Optional fields kept out of the way until opened. */
+.advanced { color: var(--text-muted); font-size: var(--text-sm); }
+.advanced > summary { cursor: pointer; list-style: none; width: fit-content; }
+.advanced > summary::-webkit-details-marker { display: none; }
+.advanced > summary::before { content: '▸ '; }
+.advanced[open] > summary::before { content: '▾ '; }
+.advanced[open] { display: grid; gap: var(--space-3); }
 
 /* Cards */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--space-4); }
@@ -504,13 +511,15 @@ select.input { padding-right: var(--space-6); }
 /* No scroll box: a list that scrolls on its own clips what is drawn at its edges. Each row's From / To / For
    groups share the width and wrap onto the next line when the row is narrow. */
 .xfer-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.xfer { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px var(--space-4); }
+/* Every row uses the same three columns, so From, To and For line up down the list. Narrow screens stack them. */
+.xfer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 16rem); align-items: center; gap: 6px var(--space-4); }
+@media (max-width: 640px) { .xfer { grid-template-columns: minmax(0, 1fr); } }
 .xfer-part { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 /* A name may wrap between its words; an address stays whole (min-content is its full width). */
-.xfer-from, .xfer-to { flex: 1 1 240px; min-width: min-content; }
+.xfer-from, .xfer-to { min-width: 0; }
 .xfer-from .break, .xfer-to .break { overflow-wrap: normal; }
 .xfer-from .addr-text.mono, .xfer-to .addr-text.mono { white-space: nowrap; }
-.xfer-for { flex: 1 1 260px; min-width: max-content; flex-wrap: nowrap; white-space: nowrap; }
+.xfer-for { min-width: 0; flex-wrap: nowrap; white-space: nowrap; }
 .xfer-for .cluster { flex-wrap: nowrap; }
 .xfer-label { font-weight: var(--weight-semibold); flex: none; white-space: nowrap; }
 .input-box { padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface-sunken); border: 1px solid var(--border); max-height: 420px; overflow: auto; }
@@ -559,13 +568,15 @@ select.input { padding-right: var(--space-6); }
 .nested-call-head::-webkit-details-marker { display: none; }
 .nested-call-head::before { content: '▸'; color: var(--text-muted); }
 details[open].nested-call > .nested-call-head::before { content: '▾'; }
+.tuple-fold-head { cursor: pointer; list-style: none; }
+.tuple-fold-head::-webkit-details-marker { display: none; }
+.tuple-fold-head::before { content: '▾'; color: var(--text-muted); }
+details:not([open]).tuple-fold > .tuple-fold-head::before { content: '▸'; }
 
-/* Contract names next to addresses */
-.named-addr { gap: var(--space-2); min-width: 0; }
-.contract-name { display: inline-block; max-width: 28ch; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--surface-sunken); color: var(--text-muted); font-size: var(--text-xs); line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Address labels, colors and the hover highlight */
-.addr-text.is-label { font-size: var(--text-sm); font-weight: var(--weight-medium); }
+/* A name stays on one line: it is cut with an ellipsis instead of wrapping, and the tooltip keeps the address. */
+.addr-text.is-label { font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* A color tints the text; mixing in the text color keeps it readable on the light and the dark theme. */
 .addr-colored .addr-text { color: color-mix(in oklch, var(--addr-c) 78%, var(--text)); font-weight: var(--weight-medium); }
 .addr-tag-btn { opacity: 0; transition: opacity var(--dur) var(--ease); }

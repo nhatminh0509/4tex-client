@@ -1,15 +1,22 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import type { Abi, Address, Hex } from 'viem'
+import { getAddress, isAddress, type Abi, type Address, type Hex } from 'viem'
+import { usePublicClient } from 'wagmi'
 import { useAbiStoreVersion, listAbis } from '../lib/abi-store'
 import { decodeManual, parseAbiInput, parseManualInput, selectorKeyOf, type ManualInput, type ManualInputFields } from '../explorer/manual-decode'
-import type { Decoded } from '../explorer/decode'
+import { decodeTx, type Decoded } from '../explorer/decode'
+import type { RouterCommand } from '../router/decode-commands'
 import { ParamTable, SourceBadge } from './tx-view/value-view'
+import { RouterCommands } from './tx-view/tx-view'
 import { NestedDecodeProvider } from './tx-view/nested-context'
 import type { ResolvedAbi } from '../explorer/resolve-abi'
 import { CopyButton, shortHex } from './ui'
 
 type Mode = ManualInputFields['mode']
-type Outcome = { status: 'idle' } | { status: 'loading' } | { status: 'decoded'; decoded: Decoded } | { status: 'unknown'; key: Hex }
+type Outcome =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'decoded'; decoded: Decoded; commands?: RouterCommand[]; contracts?: Record<Address, ResolvedAbi> }
+  | { status: 'unknown'; key: Hex }
 
 const AUTO = 'auto'
 /** The decoder has no transaction, so no contract ABIs of its own; nested calls use the chosen ABI, the library and the explorers. */
@@ -31,8 +38,13 @@ export function DecoderPage({ chainId }: { chainId: number }) {
   const [eventData, setEventData] = useState('')
   const [picked, setPicked] = useState(AUTO)
   const [abiText, setAbiText] = useState('')
+  const [contractText, setContractText] = useState('')
+  const client = usePublicClient({ chainId })
 
   const fields: ManualInputFields = { mode, data, topics, eventData }
+  const contractTrim = contractText.trim()
+  const contractAddr = isAddress(contractTrim) ? getAddress(contractTrim) : undefined
+  const contractError = contractTrim && !contractAddr ? 'The contract address is not a valid address.' : undefined
   const typed = Boolean(data.trim() || topics.trim() || eventData.trim())
   const parsed = useMemo(() => parseManualInput(fields), [mode, data, topics, eventData]) // eslint-disable-line react-hooks/exhaustive-deps
   const pasted = useMemo(() => parseAbiInput(abiText), [abiText])
@@ -42,14 +54,26 @@ export function DecoderPage({ chainId }: { chainId: number }) {
   const extra = useMemo(() => (abi ? { abi, name: abiName } : undefined), [abi, abiName])
 
   // Decoding runs only when Decode is pressed, with the input and ABI as they were at that moment.
-  const [request, setRequest] = useState<{ input: ManualInput; abi?: Abi; abiName?: string }>()
+  const [request, setRequest] = useState<{ input: ManualInput; abi?: Abi; abiName?: string; contract?: Address }>()
   const [outcome, setOutcome] = useState<Outcome>({ status: 'idle' })
   useEffect(() => {
     if (!request) return
-    const { input, abi: requestAbi, abiName: requestAbiName } = request
+    const { input, abi: requestAbi, abiName: requestAbiName, contract } = request
     const controller = new AbortController()
     setOutcome({ status: 'loading' })
     const key = selectorKeyOf(input)
+    // A contract given with no ABI chosen decodes the call the way a transaction to it is decoded: its built-in or saved ABI, and a Universal Router's commands.
+    if (contract && input.kind === 'calldata' && !requestAbi && client) {
+      decodeTx({ client, signal: controller.signal }, { chainId, to: contract, input: input.data, logs: [] })
+        .then((tx) => {
+          if (controller.signal.aborted) return
+          setOutcome(tx.call ? { status: 'decoded', decoded: tx.call, commands: tx.routerCommands, contracts: tx.contracts } : { status: 'unknown', key })
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setOutcome({ status: 'unknown', key })
+        })
+      return () => controller.abort()
+    }
     decodeManual(input, { abi: requestAbi, abiName: requestAbiName, chainId, signal: controller.signal })
       .then((decoded) => {
         if (controller.signal.aborted) return
@@ -59,18 +83,19 @@ export function DecoderPage({ chainId }: { chainId: number }) {
         if (!controller.signal.aborted) setOutcome({ status: 'unknown', key })
       })
     return () => controller.abort()
-  }, [request, chainId])
+  }, [request, chainId, client])
 
-  const canDecode = Boolean(parsed.input) && !pasted.error
+  const canDecode = Boolean(parsed.input) && !pasted.error && !contractError
   const decode = () => {
-    if (!parsed.input || pasted.error) return
-    setRequest({ input: parsed.input, abi, abiName })
+    if (!parsed.input || pasted.error || contractError) return
+    setRequest({ input: parsed.input, abi, abiName, contract: contractAddr })
   }
 
   const inputError = typed ? parsed.error : undefined
+  const resolved = outcome.status === 'decoded' && outcome.contracts ? outcome.contracts : NO_CONTRACTS
 
   return (
-    <NestedDecodeProvider chainId={chainId} contracts={NO_CONTRACTS} extra={extra} manual>
+    <NestedDecodeProvider chainId={chainId} contracts={resolved} extra={extra} manual>
       <div className="intro">
         <h1>Decode calldata or an event</h1>
         <p className="muted">Paste a transaction's input, the revert data of a failed call, or an event's topics and data. The ABI is optional: without one, saved ABIs, common ABIs and public signature databases are tried.</p>
@@ -127,6 +152,19 @@ export function DecoderPage({ chainId }: { chainId: number }) {
           />
           {pasted.error ? <span className="field-error">{pasted.error}</span> : abiText.trim() && <span className="subtle">The pasted ABI is used instead of the selection above.</span>}
         </div>
+        <details className="advanced">
+          <summary>Advanced</summary>
+          <div className="field">
+            <label className="field-label" htmlFor={`${uid}-contract`}>Contract address (optional)</label>
+            <input
+              id={`${uid}-contract`} className="input mono" spellCheck={false} autoComplete="off" value={contractText}
+              placeholder="0x…" onChange={(e) => setContractText(e.target.value)} aria-invalid={Boolean(contractError)}
+            />
+            {contractError
+              ? <span className="field-error">{contractError}</span>
+              : <span className="subtle">The contract the data was sent to. Its built-in or saved ABI decodes the call, and a Universal Router's commands are shown. Used when no ABI is chosen above.</span>}
+          </div>
+        </details>
         <div className="cluster" style={{ justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-accent" onClick={decode} disabled={!canDecode}>Decode</button>
         </div>
@@ -169,7 +207,7 @@ function Result({ mode, input, inputError, outcome }: {
         <CopyButton value={decoded.signature} label="Copy the signature" />
       </div>
       <span className="subtle mono break">{decoded.signature}</span>
-      <ParamTable params={decoded.params} />
+      {outcome.commands ? <RouterCommands commands={outcome.commands} /> : <ParamTable params={decoded.params} />}
       {decoded.source === 'guessed' && <span className="subtle">The name comes from a public signature database and may be wrong.</span>}
     </section>
   )
