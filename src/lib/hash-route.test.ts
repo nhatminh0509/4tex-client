@@ -152,3 +152,21 @@ describe('convert route', () => {
     expect(parseRoute('#/convert')).toEqual({ view: 'convert' })
   })
 })
+
+describe('tab in the tx and address routes', () => {
+  it('reads the tab from the query and round-trips it', () => {
+    const tx = { view: 'tx', hash: HASH, chainId: 8453, tab: 'trace' } as const
+    expect(routeHref(tx)).toBe(`#/tx/${HASH}?chain=8453&tab=trace`)
+    expect(parseRoute(routeHref(tx))).toEqual(tx)
+    const address = { view: 'address', address: '0x00000000000000000000000000000000000000AA', chainId: 1, tab: 'simulate' } as const
+    expect(routeHref(address)).toBe('#/address/0x00000000000000000000000000000000000000aa?chain=1&tab=simulate')
+    expect(parseRoute(routeHref(address))).toEqual(address)
+  })
+
+  it('leaves the default tab out of the URL and ignores an unknown tab', () => {
+    expect(routeHref({ view: 'tx', hash: HASH, tab: 'overview' })).toBe(`#/tx/${HASH}`)
+    expect(routeHref({ view: 'address', address: '0x00000000000000000000000000000000000000aa', tab: 'read' })).toBe('#/address/0x00000000000000000000000000000000000000aa')
+    expect(parseRoute(`#/tx/${HASH}?tab=nope`)).toMatchObject({ tab: undefined })
+    expect(parseRoute(`#/address/0x00000000000000000000000000000000000000aa?tab=read`)).toMatchObject({ tab: 'read' })
+  })
+})

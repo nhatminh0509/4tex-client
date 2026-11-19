@@ -83,8 +83,8 @@ export function App() {
       <AppHeader chainId={chainId} onChainChange={changeChain} onConnect={connect.show} />
       <main className="page">
         <div className={`column ${route.view === 'swap' || route.view === 'bridge' ? '' : 'column-wide'}`}>
-          {route.view === 'tx' ? <TxView chainId={chainId} hash={route.hash} />
-            : route.view === 'address' ? <AddressPage chainId={chainId} address={route.address} onConnect={connect.show} />
+          {route.view === 'tx' ? <TxView chainId={chainId} hash={route.hash} tab={route.tab ?? 'overview'} onTabChange={(tab) => navigate({ ...route, tab }, { replace: true })} />
+            : route.view === 'address' ? <AddressPage chainId={chainId} address={route.address} onConnect={connect.show} tab={route.tab ?? 'read'} onTabChange={(tab) => navigate({ ...route, tab }, { replace: true })} />
             : route.view === 'nft' ? <NftPage chainId={chainId} contract={route.contract} tokenId={route.tokenId} />
             : route.view === 'decode' ? <DecoderPage chainId={chainId} query={route.query} />
             : route.view === 'bridge' ? (

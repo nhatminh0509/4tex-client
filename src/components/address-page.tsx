@@ -10,14 +10,14 @@ import { argTexts } from '../explorer/abi-args'
 import { normalizeHex } from '../explorer/manual-decode'
 import { useAbiFingerprint } from '../lib/abi-store'
 import { useAddressTag } from '../lib/address-book'
-import { addressHref, txHref } from '../lib/hash-route'
+import { addressHref, txHref, type AddressTab } from '../lib/hash-route'
 import { lowerAddress } from '../lib/address-case'
 import { useT } from '../lib/i18n'
 import { useContractName } from '../hooks/use-contract-name'
 import { getV4Chain } from '../v4/chains'
 import { AbiInput } from './abi-assign'
 import { ExplorerSearch } from './explorer-search'
-import { FunctionList, type FunctionMode, type Prefill } from './contract-functions'
+import { FunctionList, type Prefill } from './contract-functions'
 import { NestedDecodeProvider } from './tx-view/nested-context'
 import { AddressText, SourceBadge } from './tx-view/value-view'
 import { shortHex } from './ui'
@@ -47,13 +47,12 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-function AddressBody({ chainId, address, onConnect }: { chainId: number; address: Address; onConnect: () => void }) {
+function AddressBody({ chainId, address, onConnect, tab, onTabChange }: { chainId: number; address: Address; onConnect: () => void; tab: AddressTab; onTabChange: (tab: AddressTab) => void }) {
   const tr = useT()
   const client = usePublicClient({ chainId })
   const chain = getV4Chain(chainId).chain
   const explorer = chain.blockExplorers?.default.url
   const abiVersion = useAbiFingerprint()
-  const [tab, setTab] = useState<FunctionMode>('read')
   const uid = useId()
   const [calldata, setCalldata] = useState('')
   const [calldataNote, setCalldataNote] = useState<{ error?: string; signature?: string }>()
@@ -101,7 +100,7 @@ function AddressBody({ chainId, address, onConnect }: { chainId: number; address
       return
     }
     const isRead = match.fn.stateMutability === 'view' || match.fn.stateMutability === 'pure'
-    setTab(isRead ? 'read' : 'write')
+    onTabChange(isRead ? 'read' : 'write')
     setCalldataNote({ signature: functionSignature(match.fn) })
     setPrefill((previous) => ({ fn: match.fn, texts: argTexts(match.fn.inputs, match.args), nonce: (previous?.nonce ?? 0) + 1 }))
   }
@@ -208,9 +207,9 @@ function AddressBody({ chainId, address, onConnect }: { chainId: number; address
                 : <span className="subtle">{tr("Paste a transaction's input to open its function with the arguments filled in.")}</span>}
           </div>
           <div className="segmented segmented-sm" role="group" aria-label={tr('Contract functions')} style={{ alignSelf: 'flex-start' }}>
-            <button type="button" aria-pressed={tab === 'read'} onClick={() => setTab('read')}>{tr('Read')} ({fns.read.length})</button>
-            <button type="button" aria-pressed={tab === 'write'} onClick={() => setTab('write')}>{tr('Write')} ({fns.write.length})</button>
-            <button type="button" aria-pressed={tab === 'simulate'} onClick={() => setTab('simulate')}>{tr('Simulate')} ({fns.write.length})</button>
+            <button type="button" aria-pressed={tab === 'read'} onClick={() => onTabChange('read')}>{tr('Read')} ({fns.read.length})</button>
+            <button type="button" aria-pressed={tab === 'write'} onClick={() => onTabChange('write')}>{tr('Write')} ({fns.write.length})</button>
+            <button type="button" aria-pressed={tab === 'simulate'} onClick={() => onTabChange('simulate')}>{tr('Simulate')} ({fns.write.length})</button>
           </div>
           {delegate && (
             <div className="notice notice-info">
@@ -242,7 +241,7 @@ function AddressBody({ chainId, address, onConnect }: { chainId: number; address
 }
 
 /** The explorer's address page: the shared search box, then the address, or a prompt when none is given. */
-export function AddressPage({ chainId, address, onConnect }: { chainId: number; address?: Address; onConnect: () => void }) {
+export function AddressPage({ chainId, address, onConnect, tab, onTabChange }: { chainId: number; address?: Address; onConnect: () => void; tab: AddressTab; onTabChange: (tab: AddressTab) => void }) {
   const tr = useT()
   const chain = getV4Chain(chainId).chain
   return (
@@ -253,7 +252,7 @@ export function AddressPage({ chainId, address, onConnect }: { chainId: number; 
         <span className="tag">{chain.name}</span>
       </div>
       {address
-        ? <AddressBody key={`${chainId}:${address}`} chainId={chainId} address={address} onConnect={onConnect} />
+        ? <AddressBody key={`${chainId}:${address}`} chainId={chainId} address={address} onConnect={onConnect} tab={tab} onTabChange={onTabChange} />
         : <p className="muted" style={{ margin: 0 }}>{tr('Paste an address or a transaction hash above.')}</p>}
     </>
   )

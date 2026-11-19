@@ -19,14 +19,14 @@ import type { Decoded } from '../../explorer/decode'
 import { AddressText, ContractNameOr, NamedAddress, ParamTable, SourceBadge, Value } from './value-view'
 import { siblingHints } from '../../explorer/nested'
 import { lowerAddress } from '../../lib/address-case'
+import type { TxTab } from '../../lib/hash-route'
 import { clearPageTags } from '../../lib/address-book'
 import { t, useT } from '../../lib/i18n'
 import { PageTagsContext } from '../address-tag-editor'
 import { ExplorerSearch } from '../explorer-search'
 
-type Tab = 'overview' | 'flow' | 'logs' | 'trace' | 'abi'
 
-export function TxView({ chainId, hash }: { chainId: number; hash?: Hex }) {
+export function TxView({ chainId, hash, tab, onTabChange }: { chainId: number; hash?: Hex; tab: TxTab; onTabChange: (tab: TxTab) => void }) {
   const tr = useT()
   const v4 = getV4Chain(chainId)
   const details = useTxDetails(chainId, hash)
@@ -50,15 +50,14 @@ export function TxView({ chainId, hash }: { chainId: number; hash?: Hex }) {
           </span>
         )}
       </div>
-      {hash ? <TxBody key={`${chainId}:${hash}`} chainId={chainId} hash={hash} details={details} />
+      {hash ? <TxBody key={`${chainId}:${hash}`} chainId={chainId} hash={hash} details={details} tab={tab} onTabChange={onTabChange} />
         : <div className="card muted">{tr('Paste a transaction hash above to see its details.')}</div>}
     </>
   )
 }
 
-function TxBody({ chainId, hash, details }: { chainId: number; hash: Hex; details: ReturnType<typeof useTxDetails> }) {
+function TxBody({ chainId, hash, details, tab, onTabChange }: { chainId: number; hash: Hex; details: ReturnType<typeof useTxDetails>; tab: TxTab; onTabChange: (tab: TxTab) => void }) {
   const tr = useT()
-  const [tab, setTab] = useState<Tab>('overview')
   // Labels chosen "this transaction only" last until this transaction is left, or another one is shown.
   useEffect(() => clearPageTags, [chainId, hash])
   const v4 = getV4Chain(chainId)
@@ -90,7 +89,7 @@ function TxBody({ chainId, hash, details }: { chainId: number; hash: Hex; detail
   const traceContracts = trace.data?.status === 'ok' ? trace.data.contracts : {}
   const contracts: Record<Address, ResolvedAbi> = { ...(data.decoded?.contracts ?? {}), ...traceContracts }
   const missingAbi = Object.values(contracts).filter((c) => !c.abi).length
-  const tabs: { id: Tab; label: ReactNode }[] = [
+  const tabs: { id: TxTab; label: ReactNode }[] = [
     { id: 'overview', label: tr('Overview') },
     { id: 'flow', label: tr('Money flow') },
     { id: 'logs', label: <>{tr('Logs')} ({logs.length})</> },
@@ -110,7 +109,7 @@ function TxBody({ chainId, hash, details }: { chainId: number; hash: Hex; detail
      <NestedDecodeProvider chainId={chainId} contracts={contracts} manual>
       <nav className="tx-tabs" role="tablist" aria-label={tr('Transaction sections')}>
         {tabs.map((item) => (
-          <button key={item.id} role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)}>{item.label}</button>
+          <button key={item.id} role="tab" aria-selected={tab === item.id} onClick={() => onTabChange(item.id)}>{item.label}</button>
         ))}
         {tx.isFetching && <span className="spinner" aria-label={tr('Refreshing')} style={{ marginLeft: 'auto' }} />}
       </nav>

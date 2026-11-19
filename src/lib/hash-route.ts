@@ -10,10 +10,16 @@ import { parseTxHash } from '../explorer/load-tx'
  */
 export type ConvertQuery = { from?: string; to?: string; value?: string; in?: 'b' }
 export type DecodeQuery = { mode?: 'event'; data?: string; topics?: string; eventData?: string }
+/** The sections of a transaction page; `overview` is the default and is left out of the URL. */
+export const TX_TABS = ['overview', 'flow', 'logs', 'trace', 'abi'] as const
+export type TxTab = (typeof TX_TABS)[number]
+/** The modes of an address page; `read` is the default and is left out of the URL. */
+export const ADDRESS_TABS = ['read', 'write', 'simulate'] as const
+export type AddressTab = (typeof ADDRESS_TABS)[number]
 
 /** `#/` is the home page with every tool; `#/swap?pool=<id>&chain=<id>` is the swap page on a pool; `#/tx/<hash>?chain=<id>` opens a transaction; `#/address/<address>?chain=<id>` opens an address or contract; `#/nft/<contract>/<tokenId>?chain=<id>` opens one NFT; `#/decode?data=<hex>` is the decoder with its input; `#/bridge` is the Wallet Connect bridge; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings. */
 export type Route =
-  | { view: 'home' } | { view: 'swap'; pool?: string; chainId?: number } | { view: 'tx'; hash?: Hex; chainId?: number } | { view: 'address'; address?: Address; chainId?: number }
+  | { view: 'home' } | { view: 'swap'; pool?: string; chainId?: number } | { view: 'tx'; hash?: Hex; chainId?: number; tab?: TxTab } | { view: 'address'; address?: Address; chainId?: number; tab?: AddressTab }
   | { view: 'nft'; contract?: Address; tokenId?: bigint; chainId?: number }
   | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert'; query?: ConvertQuery }
 
@@ -21,6 +27,12 @@ export type Route =
 function chainParam(query: string): number | undefined {
   const chain = Number(new URLSearchParams(query).get('chain'))
   return Number.isInteger(chain) && V4_BY_ID.has(chain) ? chain : undefined
+}
+
+/** The tab named by the `tab` query parameter, or undefined when it is missing or not one of `tabs`. */
+function tabParam<T extends string>(query: string, tabs: readonly T[]): T | undefined {
+  const tab = new URLSearchParams(query).get('tab')
+  return tabs.find((t) => t === tab)
 }
 
 /** The decoder's input from its query parameters; undefined when none is given. */
@@ -70,14 +82,14 @@ export function parseRoute(hash: string): Route {
   }
   if (parts[0] === 'epoch') return { view: 'epoch', input: new URLSearchParams(query).get('input') || undefined }
   if (parts[0] === 'address') {
-    return { view: 'address', address: parts[1] && isAddress(parts[1], { strict: false }) ? getAddress(parts[1]) : undefined, chainId: chainParam(query) }
+    return { view: 'address', address: parts[1] && isAddress(parts[1], { strict: false }) ? getAddress(parts[1]) : undefined, chainId: chainParam(query), tab: tabParam(query, ADDRESS_TABS) }
   }
   if (parts[0] === 'nft') {
     const contract = parts[1] && isAddress(parts[1], { strict: false }) ? getAddress(parts[1]) : undefined
     return { view: 'nft', contract, tokenId: parts[2] && /^\d{1,78}$/.test(parts[2]) ? BigInt(parts[2]) : undefined, chainId: chainParam(query) }
   }
   if (parts[0] !== 'tx') return { view: 'home' }
-  return { view: 'tx', hash: parts[1] ? parseTxHash(parts[1]) : undefined, chainId: chainParam(query) }
+  return { view: 'tx', hash: parts[1] ? parseTxHash(parts[1]) : undefined, chainId: chainParam(query), tab: tabParam(query, TX_TABS) }
 }
 
 export function routeHref(route: Route): string {
@@ -103,7 +115,12 @@ export function routeHref(route: Route): string {
     return `#/convert${qs ? `?${qs}` : ''}`
   }
   if (route.view === 'epoch') return `#/epoch${route.input ? `?${new URLSearchParams({ input: route.input })}` : ''}`
-  const query = route.chainId ? `?chain=${route.chainId}` : ''
+  const params = new URLSearchParams()
+  if (route.chainId) params.set('chain', String(route.chainId))
+  if (route.view === 'address' && route.tab && route.tab !== 'read') params.set('tab', route.tab)
+  if (route.view === 'tx' && route.tab && route.tab !== 'overview') params.set('tab', route.tab)
+  const text = params.toString()
+  const query = text ? `?${text}` : ''
   if (route.view === 'address') return `#/address${route.address ? `/${route.address.toLowerCase()}` : ''}${query}`
   if (route.view === 'nft') {
     return `#/nft${route.contract ? `/${route.contract.toLowerCase()}${route.tokenId !== undefined ? `/${route.tokenId}` : ''}` : ''}${query}`
