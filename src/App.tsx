@@ -17,6 +17,7 @@ import { EpochPage } from './components/epoch-page'
 import { CalculatorPage } from './components/calculator-page'
 import { ConvertPage } from './components/convert-page'
 import { DecoderPage } from './components/decoder-page'
+import { SimulatorPage } from './components/simulator-page'
 import { HomePage } from './components/home-page'
 import { AddressPage } from './components/address-page'
 import { NftPage } from './components/nft-page'
@@ -87,6 +88,7 @@ export function App() {
             : route.view === 'address' ? <AddressPage chainId={chainId} address={route.address} onConnect={connect.show} tab={route.tab ?? 'read'} onTabChange={(tab) => navigate({ ...route, tab }, { replace: true })} />
             : route.view === 'nft' ? <NftPage chainId={chainId} contract={route.contract} tokenId={route.tokenId} />
             : route.view === 'decode' ? <DecoderPage chainId={chainId} query={route.query} />
+            : route.view === 'simulate' ? <SimulatorPage chainId={chainId} />
             : route.view === 'bridge' ? (
               <Suspense fallback={<div className="card muted cluster" role="status"><span className="spinner" aria-hidden /> {tr('Loading the bridge')}</div>}>
                 <BridgePage chainId={chainId} onConnect={connect.show} />

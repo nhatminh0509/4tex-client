@@ -69,6 +69,11 @@ export const TOOLS: readonly Tool[] = [
     href: () => routeHref({ view: 'bridge' }), roles: ['developer'],
   },
   {
+    view: 'simulate', label: 'Simulator', title: 'Simulate a call or transaction',
+    description: 'Paste a cast command, a transaction JSON or a viem error log and run it as an eth_call: see whether it succeeds or reverts, and why. Nothing is sent.',
+    href: () => routeHref({ view: 'simulate' }), roles: ['developer'],
+  },
+  {
     view: 'text', label: 'Text case', title: 'Convert text to each case',
     description: 'Convert text between camelCase, snake_case, kebab-case, title case and more, and checksum Ethereum addresses (EIP-55).',
     href: () => routeHref({ view: 'text' }), roles: ['developer'],

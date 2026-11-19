@@ -21,7 +21,7 @@ export type AddressTab = (typeof ADDRESS_TABS)[number]
 export type Route =
   | { view: 'home' } | { view: 'swap'; pool?: string; chainId?: number } | { view: 'tx'; hash?: Hex; chainId?: number; tab?: TxTab } | { view: 'address'; address?: Address; chainId?: number; tab?: AddressTab }
   | { view: 'nft'; contract?: Address; tokenId?: bigint; chainId?: number }
-  | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert'; query?: ConvertQuery }
+  | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert'; query?: ConvertQuery } | { view: 'simulate' }
 
 /** A configured chain id from the `chain` query parameter. */
 function chainParam(query: string): number | undefined {
@@ -70,6 +70,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'rpc') return { view: 'rpc' }
   if (parts[0] === 'text') return { view: 'text' }
   if (parts[0] === 'calculator') return { view: 'calculator' }
+  if (parts[0] === 'simulate') return { view: 'simulate' }
   if (parts[0] === 'convert') {
     const params = new URLSearchParams(query)
     const q: ConvertQuery = {}
@@ -108,6 +109,7 @@ export function routeHref(route: Route): string {
   if (route.view === 'rpc') return '#/rpc'
   if (route.view === 'text') return '#/text'
   if (route.view === 'calculator') return '#/calculator'
+  if (route.view === 'simulate') return '#/simulate'
   if (route.view === 'convert') {
     const params = new URLSearchParams()
     for (const key of ['from', 'to', 'value', 'in'] as const) if (route.query?.[key]) params.set(key, route.query[key]!)
