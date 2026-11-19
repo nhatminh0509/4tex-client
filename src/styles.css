@@ -143,6 +143,8 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
+/* Vietnamese labels run longer than English: a button or tag keeps its text on one line instead of breaking mid-word. */
+button, .tag, .settings-switch > span:first-child { white-space: nowrap; }
 a { color: var(--accent-text); }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .num { font-variant-numeric: tabular-nums; }
@@ -450,14 +452,18 @@ select.input { padding-right: var(--space-6); }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 700ms linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* The menu moves under the name, scrolling sideways if it grows long. */
-@media (max-width: 720px) {
-  .topbar { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--space-2); padding: var(--space-3) var(--space-4) var(--space-2); }
+/* The menu moves under the name, scrolling sideways if it grows long. Vietnamese labels are longer, so the menu moves at 1200px. */
+@media (max-width: 1200px) {
+  .topbar { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: var(--space-2); }
   .main-nav { grid-column: 1 / -1; order: 3; margin-inline: calc(-1 * var(--space-2)); }
+}
+@media (max-width: 720px) {
+  .topbar { padding: var(--space-3) var(--space-4) var(--space-2); }
   .main-nav a { min-height: 44px; }
 }
 @media (max-width: 520px) {
   .chain-trigger { width: 112px; }
+  .topbar-actions { grid-column: 1 / -1; }
   .page { padding-top: var(--space-3); }
   .amount-input { font-size: 1.875rem; }
   .card { padding: var(--space-3); }
