@@ -3,6 +3,7 @@ import { V4_CHAINS } from '../v4/chains'
 import { MAX_LABEL, colorCss, commitAddressTag, getAddressTag, scopeOfAddress, setPageTag } from '../lib/address-book'
 import { useChainScope } from '../lib/chain-scope'
 import { lowerAddress } from '../lib/address-case'
+import { useT } from '../lib/i18n'
 import type { SheetScope } from '../lib/sheet-token'
 import { StorageSelect } from './storage-select'
 import { Modal } from './ui'
@@ -25,13 +26,14 @@ export const openAddressEditor = (address: string, pageOnly = false) => setEditi
  * another address). `slot` is the color it already has, if any.
  */
 export function HighlightSwitch({ checked, onChange, slot, id }: { checked: boolean; onChange: (on: boolean) => void; slot?: number; id: string }) {
+  const tr = useT()
   const css = checked ? colorCss(slot) : undefined
   return (
     <label className="cluster" htmlFor={id} style={{ cursor: 'pointer' }}>
       <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span>Highlight with a color</span>
+      <span>{tr('Highlight with a color')}</span>
       <span className="book-dot" style={css ? { background: css } : undefined} aria-hidden />
-      <span className="subtle">{checked ? (slot === undefined ? 'a color is picked when you save' : 'its own color') : 'no color'}</span>
+      <span className="subtle">{checked ? (slot === undefined ? tr('a color is picked when you save') : tr('its own color')) : tr('no color')}</span>
     </label>
   )
 }
@@ -47,19 +49,20 @@ export const scopeOf = (chains: number[] | undefined): Scope => chains ?? 'all'
 
 /** The "Applies on" choice: every network, or the networks ticked. */
 export function ScopeSelect({ id, value, onChange }: { id: string; value: Scope; onChange: (scope: Scope) => void }) {
+  const tr = useT()
   const listed = value === 'all' ? [] : value
   const toggle = (chainId: number) => onChange(listed.includes(chainId) ? listed.filter((c) => c !== chainId) : [...listed, chainId])
   return (
     <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-      <legend className="field-label">Applies on</legend>
+      <legend className="field-label">{tr('Applies on')}</legend>
       <div className="cluster">
         <label className="cluster" htmlFor={`${id}-all`}>
           <input id={`${id}-all`} type="radio" name={id} checked={value === 'all'} onChange={() => onChange('all')} />
-          <span>All networks</span>
+          <span>{tr('All networks')}</span>
         </label>
         <label className="cluster" htmlFor={`${id}-some`}>
           <input id={`${id}-some`} type="radio" name={id} checked={value !== 'all'} onChange={() => onChange([])} />
-          <span>Selected networks</span>
+          <span>{tr('Selected networks')}</span>
         </label>
       </div>
       {value !== 'all' && (
@@ -72,12 +75,13 @@ export function ScopeSelect({ id, value, onChange }: { id: string; value: Scope;
           ))}
         </div>
       )}
-      {value !== 'all' && listed.length === 0 && <span className="field-error">Tick at least one network, or choose all networks.</span>}
+      {value !== 'all' && listed.length === 0 && <span className="field-error">{tr('Tick at least one network, or choose all networks.')}</span>}
     </fieldset>
   )
 }
 
 function Editor({ address, pageOnly, onClose }: { address: string; pageOnly: boolean; onClose: () => void }) {
+  const tr = useT()
   const chainId = useChainScope()
   const existing = getAddressTag(address, chainId)
   const [label, setLabel] = useState(existing?.label ?? '')
@@ -86,6 +90,7 @@ function Editor({ address, pageOnly, onClose }: { address: string; pageOnly: boo
   const [saved, setSaved] = useState<SheetScope>(scopeOfAddress(address) ?? 'local')
   // On the transaction page the default is not to save: the label applies to this transaction only.
   const [onPage, setOnPage] = useState(pageOnly)
+  const [saving, setSaving] = useState(false)
   const empty = !label.trim() && !highlight
   const noNetwork = scope !== 'all' && scope.length === 0
 
@@ -94,13 +99,23 @@ function Editor({ address, pageOnly, onClose }: { address: string; pageOnly: boo
     if (onPage) { setPageTag(address, input); return true }
     return commitAddressTag(address, { ...input, scope: saved })
   }
+  // Shared entries wait for the sheet, so the buttons stay disabled until the save answers.
+  const run = async (input: Parameters<typeof apply>[0]) => {
+    setSaving(true)
+    try {
+      if (await apply(input)) onClose()
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <form
       className="stack"
-      onSubmit={async (e) => {
+      aria-busy={saving}
+      onSubmit={(e) => {
         e.preventDefault()
-        if (await apply({ label, highlight, chains: chainsOf(scope) })) onClose()
+        void run({ label, highlight, chains: chainsOf(scope) })
       }}
     >
       <div className="mono break subtle">{lowerAddress(address)}</div>
@@ -110,22 +125,24 @@ function Editor({ address, pageOnly, onClose }: { address: string; pageOnly: boo
         pageOption={pageOnly} pageSelected={onPage} onPage={() => setOnPage(true)}
       />
       <div className="field">
-        <label className="field-label" htmlFor="addr-label">Label</label>
+        <label className="field-label" htmlFor="addr-label">{tr('Label')}</label>
         <input
           id="addr-label" className="input" autoComplete="off" autoFocus maxLength={MAX_LABEL}
-          placeholder="e.g. Treasury, my bot, router" value={label} onChange={(e) => setLabel(e.target.value)}
+          placeholder={tr('e.g. Treasury, my bot, router')} value={label} onChange={(e) => setLabel(e.target.value)}
         />
       </div>
       <HighlightSwitch id="addr-highlight" checked={highlight} onChange={setHighlight} slot={existing?.slot} />
-      <p className="subtle" style={{ margin: 0 }}>The color is chosen for you and no other address shares it; pointing at the address underlines it wherever it shows.</p>
+      <p className="subtle" style={{ margin: 0 }}>{tr('The color is chosen for you and no other address shares it; pointing at the address underlines it wherever it shows.')}</p>
       <div className="cluster">
-        <button className="btn btn-soft btn-sm" type="submit" disabled={noNetwork || (empty && !existing)}>{empty ? 'Remove' : 'Save'}</button>
+        <button className="btn btn-soft btn-sm" type="submit" disabled={saving || noNetwork || (empty && !existing)}>
+          {saving ? <><span className="spinner" aria-hidden /> {tr('Saving…')}</> : empty ? tr('Remove') : tr('Save')}
+        </button>
         {existing && !empty && (
-          <button className="btn btn-sm" type="button" onClick={async () => { if (await apply({})) onClose() }}>
-            Remove label and highlight
+          <button className="btn btn-sm" type="button" disabled={saving} onClick={() => void run({})}>
+            {tr('Remove label and highlight')}
           </button>
         )}
-        <button className="btn btn-ghost btn-sm" type="button" onClick={onClose}>Cancel</button>
+        <button className="btn btn-ghost btn-sm" type="button" disabled={saving} onClick={onClose}>{tr('Cancel')}</button>
       </div>
     </form>
   )
@@ -133,10 +150,11 @@ function Editor({ address, pageOnly, onClose }: { address: string; pageOnly: boo
 
 /** The dialog for labelling and coloring an address; mounted once, opened with `openAddressEditor`. */
 export function AddressTagEditor() {
+  const tr = useT()
   const target = useSyncExternalStore(subscribe, () => editing)
   if (!target) return null
   return (
-    <Modal title="Label this address" onClose={() => setEditing(undefined)}>
+    <Modal title={tr('Label this address')} onClose={() => setEditing(undefined)}>
       <Editor key={target.address} address={target.address} pageOnly={target.pageOnly} onClose={() => setEditing(undefined)} />
     </Modal>
   )

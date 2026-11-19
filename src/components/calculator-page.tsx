@@ -1,10 +1,12 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { binaryOf, evaluate, hexOf } from '../lib/calculator'
+import { useT } from '../lib/i18n'
 /** Text that copies itself when it is clicked, with the copy shown as a title. */
 function CopyText({ value, className, style, children }: { value: string; className?: string; style?: CSSProperties; children: ReactNode }) {
+  const tr = useT()
   return (
     <button
-      type="button" className={className} title="Click to copy"
+      type="button" className={className} title={tr('Click to copy')}
       style={{ display: 'block', width: '100%', background: 'none', border: 0, padding: 0, color: 'inherit', cursor: 'copy', textAlign: 'left', minWidth: 0, ...style }}
       onClick={() => navigator.clipboard?.writeText(value).catch(() => undefined)}
     >{children}</button>
@@ -82,6 +84,7 @@ const COLUMN: CSSProperties = { maxWidth: 420, width: '100%', margin: '0 auto' }
 
 /** A calculator like a search box: type or tap an expression and its result shows as you go, with exact decimals. */
 export function CalculatorPage() {
+  const tr = useT()
   const uid = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const caret = useRef<number | undefined>(undefined)
@@ -128,7 +131,7 @@ export function CalculatorPage() {
 
   const renderKey = (key: Key) => (
     <button
-      key={key.label} type="button" aria-label={key.action ?? `Insert ${key.label}`}
+      key={key.label} type="button" aria-label={key.action ? tr(key.action) : tr('Insert {label}', { label: key.label })}
       className={`btn ${TONE_CLASS[key.tone]}`}
       style={{ height: 48, padding: 0, fontSize: key.tone === 'function' ? 'var(--text-sm)' : 'var(--text-lg)' }}
       disabled={key.action === 'equals' && result === undefined}
@@ -141,14 +144,14 @@ export function CalculatorPage() {
   return (
     <>
       <div className="intro">
-        <h1>Calculator</h1>
-        <p className="muted">Type an expression or tap the keys. The result is exact, with no rounding to floating point.</p>
+        <h1>{tr('Calculator')}</h1>
+        <p className="muted">{tr('Type an expression or tap the keys. The result is exact, with no rounding to floating point.')}</p>
       </div>
 
-      <section className="card card-raised stack" aria-label="Calculator" style={COLUMN}>
+      <section className="card card-raised stack" aria-label={tr('Calculator')} style={COLUMN}>
         <div className="cluster" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <label className="field-label" htmlFor={`${uid}-expression`}>Expression</label>
-          <button type="button" className={`btn btn-sm ${advancedOpen ? 'btn-soft' : 'btn-ghost'}`} aria-expanded={advancedOpen} onClick={() => setAdvancedOpen(!advancedOpen)}>Advanced</button>
+          <label className="field-label" htmlFor={`${uid}-expression`}>{tr('Expression')}</label>
+          <button type="button" className={`btn btn-sm ${advancedOpen ? 'btn-soft' : 'btn-ghost'}`} aria-expanded={advancedOpen} onClick={() => setAdvancedOpen(!advancedOpen)}>{tr('Advanced')}</button>
         </div>
         <div className="field">
           <input
@@ -166,15 +169,15 @@ export function CalculatorPage() {
         )}
         {outcome && 'error' in outcome && <span className="field-error">{outcome.error}</span>}
 
-        <div role="group" aria-label="Keypad" style={GRID}>{BASIC.map(renderKey)}</div>
-        <div role="group" aria-label="Functions and constants" style={GRID}>{FUNCTIONS.map(renderKey)}</div>
+        <div role="group" aria-label={tr('Keypad')} style={GRID}>{BASIC.map(renderKey)}</div>
+        <div role="group" aria-label={tr('Functions and constants')} style={GRID}>{FUNCTIONS.map(renderKey)}</div>
         {advancedOpen && (
           <>
             <label className="cluster subtle">
               <input type="checkbox" checked={showBinary} onChange={(e) => setShowBinary(e.target.checked)} />
-              Show binary
+              {tr('Show binary')}
             </label>
-            <div role="group" aria-label="More ether units" style={GRID}>{ADVANCED_UNITS.map(renderKey)}</div>
+            <div role="group" aria-label={tr('More ether units')} style={GRID}>{ADVANCED_UNITS.map(renderKey)}</div>
           </>
         )}
       </section>

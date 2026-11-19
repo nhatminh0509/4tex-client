@@ -5,6 +5,7 @@ import { V4_BY_ID } from '../v4/chains'
 import { lowerAddress } from '../lib/address-case'
 import { loadBridgeMetadata, parseBridgeMetadata, resetBridgeMetadata, saveBridgeMetadata } from '../lib/bridge-metadata'
 import { saveReviewRequests, useReviewRequests } from '../lib/bridge-review'
+import { t, useT } from '../lib/i18n'
 import { setBridgeChain, startBridge, useBridgeSnapshot, useBridgeStatus } from '../bridge/bridge-store'
 import { describeRequest } from '../bridge/describe'
 import {
@@ -14,7 +15,7 @@ import type { BridgeSession, BridgeSessions, PendingProposal, PendingRequest } f
 import { walletKitProjectId } from '../bridge/walletkit'
 import { CopyButton, shortHex } from './ui'
 
-const chainName = (id: number) => V4_BY_ID.get(id)?.chain.name ?? `Chain ${id}`
+const chainName = (id: number) => V4_BY_ID.get(id)?.chain.name ?? t('Chain {id}', { id })
 const chainOfCaip = (caip2: string) => {
   const id = Number(caip2.split(':')[1])
   return Number.isInteger(id) && id > 0 ? chainName(id) : caip2
@@ -54,67 +55,68 @@ function useAction() {
 }
 
 function ProposalCard({ proposal, bridge, address, impersonating }: { proposal: PendingProposal; bridge: BridgeSessions; address?: string; impersonating: boolean }) {
+  const tr = useT()
   const action = useAction()
   const { check } = proposal
   const verified = proposal.validation === 'VALID' && !proposal.isScam
   const claimedHost = hostOf(proposal.url)
   const originHost = hostOf(proposal.origin)
   return (
-    <section className="card card-raised stack" aria-label={`Connection request from ${proposal.name}`}>
+    <section className="card card-raised stack" aria-label={tr('Connection request from {name}', { name: proposal.name })}>
       <div className="cluster">
         <DappIcon icons={proposal.icons} />
         <div style={{ minWidth: 0, flex: 1 }}>
-          <h2 className="card-title break">{proposal.name || 'Unnamed dapp'} wants to connect</h2>
+          <h2 className="card-title break">{tr('{name} wants to connect', { name: proposal.name || tr('Unnamed dapp') })}</h2>
           <span className="subtle break">{proposal.url}</span>
         </div>
       </div>
       <div className="rows">
         <div className="row-kv">
-          <span>Seen from</span>
-          <span className="break">{proposal.origin || 'unknown origin'}</span>
+          <span>{tr('Seen from')}</span>
+          <span className="break">{proposal.origin || tr('unknown origin')}</span>
         </div>
         <div className="row-kv">
-          <span>Verification</span>
+          <span>{tr('Verification')}</span>
           <span>
-            {proposal.isScam ? <span className="tag tag-danger">Known scam</span>
-              : verified ? <span className="tag tag-success">Verified domain</span>
-              : proposal.validation === 'INVALID' ? <span className="tag tag-danger">Domain mismatch</span>
-              : <span className="tag tag-warning">Unverified</span>}
+            {proposal.isScam ? <span className="tag tag-danger">{tr('Known scam')}</span>
+              : verified ? <span className="tag tag-success">{tr('Verified domain')}</span>
+              : proposal.validation === 'INVALID' ? <span className="tag tag-danger">{tr('Domain mismatch')}</span>
+              : <span className="tag tag-warning">{tr('Unverified')}</span>}
           </span>
         </div>
         <div className="row-kv">
-          <span>Networks</span>
-          <span>{proposal.requestedChains.map(chainOfCaip).join(', ') || 'none'}</span>
+          <span>{tr('Networks')}</span>
+          <span>{proposal.requestedChains.map(chainOfCaip).join(', ') || tr('none')}</span>
         </div>
         <div className="row-kv">
-          <span>Methods</span>
-          <span className="mono break">{proposal.requestedMethods.join(', ') || 'none'}</span>
+          <span>{tr('Methods')}</span>
+          <span className="mono break">{proposal.requestedMethods.join(', ') || tr('none')}</span>
         </div>
       </div>
       <p className="subtle" style={{ margin: 0 }}>
-        The name, link and icon are what the dapp says about itself.
-        {claimedHost && originHost && claimedHost !== originHost && ` It claims ${claimedHost} but the request came from ${originHost}.`}
+        {tr('The name, link and icon are what the dapp says about itself.')}
+        {claimedHost && originHost && claimedHost !== originHost && ` ${tr('It claims {claimed} but the request came from {origin}.', { claimed: claimedHost, origin: originHost })}`}
       </p>
-      {proposal.isScam && <div className="notice notice-danger">WalletConnect lists this domain as a scam. Reject it.</div>}
+      {proposal.isScam && <div className="notice notice-danger">{tr('WalletConnect lists this domain as a scam. Reject it.')}</div>}
       {!check.ok && <div className="notice notice-danger">{check.reason}</div>}
-      {check.ok && !address && <div className="notice notice-warning">Connect a wallet in this app first: the dapp is given its address.</div>}
+      {check.ok && !address && <div className="notice notice-warning">{tr('Connect a wallet in this app first: the dapp is given its address.')}</div>}
       {check.ok && address && (
         <div className="notice notice-info">
-          Approving gives the dapp <span className="mono">{shortHex(lowerAddress(address))}</span> on {check.chainIds.map(chainName).join(', ')}.
+          {tr('Approving gives the dapp {address} on {chains}.', { address: shortHex(lowerAddress(address)), chains: check.chainIds.map(chainName).join(', ') })}
           {impersonating
-            ? ' This address is impersonated: its transactions are only simulated and its signatures refused.'
-            : ' Every signature and transaction it asks for still opens your wallet for approval.'}
+            ? ` ${tr('This address is impersonated: its transactions are only simulated and its signatures refused.')}`
+            : ` ${tr('Every signature and transaction it asks for still opens your wallet for approval.')}`}
         </div>
       )}
       {action.error && <div className="field-error">{action.error}</div>}
       <div className="cluster" style={{ justifyContent: 'flex-end' }}>
-        <button className="btn" disabled={action.busy} onClick={() => action.run(() => bridge.reject(proposal.id))}>Reject</button>
+        <button className="btn" disabled={action.busy} onClick={() => action.run(() => bridge.reject(proposal.id))}>{tr('Reject')}</button>
         <button
           className="btn btn-accent"
           disabled={action.busy || !check.ok || !address || proposal.isScam}
           onClick={() => action.run(() => bridge.approve(proposal.id, address))}
         >
-          Approve
+          {tr('Approve')}
         </button>
       </div>
     </section>
@@ -123,15 +125,16 @@ function ProposalCard({ proposal, bridge, address, impersonating }: { proposal: 
 
 /** A signature or transaction a connected dapp asks for, waiting for the user before it reaches the wallet. */
 function RequestCard({ request, bridge, impersonating }: { request: PendingRequest; bridge: BridgeSessions; impersonating: boolean }) {
+  const tr = useT()
   const chainId = Number(request.chainId.split(':')[1])
   const description = describeRequest(request.method, request.params, V4_BY_ID.get(chainId)?.chain.nativeCurrency.symbol)
   return (
-    <section className="card card-raised stack" aria-label={`${description.title} for ${request.dappName || 'a dapp'}`}>
+    <section className="card card-raised stack" aria-label={`${description.title} for ${request.dappName || tr('a dapp')}`}>
       <div className="card-head" style={{ marginBottom: 0 }}>
         <h2 className="card-title">{description.title}</h2>
         <span className="tag tag-accent">{chainOfCaip(request.chainId)}</span>
       </div>
-      <span className="subtle break">Asked by {request.dappName || 'a dapp'}{request.dappUrl && ` · ${request.dappUrl}`}</span>
+      <span className="subtle break">{tr('Asked by {dapp}', { dapp: request.dappName || tr('a dapp') })}{request.dappUrl && ` · ${request.dappUrl}`}</span>
       <div className="rows">
         {description.rows.map(([label, value]) => (
           <div className="row-kv" key={label}>
@@ -141,18 +144,18 @@ function RequestCard({ request, bridge, impersonating }: { request: PendingReque
         ))}
       </div>
       <details>
-        <summary className="subtle">Raw request ({request.method})</summary>
+        <summary className="subtle">{tr('Raw request ({method})', { method: request.method })}</summary>
         <pre className="mono bridge-raw">{description.raw}</pre>
       </details>
       <p className="subtle" style={{ margin: 0 }}>
         {impersonating
-          ? 'The bridge holds no key for the impersonated address: a transaction is only simulated, a signature is refused. The dapp is told either way.'
-          : 'Sending it to your wallet does not sign it: your wallet asks you to confirm it again.'}
+          ? tr('The bridge holds no key for the impersonated address: a transaction is only simulated, a signature is refused. The dapp is told either way.')
+          : tr('Sending it to your wallet does not sign it: your wallet asks you to confirm it again.')}
       </p>
       <div className="cluster" style={{ justifyContent: 'flex-end' }}>
-        <button className="btn" onClick={() => bridge.rejectRequest(request.key)}>Reject</button>
+        <button className="btn" onClick={() => bridge.rejectRequest(request.key)}>{tr('Reject')}</button>
         <button className="btn btn-accent" onClick={() => bridge.approveRequest(request.key)}>
-          {!impersonating ? 'Send to wallet' : request.method === 'eth_sendTransaction' ? 'Simulate' : 'Continue'}
+          {!impersonating ? tr('Send to wallet') : request.method === 'eth_sendTransaction' ? tr('Simulate') : tr('Continue')}
         </button>
       </div>
     </section>
@@ -164,6 +167,7 @@ function RequestCard({ request, bridge, impersonating }: { request: PendingReque
  * transactions are simulated instead of sent.
  */
 function IdentityCard({ chainId, onConnect }: { chainId: number; onConnect: () => void }) {
+  const tr = useT()
   const { address, isConnected, chainId: walletChainId } = useAccount()
   const impersonated = useImpersonatedAddress()
   const [mode, setMode] = useState<'wallet' | 'impersonate'>(impersonated ? 'impersonate' : 'wallet')
@@ -178,34 +182,34 @@ function IdentityCard({ chainId, onConnect }: { chainId: number; onConnect: () =
   const impersonate = (e: FormEvent) => {
     e.preventDefault()
     const value = input.trim()
-    if (!isAddress(value, { strict: false })) return setError('Enter a 0x address of 40 hex characters.')
+    if (!isAddress(value, { strict: false })) return setError(tr('Enter a 0x address of 40 hex characters.'))
     setError(undefined)
     setImpersonatedAddress(value as Address)
   }
 
   return (
-    <section className="card stack" aria-label="Account shown to dapps">
-      <div className="segmented segmented-sm" role="group" aria-label="Account shown to dapps" style={{ alignSelf: 'flex-start' }}>
-        <button type="button" aria-pressed={mode === 'wallet'} onClick={useWallet}>Connected wallet</button>
-        <button type="button" aria-pressed={mode === 'impersonate'} onClick={() => setMode('impersonate')}>Impersonate an address</button>
+    <section className="card stack" aria-label={tr('Account shown to dapps')}>
+      <div className="segmented segmented-sm" role="group" aria-label={tr('Account shown to dapps')} style={{ alignSelf: 'flex-start' }}>
+        <button type="button" aria-pressed={mode === 'wallet'} onClick={useWallet}>{tr('Connected wallet')}</button>
+        <button type="button" aria-pressed={mode === 'impersonate'} onClick={() => setMode('impersonate')}>{tr('Impersonate an address')}</button>
       </div>
 
       {mode === 'wallet' && (isConnected && address ? (
         <div className="cluster" style={{ justifyContent: 'space-between' }}>
-          <span>Forwarding to <span className="mono">{shortHex(lowerAddress(address))}</span> on {walletChainId ? chainName(walletChainId) : 'an unknown network'}</span>
-          {walletChainId !== undefined && walletChainId !== chainId && <span className="tag tag-warning">App network is {chainName(chainId)}</span>}
+          <span>{tr('Forwarding to {address} on {chain}', { address: shortHex(lowerAddress(address)), chain: walletChainId ? chainName(walletChainId) : tr('an unknown network') })}</span>
+          {walletChainId !== undefined && walletChainId !== chainId && <span className="tag tag-warning">{tr('App network is {chain}', { chain: chainName(chainId) })}</span>}
         </div>
       ) : (
         <div className="cluster" style={{ justifyContent: 'space-between' }}>
-          <span className="muted">No wallet connected. Dapps can pair, but nothing can be approved or signed until you connect one.</span>
-          <button className="btn btn-soft" onClick={onConnect}>Connect</button>
+          <span className="muted">{tr('No wallet connected. Dapps can pair, but nothing can be approved or signed until you connect one.')}</span>
+          <button className="btn btn-soft" onClick={onConnect}>{tr('Connect')}</button>
         </div>
       ))}
 
       {mode === 'impersonate' && (
         <form className="stack" onSubmit={impersonate}>
           <div className="field">
-            <label className="field-label" htmlFor="bridge-impersonate">Address to impersonate</label>
+            <label className="field-label" htmlFor="bridge-impersonate">{tr('Address to impersonate')}</label>
             <div className="cluster" style={{ flexWrap: 'nowrap' }}>
               <input
                 id="bridge-impersonate"
@@ -217,17 +221,17 @@ function IdentityCard({ chainId, onConnect }: { chainId: number; onConnect: () =
                 autoComplete="off"
                 spellCheck={false}
               />
-              <button className="btn btn-accent" type="submit" disabled={!input.trim()}>Impersonate</button>
+              <button className="btn btn-accent" type="submit" disabled={!input.trim()}>{tr('Impersonate')}</button>
             </div>
           </div>
           {error && <div className="field-error">{error}</div>}
           {impersonated ? (
             <div className="notice notice-info">
-              Dapps see <span className="mono">{lowerAddress(impersonated)}</span> on {chainName(chainId)} (the network selected in the header).
-              Transactions are simulated with eth_call and never sent; signature requests are shown and refused.
+              {tr('Dapps see {address} on {chain} (the network selected in the header).', { address: lowerAddress(impersonated), chain: chainName(chainId) })}{' '}
+              {tr('Transactions are simulated with eth_call and never sent; signature requests are shown and refused.')}
             </div>
           ) : (
-            <div className="notice notice-warning">Enter an address: until then the bridge answers for no account.</div>
+            <div className="notice notice-warning">{tr('Enter an address: until then the bridge answers for no account.')}</div>
           )}
         </form>
       )}
@@ -236,23 +240,25 @@ function IdentityCard({ chainId, onConnect }: { chainId: number; onConnect: () =
 }
 
 function OutcomeTag({ outcome }: { outcome: SimulationEntry['outcome'] }) {
-  if (outcome.status === 'success') return <span className="tag tag-success">Would succeed</span>
-  if (outcome.status === 'reverted') return <span className="tag tag-danger">Would revert</span>
-  if (outcome.status === 'failed') return <span className="tag tag-warning">Simulation failed</span>
-  return <span className="tag">Signature refused</span>
+  const tr = useT()
+  if (outcome.status === 'success') return <span className="tag tag-success">{tr('Would succeed')}</span>
+  if (outcome.status === 'reverted') return <span className="tag tag-danger">{tr('Would revert')}</span>
+  if (outcome.status === 'failed') return <span className="tag tag-warning">{tr('Simulation failed')}</span>
+  return <span className="tag">{tr('Signature refused')}</span>
 }
 
 /** What happened to the requests made while impersonating, newest first. */
 function SimulationLog() {
+  const tr = useT()
   const entries = useSimulations()
   return (
     <section className="card">
       <div className="card-head">
-        <h2 className="card-title">Simulations</h2>
-        {entries.length > 0 && <button className="btn btn-sm" onClick={clearSimulations}>Clear</button>}
+        <h2 className="card-title">{tr('Simulations')}</h2>
+        {entries.length > 0 && <button className="btn btn-sm" onClick={clearSimulations}>{tr('Clear')}</button>}
       </div>
       {entries.length === 0 ? (
-        <p className="subtle" style={{ margin: 0 }}>Transactions and signatures a dapp asks for while impersonating appear here.</p>
+        <p className="subtle" style={{ margin: 0 }}>{tr('Transactions and signatures a dapp asks for while impersonating appear here.')}</p>
       ) : (
         <ul className="tx-list">
           {entries.map((entry) => {
@@ -264,7 +270,7 @@ function SimulationLog() {
                   <OutcomeTag outcome={outcome} />
                 </div>
                 <span className="subtle">
-                  {chainName(entry.chainId)} · as <span className="mono">{shortHex(lowerAddress(entry.address))}</span> · {new Date(entry.at).toLocaleTimeString()}
+                  {chainName(entry.chainId)} · {tr('as')} <span className="mono">{shortHex(lowerAddress(entry.address))}</span> · {new Date(entry.at).toLocaleTimeString()}
                 </span>
                 {entry.functionName && <span className="mono break">{entry.functionName}</span>}
                 <div className="rows">
@@ -277,13 +283,13 @@ function SimulationLog() {
                   {outcome.status === 'success' && (
                     <>
                       {outcome.gas !== undefined && (
-                        <div className="row-kv"><span>Estimated gas</span><span className="mono">{outcome.gas.toString()}</span></div>
+                        <div className="row-kv"><span>{tr('Estimated gas')}</span><span className="mono">{outcome.gas.toString()}</span></div>
                       )}
                       <div className="row-kv">
-                        <span>Return data</span>
+                        <span>{tr('Return data')}</span>
                         <span className="cluster" style={{ justifyContent: 'flex-end' }}>
-                          <span className="mono">{outcome.returnData === '0x' ? 'none' : shortHex(outcome.returnData, 18, 8)}</span>
-                          {outcome.returnData !== '0x' && <CopyButton value={outcome.returnData} label="Copy the return data" />}
+                          <span className="mono">{outcome.returnData === '0x' ? tr('none') : shortHex(outcome.returnData, 18, 8)}</span>
+                          {outcome.returnData !== '0x' && <CopyButton value={outcome.returnData} label={tr('Copy the return data')} />}
                         </span>
                       </div>
                     </>
@@ -293,7 +299,7 @@ function SimulationLog() {
                   <div className={`notice ${outcome.status === 'reverted' ? 'notice-danger' : 'notice-warning'} mono`}>{outcome.reason}</div>
                 )}
                 <details>
-                  <summary className="subtle">Raw request ({entry.method})</summary>
+                  <summary className="subtle">{tr('Raw request ({method})', { method: entry.method })}</summary>
                   <pre className="mono bridge-raw">{entry.description.raw}</pre>
                 </details>
               </li>
@@ -307,16 +313,17 @@ function SimulationLog() {
 
 /** Whether requests wait here for the user before reaching the wallet. */
 function ReviewToggle() {
+  const tr = useT()
   const review = useReviewRequests()
   return (
     <label className="card cluster bridge-toggle">
       <input type="checkbox" checked={review} onChange={(e) => saveReviewRequests(e.target.checked)} />
       <span style={{ flex: 1, minWidth: 0 }}>
-        <strong>Review each request here first</strong>
+        <strong>{tr('Review each request here first')}</strong>
         <span className="subtle" style={{ display: 'block' }}>
           {review
-            ? 'Signatures and transactions wait on this page for your decision; then your wallet asks you again.'
-            : 'Off: signatures and transactions go straight to your wallet, which still asks you to approve each one.'}
+            ? tr('Signatures and transactions wait on this page for your decision; then your wallet asks you again.')
+            : tr('Off: signatures and transactions go straight to your wallet, which still asks you to approve each one.')}
         </span>
       </span>
     </label>
@@ -324,6 +331,7 @@ function ReviewToggle() {
 }
 
 function SessionRow({ session, bridge }: { session: BridgeSession; bridge: BridgeSessions }) {
+  const tr = useT()
   const action = useAction()
   return (
     <li className="tx-item">
@@ -331,15 +339,15 @@ function SessionRow({ session, bridge }: { session: BridgeSession; bridge: Bridg
         <span className="cluster" style={{ minWidth: 0 }}>
           <DappIcon icons={session.icons} />
           <span style={{ minWidth: 0 }}>
-            <strong className="break">{session.name || 'Unnamed dapp'}</strong>
+            <strong className="break">{session.name || tr('Unnamed dapp')}</strong>
             <span className="subtle break" style={{ display: 'block' }}>
               {session.url} · {session.chainIds.map(chainName).join(', ')}
               {session.account && <> · <span className="mono">{shortHex(lowerAddress(session.account))}</span></>}
             </span>
-            <span className="subtle" style={{ display: 'block' }}>Expires {new Date(session.expiry * 1000).toLocaleString()}</span>
+            <span className="subtle" style={{ display: 'block' }}>{tr('Expires {time}', { time: new Date(session.expiry * 1000).toLocaleString() })}</span>
           </span>
         </span>
-        <button className="btn btn-sm" disabled={action.busy} onClick={() => action.run(() => bridge.disconnect(session.topic))}>Disconnect</button>
+        <button className="btn btn-sm" disabled={action.busy} onClick={() => action.run(() => bridge.disconnect(session.topic))}>{tr('Disconnect')}</button>
       </div>
       {action.error && <div className="field-error">{action.error}</div>}
     </li>
@@ -347,6 +355,7 @@ function SessionRow({ session, bridge }: { session: BridgeSession; bridge: Bridg
 }
 
 function PairForm({ bridge }: { bridge: BridgeSessions }) {
+  const tr = useT()
   const [uri, setUri] = useState('')
   const [sent, setSent] = useState(false)
   const action = useAction()
@@ -362,7 +371,7 @@ function PairForm({ bridge }: { bridge: BridgeSessions }) {
   return (
     <form className="card stack" onSubmit={submit}>
       <div className="field">
-        <label className="field-label" htmlFor="bridge-uri">WalletConnect link from the dapp</label>
+        <label className="field-label" htmlFor="bridge-uri">{tr('WalletConnect link from the dapp')}</label>
         <input
           id="bridge-uri"
           className="input mono"
@@ -372,24 +381,25 @@ function PairForm({ bridge }: { bridge: BridgeSessions }) {
           autoComplete="off"
           spellCheck={false}
         />
-        <span className="subtle">In the dapp, choose WalletConnect and copy the link under its QR code.</span>
+        <span className="subtle">{tr('In the dapp, choose WalletConnect and copy the link under its QR code.')}</span>
       </div>
       {action.error && <div className="field-error">{action.error}</div>}
-      {sent && <div className="notice notice-success">Paired. The dapp's connection request appears above in a moment.</div>}
+      {sent && <div className="notice notice-success">{tr("Paired. The dapp's connection request appears above in a moment.")}</div>}
       <div className="cluster" style={{ justifyContent: 'flex-end' }}>
-        <button className="btn btn-accent" type="submit" disabled={action.busy || !uri.trim()}>Connect to dapp</button>
+        <button className="btn btn-accent" type="submit" disabled={action.busy || !uri.trim()}>{tr('Connect to dapp')}</button>
       </div>
     </form>
   )
 }
 
 function MetadataForm({ started }: { started: boolean }) {
+  const tr = useT()
   const [saved, setSaved] = useState(loadBridgeMetadata)
   const [form, setForm] = useState(() => ({ name: saved.name, description: saved.description, url: saved.url, icon: saved.icons[0] ?? '' }))
   const [error, setError] = useState<string>()
   const [notice, setNotice] = useState<string>()
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => { setForm({ ...form, [key]: e.target.value }); setNotice(undefined) }
-  const applies = started ? ' It applies after you reload the page.' : ''
+  const applies = started ? ` ${tr('It applies after you reload the page.')}` : ''
 
   const save = (e: FormEvent) => {
     e.preventDefault()
@@ -398,47 +408,47 @@ function MetadataForm({ started }: { started: boolean }) {
     setError(undefined)
     saveBridgeMetadata(parsed.metadata)
     setSaved(parsed.metadata)
-    setNotice(`Saved.${applies}`)
+    setNotice(`${tr('Saved.')}${applies}`)
   }
   const reset = () => {
     const m = resetBridgeMetadata()
     setSaved(m)
     setForm({ name: m.name, description: m.description, url: m.url, icon: '' })
     setError(undefined)
-    setNotice(`Back to the default.${applies}`)
+    setNotice(`${tr('Back to the default.')}${applies}`)
   }
 
   return (
     <form className="card stack" onSubmit={save}>
       <div className="card-head" style={{ marginBottom: 0 }}>
-        <h2 className="card-title">How the bridge presents itself</h2>
+        <h2 className="card-title">{tr('How the bridge presents itself')}</h2>
       </div>
       <p className="subtle" style={{ margin: 0 }}>
-        Dapps show this as the wallet's name, link and icon. Nobody verifies it; it only labels this bridge.
+        {tr('Dapps show this as the wallet\'s name, link and icon. Nobody verifies it; it only labels this bridge.')}
       </p>
       <div className="grid-2">
         <div className="field">
-          <label className="field-label" htmlFor="bridge-name">Name</label>
+          <label className="field-label" htmlFor="bridge-name">{tr('Name')}</label>
           <input id="bridge-name" className="input" value={form.name} onChange={set('name')} maxLength={64} />
         </div>
         <div className="field">
-          <label className="field-label" htmlFor="bridge-url">URL</label>
+          <label className="field-label" htmlFor="bridge-url">{tr('URL')}</label>
           <input id="bridge-url" className="input" value={form.url} onChange={set('url')} placeholder="https://…" />
         </div>
       </div>
       <div className="field">
-        <label className="field-label" htmlFor="bridge-description">Description</label>
+        <label className="field-label" htmlFor="bridge-description">{tr('Description')}</label>
         <input id="bridge-description" className="input" value={form.description} onChange={set('description')} />
       </div>
       <div className="field">
-        <label className="field-label" htmlFor="bridge-icon">Icon URL (optional)</label>
+        <label className="field-label" htmlFor="bridge-icon">{tr('Icon URL (optional)')}</label>
         <input id="bridge-icon" className="input" value={form.icon} onChange={set('icon')} placeholder="https://…/icon.png" />
       </div>
       {error && <div className="field-error">{error}</div>}
       {notice && <div className="notice notice-success">{notice}</div>}
       <div className="cluster" style={{ justifyContent: 'flex-end' }}>
-        <button className="btn" type="button" onClick={reset}>Reset</button>
-        <button className="btn btn-accent" type="submit">Save</button>
+        <button className="btn" type="button" onClick={reset}>{tr('Reset')}</button>
+        <button className="btn btn-accent" type="submit">{tr('Save')}</button>
       </div>
     </form>
   )
@@ -450,6 +460,7 @@ function MetadataForm({ started }: { started: boolean }) {
  * here, which asks for approval again. Or the dapp is shown any address, whose transactions are simulated.
  */
 export function BridgePage({ chainId, onConnect }: { chainId: number; onConnect: () => void }) {
+  const tr = useT()
   const status = useBridgeStatus()
   const bridge = status.state === 'ready' ? status.bridge : undefined
   const { proposals, sessions, requests } = useBridgeSnapshot(bridge)
@@ -468,25 +479,23 @@ export function BridgePage({ chainId, onConnect }: { chainId: number; onConnect:
   return (
     <>
       <div className="intro">
-        <h1>Wallet Connect Bridge</h1>
+        <h1>{tr('Wallet Connect Bridge')}</h1>
         <p className="muted">
-          Connect another dapp to the wallet you use here, or show it any address. This page acts as a WalletConnect
-          wallet but holds no key: requests go to your connected wallet, which asks you to approve them, or, for an
-          impersonated address, transactions are only simulated.
+          {tr('Connect another dapp to the wallet you use here, or show it any address. This page acts as a WalletConnect wallet but holds no key: requests go to your connected wallet, which asks you to approve them, or, for an impersonated address, transactions are only simulated.')}
         </p>
       </div>
 
       {!walletKitProjectId && (
-        <div className="notice notice-warning">The bridge is off: set VITE_WALLETKIT_PROJECT_ID in .env and restart the dev server.</div>
+        <div className="notice notice-warning">{tr('The bridge is off: set VITE_WALLETKIT_PROJECT_ID in .env and restart the dev server.')}</div>
       )}
 
       <IdentityCard chainId={chainId} onConnect={onConnect} />
 
-      {status.state === 'starting' && <div className="card muted cluster" role="status"><span className="spinner" aria-hidden /> Starting the bridge</div>}
+      {status.state === 'starting' && <div className="card muted cluster" role="status"><span className="spinner" aria-hidden /> {tr('Starting the bridge')}</div>}
       {status.state === 'error' && (
         <div className="notice notice-danger cluster" style={{ justifyContent: 'space-between' }}>
           <span>{status.error}</span>
-          <button className="btn btn-sm" onClick={() => startBridge(loadBridgeMetadata())}>Retry</button>
+          <button className="btn btn-sm" onClick={() => startBridge(loadBridgeMetadata())}>{tr('Retry')}</button>
         </div>
       )}
 
@@ -499,11 +508,11 @@ export function BridgePage({ chainId, onConnect }: { chainId: number; onConnect:
       {bridge && (
         <section className="card">
           <div className="card-head">
-            <h2 className="card-title">Connected dapps</h2>
+            <h2 className="card-title">{tr('Connected dapps')}</h2>
             <span className="subtle">{sessions.length}</span>
           </div>
           {sessions.length === 0
-            ? <p className="subtle" style={{ margin: 0 }}>No dapp is connected through the bridge.</p>
+            ? <p className="subtle" style={{ margin: 0 }}>{tr('No dapp is connected through the bridge.')}</p>
             : <ul className="tx-list">{sessions.map((s) => <SessionRow key={s.topic} session={s} bridge={bridge} />)}</ul>}
         </section>
       )}

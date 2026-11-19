@@ -117,12 +117,13 @@ function blockscoutSource(): ExplorerSource {
       return height === undefined ? undefined : BigInt(height)
     },
     async tokenMeta(chainId, token, signal) {
-      const body = await api(chainId, `/tokens/${token}`, signal) as { symbol?: string | null; decimals?: string | null } | undefined
+      const body = await api(chainId, `/tokens/${token}`, signal) as { name?: string | null; symbol?: string | null; decimals?: string | null } | undefined
       const meta: TokenMeta = {
+        name: body?.name || undefined,
         symbol: body?.symbol || undefined,
         decimals: body?.decimals === null || body?.decimals === undefined ? undefined : Number(body.decimals),
       }
-      return meta.symbol || meta.decimals !== undefined ? meta : undefined
+      return meta.name || meta.symbol || meta.decimals !== undefined ? meta : undefined
     },
   }
 }

@@ -1,6 +1,6 @@
 import { getAddress, isHex, type Address, type Hex, type PublicClient } from 'viem'
 import type { V4Chain } from '../v4/chains'
-import { DYNAMIC_FEE_FLAG, poolKeyFromId, type LogScanProgress, type PoolKey } from '../v4/pool-key'
+import { DYNAMIC_FEE_FLAG, poolKeyFromId, type PoolKey } from '../v4/pool-key'
 import { feePercent } from '../v4/state-view'
 import { fetchTokenInfo, type TokenInfo } from '../v4/tokens'
 import { v3FactoryAbi, v3PoolAbi } from '../v3/pool'
@@ -54,8 +54,6 @@ export async function detectPool(
   client: PublicClient,
   v4: V4Chain,
   raw: string,
-  onProgress?: (p: LogScanProgress) => void,
-  signal?: AbortSignal,
 ): Promise<PoolRef> {
   const input = raw.trim()
   const kind = classifyPoolInput(input)
@@ -63,7 +61,7 @@ export async function detectPool(
   if (kind === 'invalid') throw new PoolInputError('Paste a 32-byte v4 PoolId (0x + 64 hex) or a 20-byte v2/v3 pool address (0x + 40 hex).')
 
   if (kind === 'v4-pool-id') {
-    const found = await poolKeyFromId(client, v4, input as Hex, onProgress, signal)
+    const found = await poolKeyFromId(client, v4, input as Hex)
     const [token0, token1] = await tokens(client, v4, found.key.currency0, found.key.currency1)
     return { version: 'v4', chainId: v4.chain.id, id: input.toLowerCase() as Hex, key: found.key, token0, token1, source: found.source }
   }

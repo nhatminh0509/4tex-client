@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useT } from '../lib/i18n'
 import { frequentViews, loadToolUsage, recentViews, type ToolUsage } from '../lib/tool-usage'
 import { ROLES, TOOLS, type Tool } from '../tools'
 
@@ -10,16 +11,18 @@ const toolUsageOnly = (usage: ToolUsage): ToolUsage => Object.fromEntries(
 )
 
 function ToolCard({ tool, chainId }: { tool: Tool; chainId: number }) {
+  const tr = useT()
   return (
-    <a className="card tool-card" href={tool.href(chainId)} title={tool.title}>
-      <span className="tool-card-label">{tool.label}</span>
-      <span className="tool-card-desc muted">{tool.title}</span>
+    <a className="card tool-card" href={tool.href(chainId)} title={tr(tool.title)}>
+      <span className="tool-card-label">{tr(tool.label)}</span>
+      <span className="tool-card-desc muted">{tr(tool.title)}</span>
     </a>
   )
 }
 
 /** The home page: a search over the tools, then the tools you opened recently and most often, the role groups and every tool. */
 export function HomePage({ chainId }: { chainId: number }) {
+  const tr = useT()
   // Read once when the page opens; the tool the user is leaving has already been counted by the app.
   const [usage] = useState(() => toolUsageOnly(loadToolUsage()))
   const [query, setQuery] = useState('')
@@ -27,19 +30,19 @@ export function HomePage({ chainId }: { chainId: number }) {
   const recent = byView(recentViews(usage, SHORTCUTS))
   const frequent = byView(frequentViews(usage, SHORTCUTS))
   const needle = query.trim().toLowerCase()
-  const matches = TOOLS.filter((t) => t.label.toLowerCase().includes(needle) || t.title.toLowerCase().includes(needle))
+  const matches = TOOLS.filter((t) => tr(t.label).toLowerCase().includes(needle) || tr(t.title).toLowerCase().includes(needle))
 
   return (
     <div className="home">
       <div className="intro">
-        <h1>Tools</h1>
-        <p className="muted">Small utilities for testing Uniswap. The network you pick applies to every tool.</p>
+        <h1>{tr('Tools')}</h1>
+        <p className="muted">{tr('Small utilities for testing Uniswap. The network you pick applies to every tool.')}</p>
       </div>
       <input
         className="input"
         type="search"
-        aria-label="Search tools"
-        placeholder="Search tools"
+        aria-label={tr('Search tools')}
+        placeholder={tr('Search tools')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
@@ -50,13 +53,13 @@ export function HomePage({ chainId }: { chainId: number }) {
               {matches.map((tool) => <ToolCard key={tool.view} tool={tool} chainId={chainId} />)}
             </div>
           ) : (
-            <p className="muted">No tool matches "{query.trim()}".</p>
+            <p className="muted">{tr('No tool matches "{query}".', { query: query.trim() })}</p>
           )}
         </section>
       ) : <>
       {recent.length > 0 && (
         <section className="home-section" aria-labelledby="home-recent">
-          <h2 id="home-recent" className="home-heading">Recent</h2>
+          <h2 id="home-recent" className="home-heading">{tr('Recent')}</h2>
           <div className="tool-grid">
             {recent.map((tool) => <ToolCard key={tool.view} tool={tool} chainId={chainId} />)}
           </div>
@@ -64,7 +67,7 @@ export function HomePage({ chainId }: { chainId: number }) {
       )}
       {frequent.length > 0 && (
         <section className="home-section" aria-labelledby="home-frequent">
-          <h2 id="home-frequent" className="home-heading">Most used</h2>
+          <h2 id="home-frequent" className="home-heading">{tr('Most used')}</h2>
           <div className="tool-grid">
             {frequent.map((tool) => <ToolCard key={tool.view} tool={tool} chainId={chainId} />)}
           </div>
@@ -75,7 +78,7 @@ export function HomePage({ chainId }: { chainId: number }) {
         if (tools.length === 0) return null
         return (
           <section key={role.id} className="home-section" aria-labelledby={`home-role-${role.id}`}>
-            <h2 id={`home-role-${role.id}`} className="home-heading">{role.heading}</h2>
+            <h2 id={`home-role-${role.id}`} className="home-heading">{tr(role.heading)}</h2>
             <div className="tool-grid">
               {tools.map((tool) => <ToolCard key={tool.view} tool={tool} chainId={chainId} />)}
             </div>
@@ -83,7 +86,7 @@ export function HomePage({ chainId }: { chainId: number }) {
         )
       })}
       <section className="home-section" aria-labelledby="home-all">
-        <h2 id="home-all" className="home-heading">All tools</h2>
+        <h2 id="home-all" className="home-heading">{tr('All tools')}</h2>
         <div className="tool-grid">
           {TOOLS.map((tool) => <ToolCard key={tool.view} tool={tool} chainId={chainId} />)}
         </div>

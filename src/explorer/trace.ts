@@ -87,6 +87,35 @@ export function clearTraceSupportCache() {
   unsupported.clear()
 }
 
+/**
+ * Public RPCs that answer `debug_traceTransaction`, per chain. Like the explorers, they are asked with the page,
+ * before the user's own RPCs (which are asked only when the user loads a trace). Checked on 2026-11-18: Base's
+ * dRPC endpoint has open CORS and supports callTracer.
+ */
+export const DEFAULT_TRACE_RPCS: Readonly<Record<number, readonly string[]>> = {
+  8453: ['https://base.drpc.org'],
+}
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+}
+
+/**
+ * The call trace from the chain's default trace RPCs, tried in order; undefined when none has one (or the chain
+ * has none). `clientFor` builds a client for one URL, so this stays testable.
+ */
+export async function fetchDefaultTrace(chainId: number, hash: Hex, clientFor: (url: string) => TraceClient): Promise<{ root: CallFrame; source: string } | undefined> {
+  for (const url of DEFAULT_TRACE_RPCS[chainId] ?? []) {
+    const r = await fetchCallTrace(clientFor(url), hash, `${chainId}|default-trace|${url}`)
+    if (r.status === 'ok') return { root: r.root, source: hostOf(url) }
+  }
+  return undefined
+}
+
 export type DecodedFrame = {
   id: string
   depth: number

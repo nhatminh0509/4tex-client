@@ -19,7 +19,9 @@ import { ConvertPage } from './components/convert-page'
 import { DecoderPage } from './components/decoder-page'
 import { HomePage } from './components/home-page'
 import { AddressPage } from './components/address-page'
+import { NftPage } from './components/nft-page'
 import { navigate, parseRoute, useHashRoute } from './lib/hash-route'
+import { useLang, useT } from './lib/i18n'
 import { ChainScope } from './lib/chain-scope'
 import { installAddressHighlight } from './lib/address-highlight'
 import { recordToolUse } from './lib/tool-usage'
@@ -34,14 +36,16 @@ export function App() {
   // A tx, address or swap link carries its chain; start on it so the first read goes to the right network.
   const [chainId, setChainId] = useState(() => {
     const r = parseRoute(window.location.hash)
-    return (r.view === 'tx' || r.view === 'address' || r.view === 'swap') && r.chainId ? r.chainId : DEFAULT_CHAIN_ID
+    return (r.view === 'tx' || r.view === 'address' || r.view === 'nft' || r.view === 'swap') && r.chainId ? r.chainId : DEFAULT_CHAIN_ID
   })
   const [selected, setSelected] = useState<SelectedPool>()
   const [picking, setPicking] = useState(false)
   const [historyVersion, setHistoryVersion] = useState(0)
   const connect = useConnectModal()
   const route = useHashRoute()
-  useEffect(() => { document.title = pageTitle(route.view) }, [route.view])
+  const tr = useT()
+  const lang = useLang()
+  useEffect(() => { document.title = pageTitle(route.view) }, [route.view, lang])
   // Only tools are counted: not the home page, and not the settings pages (ABIs, address book, RPC).
   // A tool with several pages (the explorer) is counted once, under its own view.
   useEffect(() => {
@@ -51,7 +55,7 @@ export function App() {
   useEffect(() => installAddressHighlight(), [])
   // A tx, address or swap link carries its chain; follow it so it is read on the right network.
   useEffect(() => {
-    if ((route.view === 'tx' || route.view === 'address' || route.view === 'swap') && route.chainId && route.chainId !== chainId) {
+    if ((route.view === 'tx' || route.view === 'address' || route.view === 'nft' || route.view === 'swap') && route.chainId && route.chainId !== chainId) {
       setChainId(route.chainId)
       setSelected(undefined)
     }
@@ -63,7 +67,7 @@ export function App() {
   const changeChain = (id: number) => {
     setChainId(id)
     setSelected(undefined)
-    if (route.view === 'tx' || route.view === 'address') navigate({ ...route, chainId: id }, { replace: true })
+    if (route.view === 'tx' || route.view === 'address' || route.view === 'nft') navigate({ ...route, chainId: id }, { replace: true })
     if (route.view === 'swap') navigate({ view: 'swap', chainId: id }, { replace: true })
   }
   // The pool is kept in the URL, so the swap page can be reopened or shared on the same pool.
@@ -80,9 +84,10 @@ export function App() {
         <div className={`column ${route.view === 'swap' || route.view === 'bridge' ? '' : 'column-wide'}`}>
           {route.view === 'tx' ? <TxView chainId={chainId} hash={route.hash} />
             : route.view === 'address' ? <AddressPage chainId={chainId} address={route.address} onConnect={connect.show} />
+            : route.view === 'nft' ? <NftPage chainId={chainId} contract={route.contract} tokenId={route.tokenId} />
             : route.view === 'decode' ? <DecoderPage chainId={chainId} query={route.query} />
             : route.view === 'bridge' ? (
-              <Suspense fallback={<div className="card muted cluster" role="status"><span className="spinner" aria-hidden /> Loading the bridge</div>}>
+              <Suspense fallback={<div className="card muted cluster" role="status"><span className="spinner" aria-hidden /> {tr('Loading the bridge')}</div>}>
                 <BridgePage chainId={chainId} onConnect={connect.show} />
               </Suspense>
             )
@@ -92,12 +97,12 @@ export function App() {
             : route.view === 'text' ? <TextCasePage />
             : route.view === 'epoch' ? <EpochPage routeInput={route.input} />
             : route.view === 'calculator' ? <CalculatorPage />
-            : route.view === 'convert' ? <ConvertPage />
+            : route.view === 'convert' ? <ConvertPage query={route.query} />
             : route.view === 'home' ? <HomePage chainId={chainId} /> : <>
           {!pool && (
             <div className="intro">
-              <h1>Swap on one exact pool</h1>
-              <p className="muted">Paste a v4 PoolId or a v2/v3 pool address. Every swap goes straight to that pool through the Universal Router; v4 swaps can carry your own hookData.</p>
+              <h1>{tr('Swap on one exact pool')}</h1>
+              <p className="muted">{tr('Paste a v4 PoolId or a v2/v3 pool address. Every swap goes straight to that pool through the Universal Router; v4 swaps can carry your own hookData.')}</p>
             </div>
           )}
           {(!pool || picking) && (
@@ -116,7 +121,7 @@ export function App() {
                 />
               ) : (
                 <div className="card card-raised muted cluster" role="status">
-                  {poolState.error ? 'Could not read the pool state.' : <><span className="spinner" aria-hidden /> Reading pool state</>}
+                  {poolState.error ? tr('Could not read the pool state.') : <><span className="spinner" aria-hidden /> {tr('Reading pool state')}</>}
                 </div>
               )}
               <PoolDetails

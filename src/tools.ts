@@ -1,4 +1,5 @@
 import { routeHref, type Route } from './lib/hash-route'
+import { t } from './lib/i18n'
 
 /** The project's name: shown in the header, the browser tab title and the wallet's connection prompt. */
 export const APP_NAME = '4tex'
@@ -38,10 +39,10 @@ export const TOOLS: readonly Tool[] = [
   { view: 'swap', label: 'Swap', title: 'Swap on one pool', href: () => routeHref({ view: 'swap' }), roles: ['trader'] },
   {
     view: 'tx',
-    views: ['address'],
+    views: ['address', 'nft'],
     label: 'Explorer',
     title: 'Explore transactions, addresses and contracts',
-    pageTitles: { tx: 'Transaction', address: 'Address' },
+    pageTitles: { tx: 'Transaction', address: 'Address', nft: 'NFT' },
     href: (chainId) => routeHref({ view: 'tx', chainId }),
     roles: ['developer'],
   },
@@ -70,5 +71,5 @@ export const toolOf = (view: Route['view']): Tool | undefined =>
 /** The browser tab title for a page, e.g. "Transaction · 4tex". */
 export const pageTitle = (view: Route['view']) => {
   const tool = toolOf(view)
-  return tool ? `${tool.pageTitles?.[view] ?? tool.title} · ${APP_NAME}` : APP_NAME
+  return tool ? `${t(tool.pageTitles?.[view] ?? tool.title)} · ${APP_NAME}` : APP_NAME
 }

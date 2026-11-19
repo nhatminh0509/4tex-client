@@ -49,11 +49,9 @@ async function swap(key: PoolKey, zeroForOne: boolean, mode: SwapMode, amount: b
 }
 
 describe('fork: Uniswap v4 single-pool swaps through the original Universal Router', () => {
-  it('resolves both pools from PoolId through the Initialize-log fallback, hash re-verified', async () => {
-    for (const [id, key] of [[env.ethPoolId, env.ethPool], [env.tokenPoolId, env.tokenPool]] as const) {
-      const found = await poolKeyFromId(pub, env.v4, id)
-      expect(found.source).toBe('initialize-log')
-      expect(found.key).toEqual(key)
+  it('does not look up a pool without a PositionManager position: it asks for the pool key instead of scanning logs', async () => {
+    for (const id of [env.ethPoolId, env.tokenPoolId]) {
+      await expect(poolKeyFromId(pub, env.v4, id)).rejects.toThrow(/v4 pool key/)
     }
   })
 

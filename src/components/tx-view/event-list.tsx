@@ -3,7 +3,9 @@ import { formatUnits, isHex, type Address } from 'viem'
 import type { LogEntry } from '../../explorer/decode'
 import type { DecodedParam } from '../../explorer/params'
 import type { TokenMeta, TokenTransfer } from '../../explorer/transfers'
-import { TokenAvatar } from '../ui'
+import { useT } from '../../lib/i18n'
+import { UsdValue, groupDigits } from '../ui'
+import { TokenLabel, metaOf, nullName } from './transfers-view'
 import { AddressText, NamedAddress, SourceBadge, Value } from './value-view'
 import { AddAbiButton } from './abi-input'
 
@@ -14,21 +16,20 @@ export function TokenTransfers({ chainId, transfers, tokens, explorer }: {
   tokens: Record<Address, TokenMeta>
   explorer?: string
 }) {
+  const tr = useT()
   return (
     <ul className="xfer-list">
       {transfers.map((t) => {
-        const meta = tokens[t.token] ?? {}
+        const meta = metaOf(tokens, t.token)
         return (
           <li key={t.logIndex} className="xfer">
-            <span className="xfer-part xfer-from"><span className="xfer-label">From</span><AddressText address={t.from} explorer={explorer} short /></span>
-            <span className="xfer-part xfer-to"><span className="xfer-label">To</span><AddressText address={t.to} explorer={explorer} short /></span>
+            <span className="xfer-part xfer-from"><span className="xfer-label">{tr('From')}</span><AddressText address={t.from} explorer={explorer} short name={nullName(t.from)} /></span>
+            <span className="xfer-part xfer-to"><span className="xfer-label">{tr('To')}</span><AddressText address={t.to} explorer={explorer} short name={nullName(t.to)} /></span>
             <span className="xfer-part xfer-for">
-              <span className="xfer-label">For</span>
-              <span className="num">{meta.decimals !== undefined ? formatUnits(t.value, meta.decimals) : `${t.value} (raw)`}</span>
-              <span className="cluster" style={{ gap: 4 }}>
-                <TokenAvatar chainId={chainId} symbol={meta.symbol ?? '?'} address={t.token} size={16} />
-                {meta.symbol ? <span>{meta.symbol}</span> : <AddressText address={t.token} explorer={explorer} short />}
-              </span>
+              <span className="xfer-label">{tr('For')}</span>
+              <span className="num">{meta.decimals !== undefined ? groupDigits(formatUnits(t.value, meta.decimals)) : tr('{value} (raw)', { value: t.value.toString() })}</span>
+              {meta.decimals !== undefined && <UsdValue chainId={chainId} token={t.token} amount={formatUnits(t.value, meta.decimals)} paren />}
+              <TokenLabel chainId={chainId} token={t.token} meta={meta} explorer={explorer} />
             </span>
           </li>
         )
@@ -52,6 +53,7 @@ function DataValue({ param, explorer, hex }: { param: DecodedParam; explorer?: s
 }
 
 function LogEntryView({ log, explorer }: { log: LogEntry; explorer?: string }) {
+  const tr = useT()
   const [hex, setHex] = useState(false)
   const d = log.decoded
   const indexed = d?.params.filter((p) => p.indexed) ?? []
@@ -59,22 +61,22 @@ function LogEntryView({ log, explorer }: { log: LogEntry; explorer?: string }) {
   const hasNumbers = data.some((p) => typeof p.value === 'bigint')
   return (
     <li className="log">
-      <span className="log-index num" aria-label={`Log ${log.logIndex}`}>{log.logIndex}</span>
+      <span className="log-index num" aria-label={tr('Log {index}', { index: log.logIndex })}>{log.logIndex}</span>
       <div className="log-body">
         <div className="log-row">
-          <span className="log-key">Address</span>
+          <span className="log-key">{tr('Address')}</span>
           <NamedAddress address={log.address} explorer={explorer} />
         </div>
         <div className="log-row">
-          <span className="log-key">Name</span>
+          <span className="log-key">{tr('Name')}</span>
           <span className="cluster">
-            {d ? <span className="mono break">{eventHeading(d.name, d.params)}</span> : <span className="muted">Unknown event</span>}
+            {d ? <span className="mono break">{eventHeading(d.name, d.params)}</span> : <span className="muted">{tr('Unknown event')}</span>}
             <SourceBadge source={d?.source} name={d?.abiName} />
             <AddAbiButton address={log.address} decodedBy={d?.source} />
           </span>
         </div>
         <div className="log-row">
-          <span className="log-key">Topics</span>
+          <span className="log-key">{tr('Topics')}</span>
           <ol className="topics" start={0}>
             {log.topics.map((t, i) => {
               const p = i > 0 ? indexed[i - 1] : undefined
@@ -89,10 +91,10 @@ function LogEntryView({ log, explorer }: { log: LogEntry; explorer?: string }) {
           </ol>
         </div>
         <div className="log-row">
-          <span className="log-key">Data</span>
+          <span className="log-key">{tr('Data')}</span>
           <div className="log-data">
             {d ? (
-              data.length === 0 ? <span className="subtle">No data</span> : (
+              data.length === 0 ? <span className="subtle">{tr('No data')}</span> : (
                 <>
                   <dl className="data-list">
                     {data.map((p, i) => (
@@ -103,14 +105,14 @@ function LogEntryView({ log, explorer }: { log: LogEntry; explorer?: string }) {
                     ))}
                   </dl>
                   {hasNumbers && (
-                    <div className="segmented segmented-sm" role="group" aria-label="Number format">
-                      <button aria-pressed={!hex} onClick={() => setHex(false)}>Dec</button>
-                      <button aria-pressed={hex} onClick={() => setHex(true)}>Hex</button>
+                    <div className="segmented segmented-sm" role="group" aria-label={tr('Number format')}>
+                      <button aria-pressed={!hex} onClick={() => setHex(false)}>{tr('Dec')}</button>
+                      <button aria-pressed={hex} onClick={() => setHex(true)}>{tr('Hex')}</button>
                     </div>
                   )}
                 </>
               )
-            ) : <span className="mono break">{isHex(log.data) && log.data !== '0x' ? log.data : 'No data'}</span>}
+            ) : <span className="mono break">{isHex(log.data) && log.data !== '0x' ? log.data : tr('No data')}</span>}
           </div>
         </div>
       </div>
@@ -119,10 +121,11 @@ function LogEntryView({ log, explorer }: { log: LogEntry; explorer?: string }) {
 }
 
 export function LogsTab({ logs, explorer }: { logs: LogEntry[]; explorer?: string }) {
+  const tr = useT()
   return (
     <section className="card">
-      <p className="muted" style={{ margin: '0 0 var(--space-3)' }}>Transaction receipt event logs</p>
-      {logs.length === 0 ? <p className="muted" style={{ margin: 0 }}>No events.</p> : (
+      <p className="muted" style={{ margin: '0 0 var(--space-3)' }}>{tr('Transaction receipt event logs')}</p>
+      {logs.length === 0 ? <p className="muted" style={{ margin: 0 }}>{tr('No events.')}</p> : (
         <ul className="log-list">
           {logs.map((l) => <LogEntryView key={l.logIndex} log={l} explorer={explorer} />)}
         </ul>

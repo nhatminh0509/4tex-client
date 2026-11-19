@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react'
 import { V4_CHAINS } from '../v4/chains'
+import { useT } from '../lib/i18n'
 import { useDismissable } from './ui'
 
 /**
@@ -7,10 +8,11 @@ import { useDismissable } from './ui'
  * Escape closes (see `useDismissable`). The list is drawn here, so it matches the rest of the header.
  */
 export function ChainSelect({ chainId, onChange }: { chainId: number; onChange: (id: number) => void }) {
+  const tr = useT()
   const menu = useDismissable<HTMLDivElement>()
   const current = V4_CHAINS.findIndex(({ chain }) => chain.id === chainId)
   const [active, setActive] = useState(current)
-  const name = V4_CHAINS[current]?.chain.name ?? `Chain ${chainId}`
+  const name = V4_CHAINS[current]?.chain.name ?? tr('Chain {id}', { id: chainId })
 
   const open = () => {
     setActive(current)
@@ -39,14 +41,14 @@ export function ChainSelect({ chainId, onChange }: { chainId: number; onChange: 
         className="chain-trigger"
         aria-haspopup="listbox"
         aria-expanded={menu.open}
-        aria-label={`Network: ${name}`}
+        aria-label={tr('Network: {name}', { name })}
         onClick={() => (menu.open ? menu.setOpen(false) : open())}
         onKeyDown={onKey}
       >
         {name}
       </button>
       {menu.open && (
-        <ul className="popover chain-menu" role="listbox" aria-label="Networks">
+        <ul className="popover chain-menu" role="listbox" aria-label={tr('Networks')}>
           {V4_CHAINS.map(({ chain }, i) => (
             <li
               key={chain.id}

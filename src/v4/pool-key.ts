@@ -2,7 +2,7 @@ import {
   encodeAbiParameters, getAddress, isAddress, keccak256, slice, zeroAddress,
   type Address, type Hex, type PublicClient,
 } from 'viem'
-import { poolManagerAbi, positionManagerAbi } from './abi'
+import { positionManagerAbi } from './abi'
 import type { V4Chain } from './chains'
 
 export type PoolKey = {
@@ -59,37 +59,26 @@ export function normalizePoolKey(key: PoolKey): PoolKey {
 
 export const isNative = (currency: Address) => currency.toLowerCase() === zeroAddress
 
-export type PoolLookup = { key: PoolKey; source: 'position-manager' | 'initialize-log' }
-
-export type LogScanProgress = { from: bigint; to: bigint; head: bigint }
+export type PoolLookup = { key: PoolKey; source: 'position-manager' }
 
 /**
- * Resolves a PoolId to its PoolKey. Tries PositionManager.poolKeys (only knows pools that had a
- * position minted through PositionManager), then falls back to scanning PoolManager Initialize logs.
- * The result is always re-hashed and must match the PoolId.
+ * Resolves a PoolId to its PoolKey through PositionManager.poolKeys, which only knows pools that had a position
+ * minted through PositionManager. Other pools are not looked up from event logs (scanning logs is too heavy for
+ * the RPC): their key is entered by hand. The result is always re-hashed and must match the PoolId.
  */
-export async function poolKeyFromId(
-  client: PublicClient,
-  v4: V4Chain,
-  poolId: Hex,
-  onProgress?: (p: LogScanProgress) => void,
-  signal?: AbortSignal,
-): Promise<PoolLookup> {
+export async function poolKeyFromId(client: PublicClient, v4: V4Chain, poolId: Hex): Promise<PoolLookup> {
   const [currency0, currency1, fee, tickSpacing, hooks] = await client.readContract({
     address: v4.positionManager,
     abi: positionManagerAbi,
     functionName: 'poolKeys',
     args: [slice(poolId, 0, 25)],
   })
-  if (tickSpacing !== 0) {
-    const key = normalizePoolKey({ currency0, currency1, fee, tickSpacing, hooks })
-    assertMatches(key, poolId)
-    return { key, source: 'position-manager' }
+  if (tickSpacing === 0) {
+    throw new Error(`This PoolId is not known to the v4 PositionManager on ${v4.chain.name}: no position was ever minted in it through PositionManager. Enter its pool key on the "v4 pool key" tab instead.`)
   }
-
-  const key = await scanInitialize(client, v4, poolId, onProgress, signal)
+  const key = normalizePoolKey({ currency0, currency1, fee, tickSpacing, hooks })
   assertMatches(key, poolId)
-  return { key, source: 'initialize-log' }
+  return { key, source: 'position-manager' }
 }
 
 function assertMatches(key: PoolKey, poolId: Hex) {
@@ -97,53 +86,4 @@ function assertMatches(key: PoolKey, poolId: Hex) {
   if (computed.toLowerCase() !== poolId.toLowerCase()) {
     throw new Error(`PoolKey hash mismatch: expected ${poolId}, got ${computed}`)
   }
-}
-
-const INITIAL_CHUNK = 50_000n
-const MIN_CHUNK = 500n
-
-async function scanInitialize(
-  client: PublicClient,
-  v4: V4Chain,
-  poolId: Hex,
-  onProgress?: (p: LogScanProgress) => void,
-  signal?: AbortSignal,
-): Promise<PoolKey> {
-  signal?.throwIfAborted()
-  const head = await client.getBlockNumber()
-  let from = v4.poolManagerDeployBlock
-  let chunk = INITIAL_CHUNK
-  while (from <= head) {
-    signal?.throwIfAborted()
-    const to = from + chunk - 1n > head ? head : from + chunk - 1n
-    onProgress?.({ from, to, head })
-    let logs
-    try {
-      logs = await client.getContractEvents({
-        address: v4.poolManager,
-        abi: poolManagerAbi,
-        eventName: 'Initialize',
-        args: { id: poolId },
-        fromBlock: from,
-        toBlock: to,
-      })
-    } catch (err) {
-      // A cancelled scan must stop here, not shrink the range and keep asking the RPC.
-      signal?.throwIfAborted()
-      if (chunk <= MIN_CHUNK) throw err
-      chunk /= 2n
-      continue
-    }
-    const hit = logs[0]
-    // Widen again after a success so one rejected range does not slow the rest of the scan.
-    if (chunk < INITIAL_CHUNK) chunk *= 2n
-    if (hit) {
-      const a = hit.args
-      return normalizePoolKey({
-        currency0: a.currency0!, currency1: a.currency1!, fee: a.fee!, tickSpacing: a.tickSpacing!, hooks: a.hooks!,
-      })
-    }
-    from = to + 1n
-  }
-  throw new Error('Pool not found: no Initialize event for this PoolId on this chain')
 }

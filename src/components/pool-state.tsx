@@ -8,6 +8,7 @@ import { hookPermissions } from '../v4/hook-flags'
 import { feePercent, priceFromSqrt } from '../v4/state-view'
 import { poolFeeLabel } from '../pools/pool-ref'
 import { isSwappable, readPoolStateFor, type PoolStateView } from '../pools/swap'
+import { useT } from '../lib/i18n'
 import type { SelectedPool } from './pool-picker'
 import { CopyButton, Icon, TokenAvatar, shortHex } from './ui'
 import { AddressText, NamedAddress } from './tx-view/value-view'
@@ -49,6 +50,7 @@ const notSwappable = (state?: PoolStateView) => !!state && !isSwappable(state)
 
 /** The pinned pool: every swap below goes to exactly this pool. */
 export function PoolStrip({ pool, state, onChange }: { pool: SelectedPool; state?: PoolStateView; onChange: () => void }) {
+  const tr = useT()
   const hasHook = pool.version === 'v4' && pool.key.hooks !== zeroAddress
   return (
     <div className="pool-strip">
@@ -62,13 +64,13 @@ export function PoolStrip({ pool, state, onChange }: { pool: SelectedPool; state
           <span className="tag tag-accent">{pool.version}</span>
           <span className="tag">{poolFeeLabel(pool)}</span>
           {pool.version === 'v4' && (hasHook
-            ? <span className="tag tag-accent cluster"><span>Hook</span><AddressText address={pool.key.hooks} short compact /></span>
-            : <span className="tag">No hook</span>)}
-          {notSwappable(state) && <span className="tag tag-danger">{state!.version === 'v2' ? 'Empty pair' : 'Not initialized'}</span>}
+            ? <span className="tag tag-accent cluster"><span>{tr('Hook')}</span><AddressText address={pool.key.hooks} short compact /></span>
+            : <span className="tag">{tr('No hook')}</span>)}
+          {notSwappable(state) && <span className="tag tag-danger">{state!.version === 'v2' ? tr('Empty pair') : tr('Not initialized')}</span>}
         </div>
         <span className="subtle mono pool-strip-meta">{getV4Chain(pool.chainId).chain.name} · {shortHex(pool.id, 10, 8)}</span>
       </div>
-      <button className="btn btn-outline btn-sm" onClick={onChange}>Change</button>
+      <button className="btn btn-outline btn-sm" onClick={onChange}>{tr('Change')}</button>
     </div>
   )
 }
@@ -80,6 +82,7 @@ export function PoolDetails({ pool, state, error, refreshing, onRefresh }: {
   refreshing: boolean
   onRefresh: () => void
 }) {
+  const tr = useT()
   const [open, setOpen] = useState(false)
   const [flipped, setFlipped] = useState(false)
   const price = state ? spotPrice(pool, state) : undefined
@@ -89,17 +92,17 @@ export function PoolDetails({ pool, state, error, refreshing, onRefresh }: {
     <section className="card">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', minWidth: 0 }}>
-          <strong>Pool state</strong>
+          <strong>{tr('Pool state')}</strong>
           {shown && (
             <>
               <span className="muted num">1 {shown.base} = {fmt(shown.value)} {shown.quote}</span>
-              <button type="button" className="btn btn-ghost btn-sm" style={{ flexShrink: 0, color: 'var(--text-muted)' }} onClick={() => setFlipped(!flipped)} aria-label="Flip the price direction" title="Show the price the other way round">
+              <button type="button" className="btn btn-ghost btn-sm" style={{ flexShrink: 0, color: 'var(--text-muted)' }} onClick={() => setFlipped(!flipped)} aria-label={tr('Flip the price direction')} title={tr('Show the price the other way round')}>
                 <Icon.swap />
               </button>
             </>
           )}
         </div>
-        <button className="details-toggle" style={{ width: 'auto', padding: 'var(--space-1)', flexShrink: 0 }} aria-expanded={open} aria-controls="pool-details" aria-label={open ? 'Hide pool details' : 'Show pool details'} onClick={() => setOpen(!open)}>
+        <button className="details-toggle" style={{ width: 'auto', padding: 'var(--space-1)', flexShrink: 0 }} aria-expanded={open} aria-controls="pool-details" aria-label={open ? tr('Hide pool details') : tr('Show pool details')} onClick={() => setOpen(!open)}>
           <Icon.chevronDown />
         </button>
       </div>
@@ -108,28 +111,28 @@ export function PoolDetails({ pool, state, error, refreshing, onRefresh }: {
         <div id="pool-details" className="stack" style={{ marginTop: 'var(--space-3)' }}>
           {notSwappable(state) && (
             <div className="notice notice-danger">
-              {state!.version === 'v2' ? 'This pair has no reserves, so it cannot be swapped.' : 'This pool is not initialized (sqrtPriceX96 is 0), so it cannot be swapped.'}
+              {state!.version === 'v2' ? tr('This pair has no reserves, so it cannot be swapped.') : tr('This pool is not initialized (sqrtPriceX96 is 0), so it cannot be swapped.')}
             </div>
           )}
           {state && !notSwappable(state) && <Metrics pool={pool} state={state} />}
           <div className="rows">
             <div className="row-kv">
-              <span>{pool.version === 'v4' ? 'Pool ID' : 'Pool address'}</span>
-              <span className="cluster" style={{ justifyContent: 'flex-end' }}><span className="mono">{shortHex(pool.id, 10, 8)}</span><CopyButton value={pool.id} label="Copy pool identifier" /></span>
+              <span>{pool.version === 'v4' ? tr('Pool ID') : tr('Pool address')}</span>
+              <span className="cluster" style={{ justifyContent: 'flex-end' }}><span className="mono">{shortHex(pool.id, 10, 8)}</span><CopyButton value={pool.id} label={tr('Copy pool identifier')} /></span>
             </div>
             {pool.version === 'v4' && (
               <>
-                <div className="row-kv"><span>Fee field</span><span className="mono">{pool.key.fee === DYNAMIC_FEE_FLAG ? '0x800000 (dynamic)' : pool.key.fee}</span></div>
-                <div className="row-kv"><span>Tick spacing</span><span className="mono">{pool.key.tickSpacing}</span></div>
-                <div className="row-kv"><span>Hooks</span><span className="cluster" style={{ justifyContent: 'flex-end' }}>{pool.key.hooks !== zeroAddress ? <NamedAddress address={pool.key.hooks} short chainId={pool.chainId} /> :<span className="mono">{shortHex(lowerAddress(pool.key.hooks), 8, 6)}</span>}</span></div>
+                <div className="row-kv"><span>{tr('Fee field')}</span><span className="mono">{pool.key.fee === DYNAMIC_FEE_FLAG ? `0x800000 (${tr('dynamic')})` : pool.key.fee}</span></div>
+                <div className="row-kv"><span>{tr('Tick spacing')}</span><span className="mono">{pool.key.tickSpacing}</span></div>
+                <div className="row-kv"><span>{tr('Hooks')}</span><span className="cluster" style={{ justifyContent: 'flex-end' }}>{pool.key.hooks !== zeroAddress ? <NamedAddress address={pool.key.hooks} short chainId={pool.chainId} /> :<span className="mono">{shortHex(lowerAddress(pool.key.hooks), 8, 6)}</span>}</span></div>
               </>
             )}
-            {pool.version === 'v3' && <div className="row-kv"><span>Tick spacing</span><span className="mono">{pool.tickSpacing}</span></div>}
-            <div className="row-kv"><span>Found by</span><span>{pool.source}{state && ` · block ${state.blockNumber}`}</span></div>
+            {pool.version === 'v3' && <div className="row-kv"><span>{tr('Tick spacing')}</span><span className="mono">{pool.tickSpacing}</span></div>}
+            <div className="row-kv"><span>{tr('Found by')}</span><span>{pool.source}{state && ` · ${tr('block')} ${state.blockNumber}`}</span></div>
           </div>
           {pool.version === 'v4' && <HookPermissions hooks={pool.key.hooks} />}
           <button className="btn btn-outline" onClick={onRefresh} disabled={refreshing}>
-            {refreshing ? <span className="spinner" aria-hidden /> : <Icon.refresh />} {refreshing ? 'Refreshing' : 'Refresh state'}
+            {refreshing ? <span className="spinner" aria-hidden /> : <Icon.refresh />} {refreshing ? tr('Refreshing') : tr('Refresh state')}
           </button>
         </div>
       )}
@@ -138,28 +141,29 @@ export function PoolDetails({ pool, state, error, refreshing, onRefresh }: {
 }
 
 function Metrics({ pool, state }: { pool: SelectedPool; state: PoolStateView }) {
+  const tr = useT()
   if (state.version === 'v2') {
     return (
       <div className="grid-2">
-        <Metric label={`Reserve ${pool.token0.symbol}`} value={formatUnits(state.reserve0, pool.token0.decimals)} />
-        <Metric label={`Reserve ${pool.token1.symbol}`} value={formatUnits(state.reserve1, pool.token1.decimals)} />
-        <Metric label="LP fee" value="0.3%" />
+        <Metric label={tr('Reserve {symbol}', { symbol: pool.token0.symbol })} value={formatUnits(state.reserve0, pool.token0.decimals)} />
+        <Metric label={tr('Reserve {symbol}', { symbol: pool.token1.symbol })} value={formatUnits(state.reserve1, pool.token1.decimals)} />
+        <Metric label={tr('LP fee')} value="0.3%" />
       </div>
     )
   }
   return (
     <div className="grid-2">
-      <Metric label="Tick" value={state.tick.toLocaleString('en-US')} />
-      <Metric label="Liquidity" value={state.liquidity.toString()} />
+      <Metric label={tr('Tick')} value={state.tick.toLocaleString('en-US')} />
+      <Metric label={tr('Liquidity')} value={state.liquidity.toString()} />
       {state.version === 'v4' && pool.version === 'v4' ? (
         <>
-          <Metric label={pool.key.fee === DYNAMIC_FEE_FLAG ? 'LP fee (dynamic, current)' : 'LP fee'} value={feePercent(state.lpFee)} />
-          <Metric label="Protocol fee (0→1 / 1→0, pips)" value={`${state.protocolFee & 0xfff} / ${state.protocolFee >> 12}`} />
+          <Metric label={pool.key.fee === DYNAMIC_FEE_FLAG ? tr('LP fee (dynamic, current)') : tr('LP fee')} value={feePercent(state.lpFee)} />
+          <Metric label={tr('Protocol fee (0→1 / 1→0, pips)')} value={`${state.protocolFee & 0xfff} / ${state.protocolFee >> 12}`} />
         </>
       ) : (
         <>
-          <Metric label="LP fee" value={poolFeeLabel(pool)} />
-          <Metric label="Protocol fee (feeProtocol)" value={state.version === 'v3' ? `${state.feeProtocol & 0xf} / ${state.feeProtocol >> 4}` : '-'} />
+          <Metric label={tr('LP fee')} value={poolFeeLabel(pool)} />
+          <Metric label={tr('Protocol fee (feeProtocol)')} value={state.version === 'v3' ? `${state.feeProtocol & 0xf} / ${state.feeProtocol >> 4}` : '-'} />
         </>
       )}
       <div style={{ gridColumn: '1 / -1' }}><Metric label="sqrtPriceX96" value={state.sqrtPriceX96.toString()} /></div>
@@ -168,14 +172,15 @@ function Metrics({ pool, state }: { pool: SelectedPool; state: PoolStateView }) 
 }
 
 function HookPermissions({ hooks }: { hooks: `0x${string}` }) {
+  const tr = useT()
   const perms = hookPermissions(hooks)
   return (
     <div className="stack" style={{ gap: 'var(--space-2)' }}>
-      <span className="field-label">Hook permissions</span>
+      <span className="field-label">{tr('Hook permissions')}</span>
       <div className="chip-row">
-        {hooks === zeroAddress ? <span className="tag">No hook</span>
+        {hooks === zeroAddress ? <span className="tag">{tr('No hook')}</span>
           : perms.length ? perms.map((p) => <span key={p} className="tag tag-accent">{p}</span>)
-            : <span className="tag">Address has no flag bits</span>}
+            : <span className="tag">{tr('Address has no flag bits')}</span>}
       </div>
     </div>
   )

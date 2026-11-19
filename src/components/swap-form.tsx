@@ -12,11 +12,12 @@ import { buildSwapPlan, canUseNative, poolSwapEvents, type SwapIntent } from '..
 import { useQuote } from '../hooks/use-quote'
 import { useApprovals } from '../hooks/use-approvals'
 import { useBoundAbi } from '../lib/abi-store'
+import { useT } from '../lib/i18n'
 import { AbiInput } from './abi-assign'
 import { saveSwapHistory } from '../lib/swap-history'
 import { TxResult, type TxOutcome } from './tx-result'
 import type { SelectedPool } from './pool-picker'
-import { Icon, TokenAvatar, useDismissable } from './ui'
+import { Icon, TokenAvatar, UsdValue, useDismissable } from './ui'
 import { lowerAddress } from '../lib/address-case'
 
 // Gas limit for "Send anyway", where estimation is impossible because the call reverts. High enough
@@ -58,6 +59,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
   onSwapped: () => void
   onConnect: () => void
 }) {
+  const tr = useT()
   const v4 = getV4Chain(chainId)
   const client = usePublicClient({ chainId })
   const { address, chainId: walletChainId } = useAccount()
@@ -131,20 +133,20 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
   const wrongChain = !!address && walletChainId !== chainId
   // Everything except the router simulation; "Send anyway" bypasses only that.
   const blockers = [
-    !address && 'Connect a wallet',
-    wrongChain && `Switch your wallet to chain ${chainId}`,
-    disabled && (pool.version === 'v2' ? 'This pair has no reserves' : 'Pool is not initialized'),
-    !amount && 'Enter an amount',
-    isV4 && !hookDataValid && 'hookData must be even-length hex starting with 0x',
-    !slippageValid && 'Slippage must be between 0 and 100%',
-    !deadlineValid && 'Deadline must be positive',
-    !gasValid && 'Gas limit must be a positive whole number',
-    amount && !quote.data && !quote.error && 'Waiting for quote',
-    quote.error && limit === undefined && `Quote failed: enter ${mode === 'exactIn' ? 'a minimum received' : 'a maximum sent'} by hand`,
-    approvals.isLoading && 'Checking approvals',
-    approvals.error && `Could not read approvals: ${message(approvals.error).split('\n')[0]}`,
-    approvals.data?.length && 'Approvals pending',
-    balance.data !== undefined && maxIn !== undefined && balance.data < maxIn && `Insufficient ${tokIn.symbol} balance`,
+    !address && tr('Connect a wallet'),
+    wrongChain && tr('Switch your wallet to chain {id}', { id: chainId }),
+    disabled && (pool.version === 'v2' ? tr('This pair has no reserves') : tr('Pool is not initialized')),
+    !amount && tr('Enter an amount'),
+    isV4 && !hookDataValid && tr('hookData must be even-length hex starting with 0x'),
+    !slippageValid && tr('Slippage must be between 0 and 100%'),
+    !deadlineValid && tr('Deadline must be positive'),
+    !gasValid && tr('Gas limit must be a positive whole number'),
+    amount && !quote.data && !quote.error && tr('Waiting for quote'),
+    quote.error && limit === undefined && tr('Quote failed: enter {what} by hand', { what: mode === 'exactIn' ? tr('a minimum received') : tr('a maximum sent') }),
+    approvals.isLoading && tr('Checking approvals'),
+    approvals.error && tr('Could not read approvals: {error}', { error: message(approvals.error).split('\n')[0] }),
+    approvals.data?.length && tr('Approvals pending'),
+    balance.data !== undefined && maxIn !== undefined && balance.data < maxIn && tr('Insufficient {symbol} balance', { symbol: tokIn.symbol }),
   ].filter(Boolean) as string[]
 
   const intent = (): SwapIntent => ({
@@ -158,7 +160,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
     try {
       const hash = await wallet.writeContract({ ...step.request, account: address, chain: v4.chain } as Parameters<typeof wallet.writeContract>[0])
       const receipt = await client.waitForTransactionReceipt({ hash })
-      if (receipt.status !== 'success') setOutcome({ kind: 'send-failed', message: `${step.label} reverted (tx ${hash})` })
+      if (receipt.status !== 'success') setOutcome({ kind: 'send-failed', message: tr('{label} reverted (tx {hash})', { label: step.label, hash }) })
     } catch (e) {
       setOutcome({ kind: 'send-failed', message: message(e) })
     } finally {
@@ -225,7 +227,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
       onSwapped()
       await Promise.all([approvals.refetch(), quote.refetch(), balance.refetch()])
     } catch (e) {
-      setOutcome({ kind: 'send-failed', message: `Transaction ${hash} sent, but reading its receipt failed: ${message(e)}` })
+      setOutcome({ kind: 'send-failed', message: tr('Transaction {hash} sent, but reading its receipt failed: {error}', { hash, error: message(e) }) })
     } finally {
       setBusy('')
     }
@@ -259,13 +261,13 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
   // One primary action, chosen in the order the user has to act.
   const pendingStep = approvals.data?.[0]
   const primary: { label: ReactNode; onClick?: () => void; enabled: boolean } =
-    busy ? { label: <><span className="spinner" aria-hidden /> {busy}</>, enabled: false }
-      : !address ? { label: 'Connect wallet', onClick: onConnect, enabled: true }
-        : wrongChain ? { label: switching ? 'Switching network' : `Switch to ${v4.chain.name}`, onClick: () => switchChain({ chainId }), enabled: !switching }
-          : pendingStep && blockers.every((b) => b === 'Approvals pending')
-            ? { label: approvals.data!.length > 1 ? `${pendingStep.label} (1 of ${approvals.data!.length})` : pendingStep.label, onClick: () => approve(pendingStep), enabled: true }
+    busy ? { label: <><span className="spinner" aria-hidden /> {tr(busy)}</>, enabled: false }
+      : !address ? { label: tr('Connect wallet'), onClick: onConnect, enabled: true }
+        : wrongChain ? { label: switching ? tr('Switching network') : tr('Switch to {chain}', { chain: v4.chain.name }), onClick: () => switchChain({ chainId }), enabled: !switching }
+          : pendingStep && blockers.every((b) => b === tr('Approvals pending'))
+            ? { label: approvals.data!.length > 1 ? tr('{label} (1 of {count})', { label: pendingStep.label, count: approvals.data!.length }) : pendingStep.label, onClick: () => approve(pendingStep), enabled: true }
             : blockers.length ? { label: blockers[0], enabled: false }
-              : { label: 'Swap', onClick: () => swap(false), enabled: true }
+              : { label: tr('Swap'), onClick: () => swap(false), enabled: true }
 
   const customHookData = isV4 && hookDataValid && hookData !== '0x'
   const nativeToggle = (side: 'pay' | 'receive') => {
@@ -273,7 +275,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
     if (!possible) return null
     const wrapped = side === 'pay' ? poolIn.symbol : poolOut.symbol
     return (
-      <div className="segmented" role="group" aria-label={`${side === 'pay' ? 'Pay' : 'Receive'} as`}>
+      <div className="segmented" role="group" aria-label={side === 'pay' ? tr('Pay as') : tr('Receive as')}>
         <button aria-pressed={useNative} onClick={() => setUseNative(true)}>{nativeToken.symbol}</button>
         <button aria-pressed={!useNative} onClick={() => setUseNative(false)}>{wrapped}</button>
       </div>
@@ -282,52 +284,54 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
 
   return (
     <>
-      <section className="card card-raised" aria-label="Swap">
+      <section className="card card-raised" aria-label={tr('Swap')}>
         <div className="card-head">
           <div className="cluster">
-            <h2 className="card-title">Swap</h2>
-            {customHookData && <span className="tag tag-accent" title={hookData}>hookData set</span>}
-            {isV4 && !hookDataValid && <span className="tag tag-danger">Invalid hookData</span>}
+            <h2 className="card-title">{tr('Swap')}</h2>
+            {customHookData && <span className="tag tag-accent" title={hookData}>{tr('hookData set')}</span>}
+            {isV4 && !hookDataValid && <span className="tag tag-danger">{tr('Invalid hookData')}</span>}
           </div>
           <div className="popover-anchor" ref={settings.ref}>
             <button className="btn btn-ghost btn-sm" aria-expanded={settings.open} aria-haspopup="dialog" onClick={() => settings.setOpen(!settings.open)}>
-              <span className="num">{slippageValid ? `${slippagePct}% slippage` : 'Slippage?'}</span> <Icon.settings />
+              <span className="num">{slippageValid ? tr('{value}% slippage', { value: slippagePct }) : tr('Slippage?')}</span> <Icon.settings />
             </button>
             {settings.open && (
-              <div className="popover" role="dialog" aria-label="Swap settings">
+              <div className="popover" role="dialog" aria-label={tr('Swap settings')}>
                 <div className="field">
-                  <span className="field-label">Max slippage</span>
+                  <span className="field-label">{tr('Max slippage')}</span>
                   <div className="cluster">
-                    <div className="segmented" role="group" aria-label="Slippage presets">
+                    <div className="segmented" role="group" aria-label={tr('Slippage presets')}>
                       {['0.1', '0.5', '1'].map((v) => <button key={v} aria-pressed={slippagePct === v} onClick={() => setSlippagePct(v)}>{v}%</button>)}
                     </div>
-                    <input className="input num" style={{ flex: 1, minWidth: 64 }} aria-label="Custom slippage percent" inputMode="decimal" value={slippagePct} onChange={(e) => setSlippagePct(e.target.value)} />
+                    <input className="input num" style={{ flex: 1, minWidth: 64 }} aria-label={tr('Custom slippage percent')} inputMode="decimal" value={slippagePct} onChange={(e) => setSlippagePct(e.target.value)} />
                   </div>
-                  {!slippageValid && <span className="field-error">Use a value from 0 to 99.99.</span>}
+                  {!slippageValid && <span className="field-error">{tr('Use a value from 0 to 99.99.')}</span>}
                 </div>
                 <div className="field">
-                  <label className="field-label" htmlFor="deadline">Deadline (minutes)</label>
+                  <label className="field-label" htmlFor="deadline">{tr('Deadline (minutes)')}</label>
                   <input id="deadline" className="input num" inputMode="numeric" value={deadlineMin} onChange={(e) => setDeadlineMin(e.target.value)} />
-                  {!deadlineValid && <span className="field-error">Must be more than 0.</span>}
+                  {!deadlineValid && <span className="field-error">{tr('Must be more than 0.')}</span>}
                 </div>
                 <div className="field">
-                  <label className="field-label" htmlFor="gas">Gas limit (optional)</label>
-                  <input id="gas" className="input num" inputMode="numeric" value={gasText} placeholder="Auto" onChange={(e) => setGasText(e.target.value)} />
-                  <span className="subtle">Empty lets the wallet estimate. Set it when a hook uses more gas than the estimate allows.</span>
-                  {!gasValid && <span className="field-error">Use a positive whole number.</span>}
+                  <label className="field-label" htmlFor="gas">{tr('Gas limit (optional)')}</label>
+                  <input id="gas" className="input num" inputMode="numeric" value={gasText} placeholder={tr('Auto')} onChange={(e) => setGasText(e.target.value)} />
+                  <span className="subtle">{tr('Empty lets the wallet estimate. Set it when a hook uses more gas than the estimate allows.')}</span>
+                  {!gasValid && <span className="field-error">{tr('Use a positive whole number.')}</span>}
                 </div>
                 {isV4 && <div className="field">
                   <label className="field-label" htmlFor="hookdata">hookData (hex)</label>
                   <input id="hookdata" className="input mono" spellCheck={false} value={hookData} onChange={(e) => setHookData(e.target.value.trim())} />
-                  {!hookDataValid && <span className="field-error">Even-length hex starting with 0x.</span>}
+                  {!hookDataValid && <span className="field-error">{tr('Even-length hex starting with 0x.')}</span>}
                 </div>}
                 {isV4 && hooks !== zeroAddress && <div className="field">
                   <span className="field-label">
-                    Hook ABI for error names {hookAbi?.abi ? `(${hookAbi.abi.filter((i) => i.type === 'error').length} errors)` : ''}
+                    {hookAbi?.abi
+                      ? tr('Hook ABI for error names ({count} errors)', { count: hookAbi.abi.filter((i) => i.type === 'error').length })
+                      : tr('Hook ABI for error names')}
                   </span>
                   <AbiInput chainId={chainId} address={hooks} />
                   {hookAbi?.error && <span className="field-error">{hookAbi.error}</span>}
-                  <span className="subtle">Choose an ABI you added, or add one, for this hook. It is also used on the Transaction tab, where it replaces any explorer ABI for this hook.</span>
+                  <span className="subtle">{tr('Choose an ABI you added, or add one, for this hook. It is also used on the Transaction tab, where it replaces any explorer ABI for this hook.')}</span>
                 </div>}
               </div>
             )}
@@ -335,7 +339,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
         </div>
 
         <div className="swap-panel">
-          <label className="swap-panel-label" htmlFor="pay">You pay{mode === 'exactOut' && amountText ? ' (estimated)' : ''}</label>
+          <label className="swap-panel-label" htmlFor="pay">{tr('You pay')}{mode === 'exactOut' && amountText ? ` (${tr('estimated')})` : ''}</label>
           <div className="swap-panel-row">
             <input
               id="pay" className={`amount-input${mode === 'exactOut' ? ' is-quoted' : ''}`}
@@ -345,12 +349,12 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
             <span className="token-pill"><TokenAvatar chainId={chainId} symbol={tokIn.symbol} address={tokIn.address} />{tokIn.symbol}</span>
           </div>
           <div className="swap-panel-foot">
-            <span className="cluster">{nativeToggle('pay')}{mode === 'exactOut' && quoting ? 'Fetching quote…' : ''}</span>
+            <span className="cluster">{nativeToggle('pay')}<UsdValue chainId={chainId} token={tokIn.address} amount={payValue} />{mode === 'exactOut' && quoting ? tr('Fetching quote…') : ''}</span>
             {balance.data !== undefined && (
               <span className="cluster num">
-                Balance {trimZeros(formatUnits(balance.data, tokIn.decimals), 6)}
+                {tr('Balance')} {trimZeros(formatUnits(balance.data, tokIn.decimals), 6)}
                 {balance.data > 0n && tokIn.address !== '0x0000000000000000000000000000000000000000' && (
-                  <button className="link-btn" onClick={() => { setMode('exactIn'); setAmountText(formatUnits(balance.data!, tokIn.decimals)) }}>Max</button>
+                  <button className="link-btn" onClick={() => { setMode('exactIn'); setAmountText(formatUnits(balance.data!, tokIn.decimals)) }}>{tr('Max')}</button>
                 )}
               </span>
             )}
@@ -358,11 +362,11 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
         </div>
 
         <div className="flip-wrap">
-          <button className="flip-btn" aria-label={`Swap direction: ${tokOut.symbol} to ${tokIn.symbol}`} onClick={flip}><Icon.arrowDown /></button>
+          <button className="flip-btn" aria-label={tr('Swap direction: {from} to {to}', { from: tokOut.symbol, to: tokIn.symbol })} onClick={flip}><Icon.arrowDown /></button>
         </div>
 
         <div className="swap-panel">
-          <label className="swap-panel-label" htmlFor="receive">You receive{mode === 'exactIn' && amountText ? ' (estimated)' : ''}</label>
+          <label className="swap-panel-label" htmlFor="receive">{tr('You receive')}{mode === 'exactIn' && amountText ? ` (${tr('estimated')})` : ''}</label>
           <div className="swap-panel-row">
             <input
               id="receive" className={`amount-input${mode === 'exactIn' ? ' is-quoted' : ''}`}
@@ -372,7 +376,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
             <span className="token-pill"><TokenAvatar chainId={chainId} symbol={tokOut.symbol} address={tokOut.address} />{tokOut.symbol}</span>
           </div>
           <div className="swap-panel-foot">
-            <span className="cluster">{nativeToggle('receive')}{mode === 'exactIn' && quoting ? 'Fetching quote…' : ''}</span>
+            <span className="cluster">{nativeToggle('receive')}<UsdValue chainId={chainId} token={tokOut.address} amount={receiveValue} />{mode === 'exactIn' && quoting ? tr('Fetching quote…') : ''}</span>
             <span className="subtle">{zeroForOne ? 'zeroForOne' : 'oneForZero'}</span>
           </div>
         </div>
@@ -382,29 +386,29 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
           {quote.error && (
             <div className="field">
               <label className="field-label" htmlFor="manual-limit">
-                {mode === 'exactIn' ? 'Minimum received' : 'Maximum sent'} ({limitTok.symbol}), set by hand because the quote failed
+                {tr('{what} ({symbol}), set by hand because the quote failed', { what: mode === 'exactIn' ? tr('Minimum received') : tr('Maximum sent'), symbol: limitTok.symbol })}
               </label>
-              <input id="manual-limit" className="input num" inputMode="decimal" value={manualLimitText} onChange={(e) => setManualLimitText(e.target.value)} placeholder={mode === 'exactIn' ? '0 accepts any output' : '0.11'} />
+              <input id="manual-limit" className="input num" inputMode="decimal" value={manualLimitText} onChange={(e) => setManualLimitText(e.target.value)} placeholder={mode === 'exactIn' ? tr('0 accepts any output') : '0.11'} />
             </div>
           )}
 
           {limit !== undefined && (
             <div>
               <button className="details-toggle" aria-expanded={detailsOpen} aria-controls="swap-details" onClick={() => setDetailsOpen(!detailsOpen)}>
-                <span className="num muted">{rate !== undefined ? `1 ${tokIn.symbol} = ${fmtRate(rate)} ${tokOut.symbol}` : 'Manual limit'}</span>
+                <span className="num muted">{rate !== undefined ? `1 ${tokIn.symbol} = ${fmtRate(rate)} ${tokOut.symbol}` : tr('Manual limit')}</span>
                 <Icon.chevronDown />
               </button>
               {detailsOpen && (
                 <div id="swap-details" className="rows" style={{ padding: 'var(--space-2) var(--space-1) 0' }}>
                   <div className="row-kv">
-                    <span>{mode === 'exactIn' ? 'Minimum received' : 'Maximum sent'}</span>
+                    <span>{mode === 'exactIn' ? tr('Minimum received') : tr('Maximum sent')}</span>
                     <span>{trimZeros(formatUnits(limit, limitTok.decimals))} {limitTok.symbol}</span>
                   </div>
-                  <div className="row-kv"><span>Max slippage</span><span>{quote.data ? `${slippagePct}%` : 'manual'}</span></div>
-                  {quote.data?.gasEstimate !== undefined && <div className="row-kv"><span>Quoter gas estimate</span><span>{quote.data.gasEstimate.toLocaleString('en-US')}</span></div>}
-                  <div className="row-kv"><span>Route</span><span>Universal Router (original) · {pool.version}{payNative ? ' · wraps native' : ''}{receiveNative ? ' · unwraps to native' : ''}</span></div>
+                  <div className="row-kv"><span>{tr('Max slippage')}</span><span>{quote.data ? `${slippagePct}%` : tr('manual')}</span></div>
+                  {quote.data?.gasEstimate !== undefined && <div className="row-kv"><span>{tr('Quoter gas estimate')}</span><span>{quote.data.gasEstimate.toLocaleString('en-US')}</span></div>}
+                  <div className="row-kv"><span>{tr('Route')}</span><span>{tr('Universal Router (original)')} · {pool.version}{payNative ? ` · ${tr('wraps native')}` : ''}{receiveNative ? ` · ${tr('unwraps to native')}` : ''}</span></div>
                   {quote.data && hooks !== zeroAddress && (
-                    <div className="subtle">The hook saw the Quoter as msg.sender. The router call is simulated from your address before sending.</div>
+                    <div className="subtle">{tr('The hook saw the Quoter as msg.sender. The router call is simulated from your address before sending.')}</div>
                   )}
                 </div>
               )}
@@ -413,8 +417,8 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
 
           <button className="btn btn-accent btn-block" disabled={!primary.enabled} onClick={primary.onClick}>{primary.label}</button>
           {outcome?.kind === 'simulation-failed' && !busy && blockers.length === 0 && (
-            <button className="btn btn-outline" onClick={() => swap(true)} title="Skips the simulation and sends with a fixed gas limit, so the revert is recorded on-chain">
-              Send anyway (records the revert on-chain)
+            <button className="btn btn-outline" onClick={() => swap(true)} title={tr('Skips the simulation and sends with a fixed gas limit, so the revert is recorded on-chain')}>
+              {tr('Send anyway (records the revert on-chain)')}
             </button>
           )}
         </div>
@@ -437,12 +441,13 @@ function fmtRate(n: number): string {
 }
 
 function QuoteError({ error, extraAbis }: { error: Error; extraAbis: Abi[] }) {
+  const tr = useT()
   const data = revertDataOf(error)
   const frames = data ? decodeRevert(data, extraAbis) : []
   const last = frames[frames.length - 1]
   return (
     <div className="notice notice-danger" role="alert">
-      Quote failed: {last ? `${last.name}${last.target ? ` in ${lowerAddress(last.target)}` : ''}` : error.message.split('\n')[0]}
+      {tr('Quote failed:')} {last ? `${last.name}${last.target ? ` in ${lowerAddress(last.target)}` : ''}` : error.message.split('\n')[0]}
     </div>
   )
 }

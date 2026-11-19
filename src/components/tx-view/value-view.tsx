@@ -7,9 +7,11 @@ import { useContractName } from '../../hooks/use-contract-name'
 import { useAddressColor, useAddressTag } from '../../lib/address-book'
 import { useChainScope } from '../../lib/chain-scope'
 import { ADDR_ATTR, addrKey } from '../../lib/address-highlight'
+import { plural, t, useT } from '../../lib/i18n'
 import { openAddressEditor, usePageOnlyTags } from '../address-tag-editor'
 import { CopyButton, Icon, shortHex, useDismissable } from '../ui'
 import { lowerAddress } from '../../lib/address-case'
+import { addressHref } from '../../lib/hash-route'
 import { AddAbiButton } from './abi-input'
 import { NestedLevelProvider, useNestedCall, useNestedLevel, useNestedManual } from './nested-context'
 import type { Decoded } from '../../explorer/decode'
@@ -29,27 +31,30 @@ const SOURCE_LABEL: Record<AbiSource, string> = {
  * selector) the badge shows that ABI's name when it is known.
  */
 export function SourceBadge({ source, name }: { source?: AbiSource; name?: string }) {
-  if (!source) return <span className="tag">No ABI</span>
+  const tr = useT()
+  if (!source) return <span className="tag">{tr('No ABI')}</span>
   const cls = source === 'guessed' ? 'tag-warning' : source === 'user' || source === 'library' ? 'tag-accent' : ''
   const mine = (source === 'user' || source === 'library') && name
-  const title = source === 'guessed' ? 'Name from a public signature database; may be wrong'
-    : source === 'library' ? (mine ? `Matched by selector in your ABI "${name}"` : 'Matched by selector in an ABI you saved')
-    : source === 'user' ? (mine ? `Your ABI "${name}", chosen for this contract` : 'An ABI you chose for this contract')
-    : `ABI from ${SOURCE_LABEL[source]}`
+  const title = source === 'guessed' ? tr('Name from a public signature database; may be wrong')
+    : source === 'library' ? (mine ? tr('Matched by selector in your ABI "{name}"', { name }) : tr('Matched by selector in an ABI you saved'))
+    : source === 'user' ? (mine ? tr('Your ABI "{name}", chosen for this contract', { name }) : tr('An ABI you chose for this contract'))
+    : tr('ABI from {source}', { source: tr(SOURCE_LABEL[source]) })
   return (
     <span className={`tag ${cls}`} title={title}>
-      {mine ? name : SOURCE_LABEL[source]}
+      {mine ? name : tr(SOURCE_LABEL[source])}
     </span>
   )
 }
 
 /**
- * An address with its tools: copy and open in the explorer, beside its name. The name is a button: pointing at
- * it opens a popover with the full address and a button to give it a label and a color. With a label the label
+ * An address with its tools: copy and open in the explorer, beside its name. The name is a button: clicking it
+ * opens a popover with the full address, a link to its address page, and a button to give it a label and a
+ * color. With a label the label
  * is shown instead of the address, and a color tints the text. Pointing at the address underlines every other
  * place that shows it (see `lib/address-highlight.ts`). `compact` shows only the name, for an address inside running text.
  */
 export function AddressText({ address, explorer, short = false, compact = false, name }: { address: Address; explorer?: string; short?: boolean; compact?: boolean; name?: string }) {
+  const tr = useT()
   const chainId = useChainScope()
   const pageOnly = usePageOnlyTags()
   const tag = useAddressTag(address, chainId)
@@ -71,15 +76,18 @@ export function AddressText({ address, explorer, short = false, compact = false,
       <span className="popover-anchor" ref={menu.ref}>
         <button type="button" className="btn btn-ghost btn-sm" aria-expanded={menu.open} onClick={() => menu.setOpen(!menu.open)}>{nameText}</button>
         {menu.open && (
-          <div className="popover" role="dialog" aria-label="Address">
+          <div className="popover" role="dialog" aria-label={tr('Address')}>
             <span className="mono break">{shown}</span>
-            <button type="button" className="btn btn-outline" onClick={() => { menu.setOpen(false); openAddressEditor(address, pageOnly) }}>Label this address</button>
+            {chainId !== undefined && (
+              <a className="btn btn-outline" href={addressHref(address, chainId)} onClick={() => menu.setOpen(false)}>{tr('View address page')}</a>
+            )}
+            <button type="button" className="btn btn-outline" onClick={() => { menu.setOpen(false); openAddressEditor(address, pageOnly) }}>{tr('Label this address')}</button>
           </div>
         )}
       </span>
-      <CopyButton value={shown} label="Copy address" />
+      <CopyButton value={shown} label={tr('Copy address')} />
       {explorer && (
-        <a className="btn btn-ghost btn-sm" href={`${explorer}/address/${shown}`} target="_blank" rel="noreferrer" aria-label="Open address in explorer">
+        <a className="btn btn-ghost btn-sm" href={`${explorer}/address/${shown}`} target="_blank" rel="noreferrer" aria-label={tr('Open address in explorer')}>
           <Icon.external />
         </a>
       )}
@@ -125,9 +133,10 @@ export function ContractNameOr({ address, fallback, chainId, prefix }: { address
 
 /** A decoded nested call. `collapsible` shows it as a section that can be folded. */
 function NestedCallView({ decoded, explorer, collapsible }: { decoded: Decoded; explorer?: string; collapsible: boolean }) {
+  const tr = useT()
   const head = (
     <>
-      <span className="subtle">Decoded call</span>
+      <span className="subtle">{tr('Decoded call')}</span>
       <strong className="mono">{decoded.name}</strong>
       <SourceBadge source={decoded.source} name={decoded.abiName} />
     </>
@@ -149,15 +158,16 @@ function NestedCallView({ decoded, explorer, collapsible }: { decoded: Decoded; 
 
 /** Long hex (bytes) folded to its start and end, with a toggle. */
 function LongHex({ value }: { value: string }) {
+  const tr = useT()
   const [open, setOpen] = useState(false)
   if (value.length <= 66) return <span className="mono break">{value}</span>
   return (
     <span className="stack" style={{ gap: 'var(--space-1)', alignItems: 'flex-start' }}>
       <span className="mono break">{open ? value : `${value.slice(0, 34)}…${value.slice(-8)}`}</span>
       <span className="cluster">
-        <span className="subtle">{(value.length - 2) / 2} bytes</span>
-        <button className="link-btn" onClick={() => setOpen(!open)}>{open ? 'Collapse' : 'Expand'}</button>
-        <CopyButton value={value} label="Copy bytes" />
+        <span className="subtle">{tr('{count} bytes', { count: (value.length - 2) / 2 })}</span>
+        <button className="link-btn" onClick={() => setOpen(!open)}>{open ? tr('Collapse') : tr('Expand')}</button>
+        <CopyButton value={value} label={tr('Copy bytes')} />
       </span>
     </span>
   )
@@ -169,6 +179,7 @@ function LongHex({ value }: { value: string }) {
  * which one it is. Decoding recurses, so a call carrying calls is shown as a tree.
  */
 function BytesValue({ value, hint, explorer }: { value: Hex; hint?: Address; explorer?: string }) {
+  const tr = useT()
   const manual = useNestedManual()
   const level = useNestedLevel()
   const [requested, setRequested] = useState(false)
@@ -184,12 +195,12 @@ function BytesValue({ value, hint, explorer }: { value: Hex; hint?: Address; exp
         </NestedLevelProvider>
       )}
       {!decoded && manual && shaped && !active && (
-        <span><button className="btn btn-sm btn-soft" onClick={() => setRequested(true)}>Decode</button></span>
+        <span><button className="btn btn-sm btn-soft" onClick={() => setRequested(true)}>{tr('Decode')}</button></span>
       )}
       {!decoded && shaped && active && (
         <span className="cluster subtle">
-          {pending ? <><span className="spinner" aria-hidden /> Decoding the call…</>
-            : <span>{noAbi ? 'No ABI for the target and no known signature for' : 'Not decoded: no known ABI or signature has the selector'} <span className="mono">{value.slice(0, 10)}</span></span>}
+          {pending ? <><span className="spinner" aria-hidden /> {tr('Decoding the call…')}</>
+            : <span>{noAbi ? tr('No ABI for the target and no known signature for') : tr('Not decoded: no known ABI or signature has the selector')} <span className="mono">{value.slice(0, 10)}</span></span>}
           {!pending && hint && <AddAbiButton address={hint} force />}
         </span>
       )}
@@ -207,7 +218,7 @@ export function Value({ value, type, components, explorer, hint }: {
 }): ReactNode {
   if (type.endsWith(']') && Array.isArray(value)) {
     const inner = type.slice(0, type.lastIndexOf('['))
-    if (value.length === 0) return <span className="subtle">[] (empty)</span>
+    if (value.length === 0) return <span className="subtle">{t('[] (empty)')}</span>
     return (
       <ol className="value-list" start={0}>
         {value.map((v, i) => <li key={i}><Value value={v} type={inner} components={components} explorer={explorer} hint={Array.isArray(hint) ? hint[i] : hint} /></li>)}
@@ -223,7 +234,7 @@ export function Value({ value, type, components, explorer, hint }: {
     // A tuple folds to its header, so a struct with many fields takes one line until it is opened.
     return (
       <details className="tuple-fold" open>
-        <summary className="cluster tuple-fold-head"><span className="tag">tuple</span><span className="subtle">{params.length} {params.length === 1 ? 'field' : 'fields'}</span></summary>
+        <summary className="cluster tuple-fold-head"><span className="tag">tuple</span><span className="subtle">{plural(params.length, '{count} field', '{count} fields')}</span></summary>
         <ParamTable params={params} explorer={explorer} nested />
       </details>
     )
@@ -240,7 +251,8 @@ export function Value({ value, type, components, explorer, hint }: {
 }
 
 export function ParamTable({ params, explorer, nested = false }: { params: DecodedParam[]; explorer?: string; nested?: boolean }) {
-  if (params.length === 0) return <span className="subtle">No arguments</span>
+  const tr = useT()
+  if (params.length === 0) return <span className="subtle">{tr('No arguments')}</span>
   const hints = siblingHints(params)
   return (
     <dl className={`params ${nested ? 'params-nested' : ''}`}>
@@ -248,7 +260,7 @@ export function ParamTable({ params, explorer, nested = false }: { params: Decod
         <div key={i} className={`param-row ${p.type.startsWith('tuple') || p.type.endsWith(']') ? 'param-row-block' : ''}`}>
           <dt>
             <span className="param-name">{p.name}</span>
-            <span className="subtle mono"> {p.type}{p.indexed ? ' indexed' : ''}</span>
+            <span className="subtle mono"> {p.type}{p.indexed ? ` ${tr('indexed')}` : ''}</span>
           </dt>
           <dd><Value value={p.value} type={p.type} components={p.components} explorer={explorer} hint={hints[i]} /></dd>
         </div>

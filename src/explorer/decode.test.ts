@@ -10,7 +10,7 @@ import { MSG_SENDER, toRouterPlan, wrapEth } from '../router/commands'
 import type { ProxyClient } from './proxy'
 import { abiFromSignatures, decodeCall, decodeLog, decodeTx, type RawLog } from './decode'
 import { decodeRevertWithGuess } from './revert'
-import { erc20Transfers, tokenMetadata } from './transfers'
+import { erc20Transfers, nftTransfers, tokenMetadata } from './transfers'
 import { parseTxHash } from './load-tx'
 
 const BASE = getV4Chain(8453)
@@ -117,12 +117,49 @@ describe('erc20Transfers / tokenMetadata', () => {
     expect(out.map((t) => [t.logIndex, t.value])).toEqual([[0, 5n], [2, 2n]])
   })
 
-  it('reads symbol and decimals, leaving failures empty', async () => {
+  it('reads name, symbol and decimals, leaving failures empty', async () => {
     const meta = await tokenMetadata({
-      multicall: async () => [{ status: 'success', result: 'USDC' }, { status: 'success', result: 6 }, { status: 'failure' }, { status: 'failure' }],
+      multicall: async () => [
+        { status: 'success', result: 'USD Coin' }, { status: 'success', result: 'USDC' }, { status: 'success', result: 6 },
+        { status: 'failure' }, { status: 'failure' }, { status: 'failure' },
+      ],
     }, [TOKEN, A, TOKEN])
-    expect(meta[TOKEN]).toEqual({ symbol: 'USDC', decimals: 6 })
-    expect(meta[A]).toEqual({ symbol: undefined, decimals: undefined })
+    expect(meta[TOKEN]).toEqual({ name: 'USD Coin', symbol: 'USDC', decimals: 6 })
+    expect(meta[A]).toEqual({ name: undefined, symbol: undefined, decimals: undefined })
+  })
+})
+
+describe('nftTransfers', () => {
+  const erc1155Abi = parseAbi([
+    'event TransferSingle(address indexed operator, address indexed from, address indexed to, uint256 id, uint256 value)',
+    'event TransferBatch(address indexed operator, address indexed from, address indexed to, uint256[] ids, uint256[] values)',
+  ])
+  const ZERO = getAddress('0x0000000000000000000000000000000000000000')
+
+  it('reads an ERC-721 transfer (token id in the fourth topic) and skips ERC-20 transfers', () => {
+    const erc20 = transferLog(TOKEN, A, B, 5n, 0)
+    const mint: RawLog = { address: TOKEN, logIndex: 1, topics: [...transferLog(TOKEN, ZERO, B, 0n, 1).topics, `0x${(3232450).toString(16).padStart(64, '0')}`], data: '0x' }
+    expect(nftTransfers([erc20, mint])).toEqual([
+      { logIndex: 1, standard: 'ERC-721', token: TOKEN, from: ZERO, to: B, tokenId: 3232450n, amount: 1n },
+    ])
+  })
+
+  it('reads ERC-1155 single and batch transfers, one entry per id', () => {
+    const single: RawLog = {
+      address: TOKEN, logIndex: 4,
+      topics: encodeEventTopics({ abi: erc1155Abi, eventName: 'TransferSingle', args: { operator: A, from: A, to: B } }) as Hex[],
+      data: encodeAbiParameters([{ type: 'uint256' }, { type: 'uint256' }], [7n, 3n]),
+    }
+    const batch: RawLog = {
+      address: TOKEN, logIndex: 5,
+      topics: encodeEventTopics({ abi: erc1155Abi, eventName: 'TransferBatch', args: { operator: A, from: B, to: A } }) as Hex[],
+      data: encodeAbiParameters([{ type: 'uint256[]' }, { type: 'uint256[]' }], [[1n, 2n], [10n, 20n]]),
+    }
+    expect(nftTransfers([single, batch]).map((t) => [t.logIndex, t.standard, t.from, t.to, t.tokenId, t.amount])).toEqual([
+      [4, 'ERC-1155', A, B, 7n, 3n],
+      [5, 'ERC-1155', B, A, 1n, 10n],
+      [5, 'ERC-1155', B, A, 2n, 20n],
+    ])
   })
 })
 

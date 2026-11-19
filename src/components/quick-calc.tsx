@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type CSSProperties } from 'react'
 import { evaluate } from '../lib/calculator'
 import { useChainScope } from '../lib/chain-scope'
+import { useT } from '../lib/i18n'
 import { ALL_TOOLS } from '../tools'
 
 /** The bar sits near the top of the window, like a spotlight, so its height changing never moves the input. */
@@ -28,6 +29,7 @@ export function QuickCalc() {
 }
 
 function QuickCalcDialog({ onClose }: { onClose: () => void }) {
+  const tr = useT()
   const uid = useId()
   // The chain the app is on; Base is the app's default when no chain is set.
   const chainId = useChainScope() ?? 8453
@@ -45,7 +47,7 @@ function QuickCalcDialog({ onClose }: { onClose: () => void }) {
   const result = outcome && 'value' in outcome ? outcome.value : undefined
   const query = calcMode ? '' : text.trim().toLowerCase()
   const matches = query
-    ? ALL_TOOLS.filter((t) => t.label.toLowerCase().includes(query) || t.title.toLowerCase().includes(query))
+    ? ALL_TOOLS.filter((t) => tr(t.label).toLowerCase().includes(query) || tr(t.title).toLowerCase().includes(query))
     : []
 
   // Enter copies a calculation's result, or opens the first tool that matches the search.
@@ -62,11 +64,11 @@ function QuickCalcDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="backdrop" style={BACKDROP} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-label="Quick search" className="card card-raised stack" style={PANEL}>
-        <label className="sr-only" htmlFor={`${uid}-input`}>Search or calculate</label>
+      <div role="dialog" aria-label={tr('Quick search')} className="card card-raised stack" style={PANEL}>
+        <label className="sr-only" htmlFor={`${uid}-input`}>{tr('Search or calculate')}</label>
         <input
           id={`${uid}-input`} className="input mono" autoFocus spellCheck={false} autoComplete="off" value={text}
-          style={{ fontSize: 'var(--text-lg)', height: 52 }} placeholder="Search a tool, or type = and a calculation"
+          style={{ fontSize: 'var(--text-lg)', height: 52 }} placeholder={tr('Search a tool, or type = and a calculation')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') submit() }}
         />
@@ -80,14 +82,14 @@ function QuickCalcDialog({ onClose }: { onClose: () => void }) {
               key={t.view} type="button" className="btn btn-ghost" style={{ justifyContent: 'flex-start' }}
               onClick={() => { window.location.hash = t.href(chainId); onClose() }}
             >
-              <span>{t.label}</span>
-              <span className="subtle">{t.title}</span>
+              <span>{tr(t.label)}</span>
+              <span className="subtle">{tr(t.title)}</span>
             </button>
           ))}
-          {!calcMode && query && matches.length === 0 && <span className="muted">No tool matches.</span>}
+          {!calcMode && query && matches.length === 0 && <span className="muted">{tr('No tool matches.')}</span>}
         </div>
 
-        <span className="subtle">Enter copies a calculation, or opens the first tool that matches.</span>
+        <span className="subtle">{tr('Enter copies a calculation, or opens the first tool that matches.')}</span>
       </div>
     </div>
   )

@@ -10,6 +10,7 @@ import type { SimClient } from '../bridge/simulate'
 import { txHref } from '../lib/hash-route'
 import { lowerAddress } from '../lib/address-case'
 import { defaultRpcUrls } from '../lib/rpc-config'
+import { useT } from '../lib/i18n'
 import { getV4Chain } from '../v4/chains'
 import { ParamTable } from './tx-view/value-view'
 import { CopyButton, shortHex } from './ui'
@@ -34,24 +35,25 @@ const messageOf = (e: unknown) => {
 }
 
 function CallResult({ outcome, simulated, explorer }: { outcome: CallOutcome; simulated: boolean; explorer?: string }) {
-  if (outcome.status === 'reverted') return <div className="notice notice-danger mono">{simulated ? 'Would revert: ' : 'Reverted: '}{outcome.reason}</div>
+  const tr = useT()
+  if (outcome.status === 'reverted') return <div className="notice notice-danger mono">{simulated ? tr('Would revert:') : tr('Reverted:')} {outcome.reason}</div>
   if (outcome.status === 'failed') return <div className="notice notice-warning">{outcome.reason}</div>
   return (
     <div className="stack fn-result">
       {simulated && (
         <div className="cluster">
-          <span className="tag tag-success">Would succeed</span>
-          {outcome.gas !== undefined && <span className="subtle">Estimated gas {outcome.gas.toString()}</span>}
+          <span className="tag tag-success">{tr('Would succeed')}</span>
+          {outcome.gas !== undefined && <span className="subtle">{tr('Estimated gas {gas}', { gas: outcome.gas.toString() })}</span>}
         </div>
       )}
       {outcome.outputs ? (
         <ParamTable params={outcome.outputs} explorer={explorer} />
       ) : (
         <div className="row-kv">
-          <span className="subtle">Return data</span>
+          <span className="subtle">{tr('Return data')}</span>
           <span className="cluster" style={{ justifyContent: 'flex-end' }}>
-            <span className="mono">{outcome.returnData === '0x' ? 'none' : shortHex(outcome.returnData, 18, 8)}</span>
-            {outcome.returnData !== '0x' && <CopyButton value={outcome.returnData} label="Copy the return data" />}
+            <span className="mono">{outcome.returnData === '0x' ? tr('none') : shortHex(outcome.returnData, 18, 8)}</span>
+            {outcome.returnData !== '0x' && <CopyButton value={outcome.returnData} label={tr('Copy the return data')} />}
           </span>
         </div>
       )}
@@ -74,6 +76,7 @@ type Collected = { args: unknown[]; amount?: bigint; sender?: Address }
 
 /** One function's form: its arguments, a value when payable, a sender when simulated, and the result. */
 function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, defaultFrom, initialTexts }: FunctionProps & { fn: AbiFunction; initialTexts?: string[] }) {
+  const tr = useT()
   // Overloads share a name, so field ids come from React rather than from the function name.
   const uid = useId()
   const client = usePublicClient({ chainId })
@@ -118,7 +121,7 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
       setCopied(true)
       setTimeout(() => setCopied(false), 1200)
     } catch {
-      setResult({ kind: 'error', message: 'Could not copy to the clipboard.' })
+      setResult({ kind: 'error', message: tr('Could not copy to the clipboard.') })
     }
   }
 
@@ -144,7 +147,7 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
         const hash = await sendTransaction(config, { to: address, data, value: amount, chainId })
         setResult({ kind: 'sent', hash })
       } else {
-        if (!client) throw new Error(`No RPC for chain ${chainId}.`)
+        if (!client) throw new Error(tr('No RPC for chain {id}.', { id: chainId }))
         const outcome = await callFunction(client as SimClient, address, fn, args, { from: sender, value: amount })
         setResult({ kind: 'call', outcome, simulated: mode === 'simulate' })
       }
@@ -165,7 +168,7 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
     e.preventDefault()
     void run()
   }
-  const button = mode === 'read' ? 'Query' : mode === 'simulate' ? 'Simulate' : !isConnected ? 'Connect a wallet' : walletChainId !== chainId ? 'Switch network and write' : 'Write'
+  const button = mode === 'read' ? tr('Query') : mode === 'simulate' ? tr('Simulate') : !isConnected ? tr('Connect a wallet') : walletChainId !== chainId ? tr('Switch network and write') : tr('Write')
 
   return (
     <form className="stack fn-form" onSubmit={submit}>
@@ -185,31 +188,31 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
       ))}
       {payable && (
         <div className="field">
-          <label className="field-label" htmlFor={`${uid}-value`}>Value ({nativeSymbol})</label>
+          <label className="field-label" htmlFor={`${uid}-value`}>{tr('Value ({symbol})', { symbol: nativeSymbol })}</label>
           <input id={`${uid}-value`} className="input mono" value={value} placeholder="0" onChange={(e) => setValue(e.target.value)} autoComplete="off" />
         </div>
       )}
       {mode === 'simulate' && (
         <div className="field">
-          <label className="field-label" htmlFor={`${uid}-from`}>From (any address; empty sends no sender)</label>
+          <label className="field-label" htmlFor={`${uid}-from`}>{tr('From (any address; empty sends no sender)')}</label>
           <input id={`${uid}-from`} className="input mono" value={from} placeholder="0x…" onChange={(e) => setFrom(e.target.value)} autoComplete="off" spellCheck={false} />
         </div>
       )}
       <div className="cluster" style={{ justifyContent: 'space-between' }}>
         <span className="subtle mono">{functionSelector(fn)}</span>
         <span className="cluster">
-          <button className="btn btn-ghost btn-sm" type="button" onClick={() => void copyCast()}>{copied ? 'Copied' : 'Copy cast'}</button>
+          <button className="btn btn-ghost btn-sm" type="button" onClick={() => void copyCast()}>{copied ? tr('Copied') : tr('Copy cast')}</button>
           <button className={mode === 'write' ? 'btn btn-accent' : 'btn btn-soft'} type="submit" disabled={busy}>
             {busy && <span className="spinner" aria-hidden />} {button}
           </button>
         </span>
       </div>
-      {mode === 'write' && <span className="subtle">Your wallet shows the transaction and asks you to approve it.</span>}
+      {mode === 'write' && <span className="subtle">{tr('Your wallet shows the transaction and asks you to approve it.')}</span>}
       {result?.kind === 'error' && <div className="field-error">{result.message}</div>}
       {result?.kind === 'call' && <CallResult outcome={result.outcome} simulated={result.simulated} explorer={explorer} />}
       {result?.kind === 'sent' && (
         <div className="notice notice-success">
-          Sent. <a href={txHref(result.hash, chainId)} className="mono">{shortHex(result.hash, 10, 8)}</a>
+          {tr('Sent.')} <a href={txHref(result.hash, chainId)} className="mono">{shortHex(result.hash, 10, 8)}</a>
         </div>
       )}
     </form>
@@ -239,23 +242,24 @@ function FunctionItem({ prefill, ...props }: FunctionProps & { fn: AbiFunction; 
 
 /** A contract's functions for one tab, with a filter when there are many; `prefill` opens one with its arguments filled. */
 export function FunctionList({ fns, prefill, ...props }: FunctionProps & { fns: AbiFunction[]; prefill?: Prefill }) {
+  const tr = useT()
   const { mode } = props
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
   const shown = needle ? fns.filter((f) => functionSignature(f).toLowerCase().includes(needle) || functionSelector(f).includes(needle)) : fns
   if (fns.length === 0) {
-    return <p className="subtle" style={{ margin: 0 }}>{mode === 'read' ? 'This contract has no read functions in its ABI.' : 'This contract has no write functions in its ABI.'}</p>
+    return <p className="subtle" style={{ margin: 0 }}>{mode === 'read' ? tr('This contract has no read functions in its ABI.') : tr('This contract has no write functions in its ABI.')}</p>
   }
   return (
     <div className="stack">
       {fns.length > 8 && (
-        <input className="input" type="search" placeholder="Filter by name or selector" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Filter functions" />
+        <input className="input" type="search" placeholder={tr('Filter by name or selector')} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={tr('Filter functions')} />
       )}
       <div className="fn-list">
         {shown.map((fn) => (
           <FunctionItem key={`${mode}:${functionSignature(fn)}`} fn={fn} index={fns.indexOf(fn)} prefill={prefill} {...props} />
         ))}
-        {shown.length === 0 && <p className="subtle" style={{ margin: 0 }}>No function matches "{query.trim()}".</p>}
+        {shown.length === 0 && <p className="subtle" style={{ margin: 0 }}>{tr('No function matches "{query}".', { query: query.trim() })}</p>}
       </div>
     </div>
   )

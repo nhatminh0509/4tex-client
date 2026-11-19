@@ -17,7 +17,6 @@ describe('V4_CHAINS', () => {
         expect(getAddress(c[key]), `${c.chain.name}.${key}`).toBe(c[key])
       }
       expect(c.permit2).toBe('0x000000000022D473030F116dDEE9F6B43aC78BA3')
-      expect(c.poolManagerDeployBlock >= 0n).toBe(true)
     }
   })
 

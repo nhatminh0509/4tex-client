@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { usePublicClient } from 'wagmi'
-import { keccak256, toHex, type Address, type Hex, type PublicClient } from 'viem'
+import { createPublicClient, http, keccak256, toHex, type Address, type Hex, type PublicClient } from 'viem'
+import { V4_BY_ID } from '../v4/chains'
 import { TX_CACHE_MS, loadTx, txStaleTime, type LoadedTx } from '../explorer/load-tx'
 import { fromExplorers } from '../explorer/tx-sources'
 import { forgetNames } from '../explorer/contract-names'
@@ -9,8 +10,8 @@ import { clearAbiCache } from '../explorer/resolve-abi'
 import { clearSignatureCache } from '../explorer/signatures'
 import { decodeTx, type DecodeDeps, type DecodedTx } from '../explorer/decode'
 import { decodeRevertWithGuess, replayRevert } from '../explorer/revert'
-import { erc20Transfers, tokenMetadata, type TokenMeta, type TokenTransfer } from '../explorer/transfers'
-import { decodeTrace, fetchCallTrace, traceUnsupportedReason, type DecodedFrame, type TraceClient, type TraceResult } from '../explorer/trace'
+import { erc20Transfers, nftTransfers, wrapTransfers, tokenMetadata, type NftTransfer, type TokenMeta, type TokenTransfer } from '../explorer/transfers'
+import { decodeTrace, fetchCallTrace, fetchDefaultTrace, traceUnsupportedReason, type DecodedFrame, type TraceClient, type TraceResult } from '../explorer/trace'
 import type { ResolvedAbi } from '../explorer/resolve-abi'
 import type { RevertFrame } from '../v4/errors'
 import { useAbiFingerprint } from '../lib/abi-store'
@@ -20,6 +21,11 @@ export type TxDetails = {
   loaded: LoadedTx
   decoded?: DecodedTx
   transfers?: TokenTransfer[]
+  /** Wrapping and unwrapping of the chain's wrapped native token, which emits no Transfer (see `wrapTransfers`). */
+  wraps?: TokenTransfer[]
+  /** ERC-721 and ERC-1155 transfers, in log order. */
+  nfts?: NftTransfer[]
+  /** Name, symbol and decimals of every token and NFT collection that moved. */
   tokens?: Record<Address, TokenMeta>
   /** Reverted tx: frames decoded from replaying it on the state before its block. */
   revert?: (RevertFrame & { guessed?: boolean })[]
@@ -30,7 +36,7 @@ export type TxDetails = {
 }
 
 export type TraceDetails =
-  | { status: 'ok'; root: DecodedFrame; contracts: Record<Address, ResolvedAbi> }
+  | { status: 'ok'; root: DecodedFrame; contracts: Record<Address, ResolvedAbi>; /** Who gave the trace: an explorer, a default trace RPC, or undefined for your RPC. */ source?: string }
   | { status: 'unsupported'; reason: string }
   | { status: 'error'; message: string }
 
@@ -40,7 +46,7 @@ const rpcKey = (chainId: number) => `${chainId}|${effectiveRpcUrls(chainId).join
 // A hash rather than the URLs, which can carry an API key, and the cache is kept in the browser.
 const rpcId = (chainId: number) => keccak256(toHex(rpcKey(chainId))).slice(0, 18)
 
-/** Symbol and decimals of each token: the explorers first, the RPC for the tokens none of them answered. */
+/** Name, symbol and decimals of each token: the explorers first, the RPC for the tokens none of them answered. */
 async function tokenInfo(client: PublicClient, chainId: number, tokens: Address[], signal: AbortSignal): Promise<Record<Address, TokenMeta>> {
   const unique = [...new Set(tokens)]
   const found = await Promise.all(unique.map(async (token) => ({ token, hit: await fromExplorers(chainId, (s) => s.tokenMeta(chainId, token, signal), signal) })))
@@ -55,7 +61,10 @@ async function details(client: PublicClient, chainId: number, hash: Hex, signal:
   const { tx, receipt } = loaded
   const deps: DecodeDeps = { client, signal }
   const transfers = erc20Transfers(receipt.logs)
-  const tokensP = tokenInfo(client, chainId, transfers.map((t) => t.token), signal)
+  const wrapped = V4_BY_ID.get(chainId)?.wrappedNative
+  const wraps = wrapped ? wrapTransfers(receipt.logs, wrapped) : []
+  const nfts = nftTransfers(receipt.logs)
+  const tokensP = tokenInfo(client, chainId, [...transfers, ...wraps, ...nfts].map((t) => t.token), signal)
   let decoded: DecodedTx | undefined
   let decodeError: string | undefined
   try {
@@ -65,12 +74,12 @@ async function details(client: PublicClient, chainId: number, hash: Hex, signal:
     decodeError = (e as Error).message.split('\n')[0]
   }
   const tokens = await tokensP
-  if (receipt.status !== 'reverted' || !tx.to) return { loaded, decoded, transfers, tokens, decodeError }
+  if (receipt.status !== 'reverted' || !tx.to) return { loaded, decoded, transfers, wraps, nfts, tokens, decodeError }
   const replay = await replayRevert(client, tx)
-  if (replay.kind !== 'reverted') return { loaded, decoded, transfers, tokens, decodeError, revertNote: replay.note }
+  if (replay.kind !== 'reverted') return { loaded, decoded, transfers, wraps, nfts, tokens, decodeError, revertNote: replay.note }
   const abis = Object.values(decoded?.contracts ?? {}).flatMap((c) => (c.abi ? [c.abi] : []))
   const revert = await decodeRevertWithGuess(replay.data, abis, { signal })
-  return { loaded, decoded, transfers, tokens, decodeError, revert }
+  return { loaded, decoded, transfers, wraps, nfts, tokens, decodeError, revert }
 }
 
 /**
@@ -102,14 +111,17 @@ export function useTxDetails(chainId: number, hash: Hex | undefined) {
 
   const blockNumber = tx.data?.loaded.kind === 'mined' ? tx.data.loaded.receipt.blockNumber : undefined
   const minedNow = Boolean(client && hash && blockNumber !== undefined)
-  // The explorers' call tree is loaded with the page: it costs no RPC call. The RPC's trace is asked for only
-  // on request, and only when no explorer has the transaction's trace.
+  // The call tree is loaded with the page from the explorers, then from the chain's default trace RPCs (public
+  // endpoints built into the app). The user's own RPCs are asked for a trace only on request, and only when
+  // neither has the transaction's trace.
   const scanTrace = useQuery({
     queryKey: ['trace-scan', chainId, hash],
     enabled: minedNow,
     queryFn: async ({ signal }) => {
       const scanned = await fromExplorers(chainId, (s) => s.trace(chainId, hash!, signal), signal)
-      return scanned ? { root: scanned.value, source: scanned.source } : null
+      if (scanned) return { root: scanned.value, source: scanned.source }
+      signal.throwIfAborted()
+      return (await fetchDefaultTrace(chainId, hash!, (url) => createPublicClient({ transport: http(url) }) as unknown as TraceClient)) ?? null
     },
     staleTime: TX_CACHE_MS,
     gcTime: TX_CACHE_MS,
@@ -134,7 +146,7 @@ export function useTxDetails(chainId: number, hash: Hex | undefined) {
     queryFn: async ({ signal }): Promise<TraceDetails> => {
       if (raw?.status !== 'ok') throw new Error('No trace')
       const { root, contracts } = await decodeTrace({ client: client!, signal }, chainId, raw.root, blockNumber)
-      return { status: 'ok', root, contracts }
+      return { status: 'ok', root, contracts, source: raw.source }
     },
     staleTime: TX_CACHE_MS,
     gcTime: TX_CACHE_MS,
@@ -197,3 +209,6 @@ export function useTxDetails(chainId: number, hash: Hex | undefined) {
     loadTrace: () => setTraceFor(key),
   }
 }
+
+/** Every fungible token movement of a transaction: its Transfer logs, and wrapping or unwrapping of the native token. */
+export const tokenMoves = (data: TxDetails): TokenTransfer[] => [...(data.transfers ?? []), ...(data.wraps ?? [])]

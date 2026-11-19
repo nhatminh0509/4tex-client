@@ -4,13 +4,15 @@ import { usePublicClient } from 'wagmi'
 import { formatEther, size, type Address } from 'viem'
 import { resolveAbi } from '../explorer/resolve-abi'
 import { codeKind } from '../explorer/delegation'
+import { contractCreator } from '../explorer/contract-creator'
 import { contractFunctions, functionSignature, matchCalldata } from '../explorer/contract-call'
 import { argTexts } from '../explorer/abi-args'
 import { normalizeHex } from '../explorer/manual-decode'
 import { useAbiFingerprint } from '../lib/abi-store'
 import { useAddressTag } from '../lib/address-book'
-import { addressHref } from '../lib/hash-route'
+import { addressHref, txHref } from '../lib/hash-route'
 import { lowerAddress } from '../lib/address-case'
+import { useT } from '../lib/i18n'
 import { useContractName } from '../hooks/use-contract-name'
 import { getV4Chain } from '../v4/chains'
 import { AbiInput } from './abi-assign'
@@ -18,6 +20,7 @@ import { ExplorerSearch } from './explorer-search'
 import { FunctionList, type FunctionMode, type Prefill } from './contract-functions'
 import { NestedDecodeProvider } from './tx-view/nested-context'
 import { AddressText, SourceBadge } from './tx-view/value-view'
+import { shortHex } from './ui'
 
 // The explorer's address page: what an address is (account, contract, proxy, delegated account), its balance and
 // nonce, and for a contract its functions to read, write and simulate.
@@ -45,6 +48,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 function AddressBody({ chainId, address, onConnect }: { chainId: number; address: Address; onConnect: () => void }) {
+  const tr = useT()
   const client = usePublicClient({ chainId })
   const chain = getV4Chain(chainId).chain
   const explorer = chain.blockExplorers?.default.url
@@ -92,7 +96,7 @@ function AddressBody({ chainId, address, onConnect }: { chainId: number; address
     }
     const match = data && size(data) >= 4 ? matchCalldata(allFns, data) : undefined
     if (!match || 'error' in match) {
-      setCalldataNote({ error: match?.error ?? 'Paste hex calldata: a 4-byte selector followed by the arguments.' })
+      setCalldataNote({ error: match?.error ?? tr('Paste hex calldata: a 4-byte selector followed by the arguments.') })
       setPrefill(undefined)
       return
     }
@@ -107,51 +111,75 @@ function AddressBody({ chainId, address, onConnect }: { chainId: number; address
   const known = useContractName(address, { chainId, lookup: isContract })
   const name = isContract ? known.label ?? abi.data?.name ?? abi.data?.implementationName : undefined
   const tag = useAddressTag(address, chainId)
+  // Who deployed the contract, from Sourcify or Blockscout (shared with the NFT page's query).
+  const creator = useQuery({
+    queryKey: ['contract-creator', chainId, address],
+    enabled: isContract,
+    queryFn: async ({ signal }) => (await contractCreator(chainId, address, signal)) ?? null,
+    staleTime: Infinity,
+    retry: false,
+  })
 
   return (
     <>
-      <section className="card card-raised stack" aria-label="Overview">
+      <section className="card card-raised stack" aria-label={tr('Overview')}>
         <div className="stack" style={{ gap: 'var(--space-1)', minWidth: 0 }}>
           <span style={{ fontSize: 'var(--text-md)' }}>
             <AddressText address={address} explorer={explorer} name={name} />
           </span>
           {(tag?.label || name) && <span className="mono subtle break">{lowerAddress(address)}</span>}
         </div>
-        {info.isPending && <div className="muted cluster" role="status"><span className="spinner" aria-hidden /> Reading the address</div>}
-        {info.error && <div className="notice notice-danger">Could not read the address: {(info.error as Error).message.split('\n')[0]}</div>}
+        {info.isPending && <div className="muted cluster" role="status"><span className="spinner" aria-hidden /> {tr('Reading the address')}</div>}
+        {info.error && <div className="notice notice-danger">{tr('Could not read the address: {error}', { error: (info.error as Error).message.split('\n')[0] })}</div>}
         {info.data && (
           <div className="rows">
-            <Row label="Type">
-              {info.data.code.kind === 'delegated' ? 'Account with delegated code (EIP-7702)'
-                : info.data.code.kind === 'account' ? 'Account (no code)'
-                : abi.data?.implementation ? 'Proxy contract'
-                : `Contract (${info.data.code.size.toLocaleString('en-US')} bytes)`}
+            <Row label={tr('Type')}>
+              {info.data.code.kind === 'delegated' ? tr('Account with delegated code (EIP-7702)')
+                : info.data.code.kind === 'account' ? tr('Account (no code)')
+                : abi.data?.implementation ? tr('Proxy contract')
+                : tr('Contract ({size} bytes)', { size: info.data.code.size.toLocaleString('en-US') })}
             </Row>
-            {tag?.label && <Row label="Your label">{tag.label}</Row>}
-            {name && <Row label="Name"><span title={known.title}>{name}</span></Row>}
+            {tag?.label && <Row label={tr('Your label')}>{tag.label}</Row>}
+            {name && <Row label={tr('Name')}><span title={known.title}>{name}</span></Row>}
             {!isContract && (
               <Row label="EIP-7702">
                 {delegate ? (
                   <span className="cluster" style={{ justifyContent: 'flex-end', alignItems: 'flex-start' }}>
-                    <span className="tag tag-accent">Delegated to</span>
+                    <span className="tag tag-accent">{tr('Delegated to')}</span>
                     <DelegateLink delegate={delegate} chainId={chainId} />
                   </span>
-                ) : <span className="subtle">Not delegated</span>}
+                ) : <span className="subtle">{tr('Not delegated')}</span>}
+              </Row>
+            )}
+            {isContract && (
+              <Row label={tr('Creator')}>
+                {creator.isPending ? <span className="spinner" aria-label={tr('Looking up the creator')} />
+                  : creator.data ? (
+                    <span className="stack" style={{ gap: 0, alignItems: 'flex-end' }}>
+                      <AddressText address={creator.data.creator} explorer={explorer} short />
+                      {creator.data.tx && (
+                        <span className="subtle">
+                          {tr('in')} <a className="mono" href={txHref(creator.data.tx, chainId)}>{shortHex(creator.data.tx, 10, 6)}</a> · {creator.data.source}
+                        </span>
+                      )}
+                    </span>
+                  )
+                  : <span className="subtle">{creator.error ? tr('Not available: the sources did not answer') : tr('Unknown')}</span>}
               </Row>
             )}
             {isContract && abi.data?.implementation && (
-              <Row label="Implementation">
+              <Row label={tr('Implementation')}>
                 <a className="mono" href={addressHref(abi.data.implementation, chainId)}>{lowerAddress(abi.data.implementation)}</a>
               </Row>
             )}
-            <Row label="Balance"><span className="num">{formatEther(info.data.balance)} {chain.nativeCurrency.symbol}</span></Row>
-            <Row label="Nonce"><span className="num">{info.data.nonce.toLocaleString('en-US')}</span></Row>
+            <Row label={tr('Balance')}><span className="num">{formatEther(info.data.balance)} {chain.nativeCurrency.symbol}</span></Row>
+            <Row label={tr('Nonce')}><span className="num">{info.data.nonce.toLocaleString('en-US')}</span></Row>
             {abiAddress && (
-              <Row label={delegate ? "Delegate's ABI" : 'ABI'}>
+              <Row label={delegate ? tr("Delegate's ABI") : 'ABI'}>
                 <span className="cluster" style={{ justifyContent: 'flex-end' }}>
-                  {abi.isPending ? <span className="spinner" aria-label="Looking for the ABI" />
+                  {abi.isPending ? <span className="spinner" aria-label={tr('Looking for the ABI')} />
                     : abi.data?.abi ? <SourceBadge source={abi.data.source} name={abi.data.abiName} />
-                    : <span className="subtle">none found</span>}
+                    : <span className="subtle">{tr('none found')}</span>}
                 </span>
               </Row>
             )}
@@ -166,9 +194,9 @@ function AddressBody({ chainId, address, onConnect }: { chainId: number; address
       </section>
 
       {abiAddress && abi.data?.abi && (
-        <section className="card stack" aria-label="Contract functions">
+        <section className="card stack" aria-label={tr('Contract functions')}>
           <div className="field">
-            <label className="field-label" htmlFor={`${uid}-calldata`}>Parse calldata</label>
+            <label className="field-label" htmlFor={`${uid}-calldata`}>{tr('Parse calldata')}</label>
             <input
               id={`${uid}-calldata`} className="input mono" value={calldata} placeholder="0xa9059cbb…" spellCheck={false} autoComplete="off"
               onChange={(e) => parseCalldata(e.target.value)} aria-invalid={Boolean(calldataNote?.error)}
@@ -176,25 +204,23 @@ function AddressBody({ chainId, address, onConnect }: { chainId: number; address
             {calldataNote?.error
               ? <span className="field-error">{calldataNote.error}</span>
               : calldataNote?.signature
-                ? <span className="subtle mono break">Parsed as {calldataNote.signature}; its arguments are filled in below.</span>
-                : <span className="subtle">Paste a transaction's input to open its function with the arguments filled in.</span>}
+                ? <span className="subtle mono break">{tr('Parsed as {signature}; its arguments are filled in below.', { signature: calldataNote.signature })}</span>
+                : <span className="subtle">{tr("Paste a transaction's input to open its function with the arguments filled in.")}</span>}
           </div>
-          <div className="segmented segmented-sm" role="group" aria-label="Contract functions" style={{ alignSelf: 'flex-start' }}>
-            <button type="button" aria-pressed={tab === 'read'} onClick={() => setTab('read')}>Read ({fns.read.length})</button>
-            <button type="button" aria-pressed={tab === 'write'} onClick={() => setTab('write')}>Write ({fns.write.length})</button>
-            <button type="button" aria-pressed={tab === 'simulate'} onClick={() => setTab('simulate')}>Simulate ({fns.write.length})</button>
+          <div className="segmented segmented-sm" role="group" aria-label={tr('Contract functions')} style={{ alignSelf: 'flex-start' }}>
+            <button type="button" aria-pressed={tab === 'read'} onClick={() => setTab('read')}>{tr('Read')} ({fns.read.length})</button>
+            <button type="button" aria-pressed={tab === 'write'} onClick={() => setTab('write')}>{tr('Write')} ({fns.write.length})</button>
+            <button type="button" aria-pressed={tab === 'simulate'} onClick={() => setTab('simulate')}>{tr('Simulate')} ({fns.write.length})</button>
           </div>
           {delegate && (
             <div className="notice notice-info">
-              These are the delegate contract's functions, called on this account: they run on the account's own storage
-              and balance. Most delegates only accept calls from the account itself, so Simulate starts from it, and a
-              write from your wallet works only if the delegate lets your wallet call it.
+              {tr("These are the delegate contract's functions, called on this account: they run on the account's own storage and balance. Most delegates only accept calls from the account itself, so Simulate starts from it, and a write from your wallet works only if the delegate lets your wallet call it.")}
             </div>
           )}
           <p className="subtle" style={{ margin: 0 }}>
-            {tab === 'read' && 'Calls on the latest state. Functions without arguments show their value when opened.'}
-            {tab === 'write' && 'Sends a transaction from your connected wallet, which asks you to approve it.'}
-            {tab === 'simulate' && 'Runs a write as an eth_call from any address, without sending it: shows the result, the gas, or why it would revert.'}
+            {tab === 'read' && tr('Calls on the latest state. Functions without arguments show their value when opened.')}
+            {tab === 'write' && tr('Sends a transaction from your connected wallet, which asks you to approve it.')}
+            {tab === 'simulate' && tr('Runs a write as an eth_call from any address, without sending it: shows the result, the gas, or why it would revert.')}
           </p>
           <NestedDecodeProvider chainId={chainId} contracts={NO_CONTRACTS}>
             <FunctionList
@@ -217,17 +243,18 @@ function AddressBody({ chainId, address, onConnect }: { chainId: number; address
 
 /** The explorer's address page: the shared search box, then the address, or a prompt when none is given. */
 export function AddressPage({ chainId, address, onConnect }: { chainId: number; address?: Address; onConnect: () => void }) {
+  const tr = useT()
   const chain = getV4Chain(chainId).chain
   return (
     <>
       <ExplorerSearch chainId={chainId} initial={address ? lowerAddress(address) : undefined} />
       <div className="tx-page-head">
-        <h1>Address</h1>
+        <h1>{tr('Address')}</h1>
         <span className="tag">{chain.name}</span>
       </div>
       {address
         ? <AddressBody key={`${chainId}:${address}`} chainId={chainId} address={address} onConnect={onConnect} />
-        : <p className="muted" style={{ margin: 0 }}>Paste an address or a transaction hash above.</p>}
+        : <p className="muted" style={{ margin: 0 }}>{tr('Paste an address or a transaction hash above.')}</p>}
     </>
   )
 }

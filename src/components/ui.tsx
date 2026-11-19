@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { keccak256, toHex, type Address } from 'viem'
 import { V4_BY_ID } from '../v4/chains'
 import { markIconFailed, tokenIconUrls, usableIconUrls } from '../lib/token-icons'
+import { formatUsd, useTokenPrice } from '../lib/token-prices'
 import { lowerAddress } from '../lib/address-case'
+import { t, useT } from '../lib/i18n'
 
 const svg = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
 
@@ -62,6 +64,25 @@ export function TokenAvatar({ chainId, symbol, address, size = 24 }: { chainId: 
   )
 }
 
+/**
+ * The dollar value of an amount (a plain decimal string) of one token; shows nothing until a price is known.
+ * `paren` writes it the way a block explorer does, `($1,234.56)` right after the amount.
+ */
+export function UsdValue({ chainId, token, amount, paren = false }: { chainId: number; token: Address; amount: string; paren?: boolean }) {
+  const price = useTokenPrice(chainId, token)
+  const n = Number(amount)
+  if (!price || !amount.trim() || !Number.isFinite(n) || n <= 0) return null
+  const usd = formatUsd(n * price.usd)
+  return paren ? <span className="muted num">({usd})</span> : <span className="subtle num">≈ {usd}</span>
+}
+
+/** A plain decimal string with thousands separators in its whole part, as a block explorer writes amounts. */
+export const groupDigits = (amount: string) => {
+  const [whole, frac] = amount.split('.')
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return frac === undefined ? grouped : `${grouped}.${frac}`
+}
+
 /** Open state that closes on Escape and on clicks outside the returned ref. */
 export function useDismissable<T extends HTMLElement>() {
   const [open, setOpen] = useState(false)
@@ -81,6 +102,7 @@ export function useDismissable<T extends HTMLElement>() {
 }
 
 export function Modal({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const tr = useT()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKey)
@@ -91,7 +113,7 @@ export function Modal({ title, onClose, children, wide = false }: { title: strin
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} style={wide ? { width: 'min(640px, 100%)' } : undefined}>
         <div className="card-head" style={{ marginBottom: 0 }}>
           <h2 className="card-title">{title}</h2>
-          <button className="btn btn-ghost btn-icon" aria-label="Close" onClick={onClose}><Icon.close /></button>
+          <button className="btn btn-ghost btn-icon" aria-label={tr('Close')} onClick={onClose}><Icon.close /></button>
         </div>
         {children}
       </div>
@@ -106,13 +128,14 @@ export function ValueRow({ label, value }: { label: string; value: string }) {
       <span className="muted">{label}</span>
       <span className="cluster" style={{ justifyContent: 'flex-end', minWidth: 0 }}>
         <span className="mono break">{value}</span>
-        <CopyButton value={value} label={`Copy ${label}`} />
+        <CopyButton value={value} label={t('Copy {label}', { label })} />
       </span>
     </div>
   )
 }
 
 export function CopyButton({ value, label }: { value: string; label: string }) {
+  const tr = useT()
   const [copied, setCopied] = useState(false)
   return (
     <button
@@ -125,7 +148,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
         }).catch(() => undefined)
       }}
     >
-      {copied ? 'Copied' : <Icon.copy />}
+      {copied ? tr('Copied') : <Icon.copy />}
     </button>
   )
 }

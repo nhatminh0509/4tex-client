@@ -84,6 +84,23 @@ describe('address route', () => {
   })
 })
 
+describe('nft route', () => {
+  const CONTRACT = '0x7C5f5A4bBd8fD63184577525326123B519429bDc'
+  it('opens one token of a contract on a known chain', () => {
+    expect(parseRoute(`#/nft/${CONTRACT.toLowerCase()}/3232450?chain=8453`)).toEqual({ view: 'nft', contract: CONTRACT, tokenId: 3232450n, chainId: 8453 })
+    expect(parseRoute('#/nft')).toEqual({ view: 'nft', contract: undefined, tokenId: undefined, chainId: undefined })
+    expect(parseRoute(`#/nft/${CONTRACT}/-1`)).toEqual({ view: 'nft', contract: CONTRACT, tokenId: undefined, chainId: undefined })
+    expect(parseRoute(`#/nft/${CONTRACT}/0x10`)).toMatchObject({ tokenId: undefined })
+  })
+
+  it('round-trips, keeping an id larger than a JavaScript number exactly', () => {
+    const r = { view: 'nft', contract: CONTRACT, tokenId: 2n ** 255n + 1n, chainId: 8453 } as const
+    expect(routeHref(r)).toBe(`#/nft/${CONTRACT.toLowerCase()}/${2n ** 255n + 1n}?chain=8453`)
+    expect(parseRoute(routeHref(r))).toEqual(r)
+    expect(routeHref({ view: 'nft' })).toBe('#/nft')
+  })
+})
+
 describe('bridge route', () => {
   it('opens the Wallet Connect bridge', () => {
     expect(parseRoute('#/bridge')).toEqual({ view: 'bridge' })
@@ -120,5 +137,18 @@ describe('routeHref', () => {
     const r = { view: 'tx', hash: HASH, chainId: 1 } as const
     expect(routeHref(r)).toBe(`#/tx/${HASH}?chain=1`)
     expect(parseRoute(routeHref(r))).toEqual(r)
+  })
+})
+
+describe('convert route', () => {
+  it('keeps the units, the value and the box it was typed in', () => {
+    const query = { from: 'ether', to: 'wei', value: '1.5', in: 'b' as const }
+    expect(routeHref({ view: 'convert', query })).toBe('#/convert?from=ether&to=wei&value=1.5&in=b')
+    expect(parseRoute('#/convert?from=ether&to=wei&value=1.5&in=b')).toEqual({ view: 'convert', query })
+  })
+
+  it('is plain without a query', () => {
+    expect(routeHref({ view: 'convert' })).toBe('#/convert')
+    expect(parseRoute('#/convert')).toEqual({ view: 'convert' })
   })
 })

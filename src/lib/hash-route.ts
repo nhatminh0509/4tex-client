@@ -4,12 +4,18 @@ import { V4_BY_ID } from '../v4/chains'
 import { parseTxHash } from '../explorer/load-tx'
 
 /** The decoder's typed input: `mode=event` for an event log, and `data`, `topics`, `eventData` for its fields. Empty fields are left out of the URL. */
+/**
+ * The converter's state: the units of the two boxes, the value typed, and `in: 'b'` when it was typed in the
+ * second box.
+ */
+export type ConvertQuery = { from?: string; to?: string; value?: string; in?: 'b' }
 export type DecodeQuery = { mode?: 'event'; data?: string; topics?: string; eventData?: string }
 
-/** `#/` is the home page with every tool; `#/swap?pool=<id>&chain=<id>` is the swap page on a pool; `#/tx/<hash>?chain=<id>` opens a transaction; `#/address/<address>?chain=<id>` opens an address or contract; `#/decode?data=<hex>` is the decoder with its input; `#/bridge` is the Wallet Connect bridge; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings. */
+/** `#/` is the home page with every tool; `#/swap?pool=<id>&chain=<id>` is the swap page on a pool; `#/tx/<hash>?chain=<id>` opens a transaction; `#/address/<address>?chain=<id>` opens an address or contract; `#/nft/<contract>/<tokenId>?chain=<id>` opens one NFT; `#/decode?data=<hex>` is the decoder with its input; `#/bridge` is the Wallet Connect bridge; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings. */
 export type Route =
   | { view: 'home' } | { view: 'swap'; pool?: string; chainId?: number } | { view: 'tx'; hash?: Hex; chainId?: number } | { view: 'address'; address?: Address; chainId?: number }
-  | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert' }
+  | { view: 'nft'; contract?: Address; tokenId?: bigint; chainId?: number }
+  | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert'; query?: ConvertQuery }
 
 /** A configured chain id from the `chain` query parameter. */
 function chainParam(query: string): number | undefined {
@@ -52,10 +58,23 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'rpc') return { view: 'rpc' }
   if (parts[0] === 'text') return { view: 'text' }
   if (parts[0] === 'calculator') return { view: 'calculator' }
-  if (parts[0] === 'convert') return { view: 'convert' }
+  if (parts[0] === 'convert') {
+    const params = new URLSearchParams(query)
+    const q: ConvertQuery = {}
+    for (const key of ['from', 'to', 'value'] as const) {
+      const v = params.get(key)
+      if (v) q[key] = v
+    }
+    if (params.get('in') === 'b') q.in = 'b'
+    return Object.keys(q).length ? { view: 'convert', query: q } : { view: 'convert' }
+  }
   if (parts[0] === 'epoch') return { view: 'epoch', input: new URLSearchParams(query).get('input') || undefined }
   if (parts[0] === 'address') {
     return { view: 'address', address: parts[1] && isAddress(parts[1], { strict: false }) ? getAddress(parts[1]) : undefined, chainId: chainParam(query) }
+  }
+  if (parts[0] === 'nft') {
+    const contract = parts[1] && isAddress(parts[1], { strict: false }) ? getAddress(parts[1]) : undefined
+    return { view: 'nft', contract, tokenId: parts[2] && /^\d{1,78}$/.test(parts[2]) ? BigInt(parts[2]) : undefined, chainId: chainParam(query) }
   }
   if (parts[0] !== 'tx') return { view: 'home' }
   return { view: 'tx', hash: parts[1] ? parseTxHash(parts[1]) : undefined, chainId: chainParam(query) }
@@ -77,15 +96,24 @@ export function routeHref(route: Route): string {
   if (route.view === 'rpc') return '#/rpc'
   if (route.view === 'text') return '#/text'
   if (route.view === 'calculator') return '#/calculator'
-  if (route.view === 'convert') return '#/convert'
+  if (route.view === 'convert') {
+    const params = new URLSearchParams()
+    for (const key of ['from', 'to', 'value', 'in'] as const) if (route.query?.[key]) params.set(key, route.query[key]!)
+    const qs = params.toString()
+    return `#/convert${qs ? `?${qs}` : ''}`
+  }
   if (route.view === 'epoch') return `#/epoch${route.input ? `?${new URLSearchParams({ input: route.input })}` : ''}`
   const query = route.chainId ? `?chain=${route.chainId}` : ''
   if (route.view === 'address') return `#/address${route.address ? `/${route.address.toLowerCase()}` : ''}${query}`
+  if (route.view === 'nft') {
+    return `#/nft${route.contract ? `/${route.contract.toLowerCase()}${route.tokenId !== undefined ? `/${route.tokenId}` : ''}` : ''}${query}`
+  }
   return `#/tx${route.hash ? `/${route.hash}` : ''}${query}`
 }
 
 export const txHref = (hash: Hex, chainId: number) => routeHref({ view: 'tx', hash, chainId })
 export const addressHref = (address: Address, chainId: number) => routeHref({ view: 'address', address, chainId })
+export const nftHref = (contract: Address, tokenId: bigint, chainId: number) => routeHref({ view: 'nft', contract, tokenId, chainId })
 
 export function navigate(route: Route, { replace = false } = {}) {
   const href = routeHref(route)

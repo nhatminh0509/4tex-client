@@ -8,7 +8,6 @@ import {
 // https://github.com/Uniswap/docs/blob/main/content/protocols/v4/deployments.mdx (read 2026-11-13).
 // `universalRouter` is the row labelled "Universal Router", not "Universal Router 2.1.1": it uses the
 // single-swap structs without `minHopPriceX36` (see router.ts).
-// `poolManagerDeployBlock` is the lowest block an Initialize-log scan has to start from.
 // v2/v3 factories and QuoterV2 come from content/protocols/v2/deployments.mdx and
 // content/protocols/v3/deployments/*.mdx of Uniswap/docs (read 2026-11-13); `wrappedNative` was read
 // on-chain from each chain's v4 PositionManager.WETH9() the same day.
@@ -20,7 +19,6 @@ export type V4Contracts = {
   quoter: Address
   universalRouter: Address
   permit2: Address
-  poolManagerDeployBlock: bigint
   /** Uniswap v2 factory, when v2 is deployed on this chain. */
   v2Factory?: Address
   /** Uniswap v3 factory, when v3 is deployed on this chain. */
@@ -49,7 +47,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x1F98431c8aD98523631AE4a59f267346ea31F984',
     v3QuoterV2: '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
     wrappedNative: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
-    poolManagerDeployBlock: 21688329n,
   }),
   entry(unichain, {
     poolManager: '0x1F98400000000000000000000000000000000004',
@@ -62,7 +59,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x1F98400000000000000000000000000000000003',
     v3QuoterV2: '0x385A5cf5F83e99f7BB2852b6A19C3538b9FA7658',
     wrappedNative: '0x4200000000000000000000000000000000000006',
-    poolManagerDeployBlock: 0n,
   }),
   entry(optimism, {
     poolManager: '0x9a13F98Cb987694C9F086b1F5eB990EeA8264Ec3',
@@ -75,7 +71,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x1F98431c8aD98523631AE4a59f267346ea31F984',
     v3QuoterV2: '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
     wrappedNative: '0x4200000000000000000000000000000000000006',
-    poolManagerDeployBlock: 130947675n,
   }),
   entry(base, {
     poolManager: '0x498581fF718922c3f8e6A244956aF099B2652b2b',
@@ -88,7 +83,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x33128a8fC17869897dcE68Ed026d694621f6FDfD',
     v3QuoterV2: '0x3d4e44Eb1374240CE5F1B871ab261CD16335B76a',
     wrappedNative: '0x4200000000000000000000000000000000000006',
-    poolManagerDeployBlock: 25350988n,
   }),
   entry(arbitrum, {
     poolManager: '0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32',
@@ -101,7 +95,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x1F98431c8aD98523631AE4a59f267346ea31F984',
     v3QuoterV2: '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
     wrappedNative: '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1',
-    poolManagerDeployBlock: 297842872n, // not re-verified on-chain: public RPCs keep no history at this block
   }),
   entry(polygon, {
     poolManager: '0x67366782805870060151383F4BbFF9daB53e5cD6',
@@ -114,7 +107,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x1F98431c8aD98523631AE4a59f267346ea31F984',
     v3QuoterV2: '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
     wrappedNative: '0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270',
-    poolManagerDeployBlock: 66980384n,
   }),
   entry(zora, {
     poolManager: '0x0575338e4C17006aE181B47900A84404247CA30f',
@@ -127,7 +119,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x7145F8aeef1f6510E92164038E1B6F8cB2c42Cbb',
     v3QuoterV2: '0x11867e1b3348F3ce4FcC170BC5af3d23E07E64Df',
     wrappedNative: '0x4200000000000000000000000000000000000006',
-    poolManagerDeployBlock: 25434534n,
   }),
   entry(worldchain, {
     poolManager: '0xb1860D529182ac3BC1F51Fa2ABd56662b7D13f33',
@@ -140,7 +131,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x7a5028BDa40e7B173C278C5342087826455ea25a',
     v3QuoterV2: '0x10158D43e6cc414deE1Bd1eB0EfC6a5cBCfF244c',
     wrappedNative: '0x4200000000000000000000000000000000000006',
-    poolManagerDeployBlock: 9111872n,
   }),
   entry(xLayer, {
     poolManager: '0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32',
@@ -153,7 +143,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x4B2ab38DBF28D31D467aA8993f6c2585981D6804',
     v3QuoterV2: '0xD1b797D92d87B688193A2B976eFc8D577D204343',
     wrappedNative: '0xe538905cf8410324e03A5A23C1c177a474D59b2b',
-    poolManagerDeployBlock: 46106392n,
   }),
   entry(ink, {
     poolManager: '0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32',
@@ -163,7 +152,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     universalRouter: '0x112908daC86e20e7241B0927479Ea3Bf935d1fa0',
     permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
     wrappedNative: '0x4200000000000000000000000000000000000006',
-    poolManagerDeployBlock: 4580556n,
   }),
   entry(soneium, {
     poolManager: '0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32',
@@ -173,7 +161,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     universalRouter: '0x4cded7Edf52c8AA5259A54Ec6a3CE7C6D2a455Df',
     permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
     wrappedNative: '0x4200000000000000000000000000000000000006',
-    poolManagerDeployBlock: 2473300n,
   }),
   entry(avalanche, {
     poolManager: '0x06380C0e0912312B5150364B9DC4542BA0DbBc85',
@@ -186,7 +173,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x740b1c1de25031C31FF4fC9A62f554A55cdC1baD',
     v3QuoterV2: '0xbe0F5544EC67e9B3b2D979aaA43f18Fd87E6257F',
     wrappedNative: '0xB31f66AA3C1e785363F0875A1B74E27b85FD66c7',
-    poolManagerDeployBlock: 56195376n,
   }),
   entry(bsc, {
     poolManager: '0x28e2Ea090877bF75740558f6BFB36A5ffeE9e9dF',
@@ -199,7 +185,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0xdB1d10011AD0Ff90774D0C6Bb92e5C5c8b4461F7',
     v3QuoterV2: '0x78D78E420Da98ad378D7799bE8f4AF69033EB077',
     wrappedNative: '0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c',
-    poolManagerDeployBlock: 45970610n, // not re-verified on-chain: public RPCs keep no history at this block
   }),
   entry(celo, {
     poolManager: '0x288dc841A52FCA2707c6947B3A777c5E56cd87BC',
@@ -212,7 +197,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3QuoterV2: '0x82825d0554fA07f7FC52Ab63c961F330fdEFa8E8',
     wrappedNative: '0x471EcE3750Da237f93B8E339c536989b8978a438',
     nativeWrap: false, // CELO is itself an ERC20 (no deposit/withdraw)
-    poolManagerDeployBlock: 43985163n,
   }),
   entry(monad, {
     poolManager: '0x188d586Ddcf52439676Ca21A244753fA19F9Ea8e',
@@ -225,7 +209,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x204FAca1764B154221e35c0d20aBb3c525710498',
     v3QuoterV2: '0x661E93cca42AfacB172121EF892830cA3b70F08d',
     wrappedNative: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A',
-    poolManagerDeployBlock: 29255895n,
   }),
   entry(megaeth, {
     poolManager: '0xaCB7e78fa05D562e0A5D3089ec896D57D057d38E',
@@ -238,7 +221,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x3a5F0CD7d62452b7f899B2A5758BFa57be0dE478',
     v3QuoterV2: '0x31DB60C6a4C71909674094b404597762DF424AE7',
     wrappedNative: '0x4200000000000000000000000000000000000006',
-    poolManagerDeployBlock: 7009653n,
   }),
   entry(tempo, {
     poolManager: '0x33620f62C5b9B2086dD6b62F4A297A9f30347029',
@@ -252,7 +234,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3QuoterV2: '0x53Ab5D7A69Db158F621B43eE70423dA1e1403C2A',
     wrappedNative: '0xBbBcC62853a5fA27b93d6Bab3E6F7ce841E25Df2',
     nativeWrap: false, // native currency is USD, not a wrappable coin
-    poolManagerDeployBlock: 6455926n,
   }),
   entry(robinhood, {
     poolManager: '0x8366a39CC670B4001A1121B8F6A443A643e40951',
@@ -265,7 +246,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x1f7d7550B1b028f7571E69A784071F0205FD2EfA',
     v3QuoterV2: '0x33e885eD0Ec9bF04EcfB19341582aADCb4c8A9E7',
     wrappedNative: '0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73',
-    poolManagerDeployBlock: 0n, // first block unknown: public RPCs keep no history; Initialize scans start at genesis
   }),
   entry(unichainSepolia, {
     poolManager: '0x00B036B58a818B1BC34d502D3fE730Db729e62AC',
@@ -277,7 +257,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x1F98431c8aD98523631AE4a59f267346ea31F984',
     v3QuoterV2: '0x6Dd37329A1A225a6Fca658265D460423DCafBF89',
     wrappedNative: '0x4200000000000000000000000000000000000006',
-    poolManagerDeployBlock: 7092034n,
   }),
   entry(sepolia, {
     poolManager: '0xE03A1074c86CFeDd5C142C4F04F1a1536e203543',
@@ -291,7 +270,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x0227628f3F023bb0B980b67D528571c95c6DaC1c',
     v3QuoterV2: '0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3',
     wrappedNative: '0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14',
-    poolManagerDeployBlock: 7258946n,
   }),
   entry(baseSepolia, {
     poolManager: '0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408',
@@ -303,7 +281,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x4752ba5DBc23f44D87826276BF6Fd6b1C372aD24',
     v3QuoterV2: '0xC5290058841028F1614F3A6F0F5816cAd0df5E27',
     wrappedNative: '0x4200000000000000000000000000000000000006',
-    poolManagerDeployBlock: 19088197n,
   }),
   entry(arbitrumSepolia, {
     poolManager: '0xFB3e0C6F74eB1a21CC1Da29aeC80D2Dfe6C9a317',
@@ -315,7 +292,6 @@ export const V4_CHAINS: readonly V4Chain[] = [
     v3Factory: '0x248AB79Bbb9bC29bB72f7Cd42F17e054Fc40188e',
     v3QuoterV2: '0x2779a0CC1c3e0E44D2542EC3e79e3864Ae93Ef0B',
     wrappedNative: '0x980B62Da83eFf3D4576C647993b0c1D7faf17c73',
-    poolManagerDeployBlock: 105909222n, // not re-verified on-chain: public RPCs keep no history at this block
   }),
 ]
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pad, type Address, type Hex } from 'viem'
-import { buildMoves, movesEth, netByAddress, swapOf } from './money-flow'
+import { assetKey, buildMoves, movesEth, netByAddress, parseAssetKey, swapOf } from './money-flow'
 import type { DecodedFrame } from './trace'
 import type { TokenTransfer } from './transfers'
 
@@ -91,5 +91,61 @@ describe('netByAddress and swapOf', () => {
     expect(rows[0].address).toBe(USER)
     expect(rows.every((r) => r.address === USER || r.net.size > 0)).toBe(true)
     expect(rows.find((r) => r.address === PAIR)!.net.get(TOKEN.toLowerCase())).toBe(SOLD)
+  })
+})
+
+describe('buildMoves with wrapping', () => {
+  const amount = (v: bigint) => pad(`0x${v.toString(16)}`, { size: 32 }).slice(2)
+  it('puts the unwrap (WETH into its contract) before the ETH the contract pays out', () => {
+    const tree = frame(USER, ROUTER, 0n, [
+      frame(ROUTER, WETH, 0n, [frame(WETH, ROUTER, UNWRAPPED)], `0x2e1a7d4d${amount(UNWRAPPED)}` as Hex),
+    ])
+    const unwrap: TokenTransfer = { logIndex: 2, token: WETH, from: ROUTER, to: WETH, value: UNWRAPPED, kind: 'unwrap' }
+    expect(buildMoves(tree, [unwrap]).map((m) => [m.token ?? 'native', m.from, m.to, m.kind])).toEqual([
+      [WETH, ROUTER, WETH, 'unwrap'],
+      ['native', WETH, ROUTER, undefined],
+    ])
+  })
+
+  it('puts the wrap (WETH out of its contract) after the ETH paid into deposit()', () => {
+    const tree = frame(USER, ROUTER, 5n, [frame(ROUTER, WETH, 5n, [], '0xd0e30db0')])
+    const wrap: TokenTransfer = { logIndex: 0, token: WETH, from: WETH, to: ROUTER, value: 5n, kind: 'wrap' }
+    expect(buildMoves(tree, [wrap]).map((m) => [m.token ?? 'native', m.from, m.to])).toEqual([
+      ['native', USER, ROUTER],
+      ['native', ROUTER, WETH],
+      [WETH, WETH, ROUTER],
+    ])
+  })
+})
+
+describe('NFTs in the money flow', () => {
+  const NFT = '0x7c5f5a4bbd8fd63184577525326123b519429bdc' as Address
+  const id = (v: bigint) => pad(`0x${v.toString(16)}`, { size: 32 }).slice(2)
+  const nft = (logIndex: number, from: Address, to: Address, tokenId: bigint) =>
+    ({ logIndex, standard: 'ERC-721' as const, token: NFT, from, to, tokenId, amount: 1n })
+
+  it('places an NFT transfer at its safeTransferFrom call, between the payments around it', () => {
+    const tree = frame(USER, ROUTER, 5n, [
+      frame(ROUTER, NFT, 0n, [], `0x42842e0e${pad(PAIR, { size: 32 }).slice(2)}${pad(USER, { size: 32 }).slice(2)}${id(7n)}` as Hex),
+      frame(ROUTER, PAIR, 5n),
+    ])
+    expect(buildMoves(tree, [], [nft(0, PAIR, USER, 7n)]).map((m) => [m.token ?? 'native', m.from, m.to, m.tokenId])).toEqual([
+      ['native', USER, ROUTER, undefined],
+      [NFT, PAIR, USER, 7n],
+      ['native', ROUTER, PAIR, undefined],
+    ])
+  })
+
+  it('without a trace, merges NFT and token transfers in log order', () => {
+    const moves = buildMoves(undefined, [transfer(2, TOKEN, USER, PAIR, 1n)], [nft(1, PAIR, USER, 7n)])
+    expect(moves.map((m) => m.tokenId)).toEqual([7n, undefined])
+  })
+
+  it('counts each NFT as its own asset in the net flow, and as one side of a swap', () => {
+    const moves = buildMoves(undefined, [transfer(1, TOKEN, USER, PAIR, 9n)], [nft(2, PAIR, USER, 7n)])
+    const user = netByAddress(moves, USER)[0]
+    expect(user.net).toEqual(new Map([[TOKEN.toLowerCase(), -9n], [assetKey({ token: NFT, tokenId: 7n }), 1n]]))
+    expect(swapOf(user.net)).toEqual({ spent: TOKEN.toLowerCase(), received: `${NFT}#7` })
+    expect(parseAssetKey(`${NFT}#7`)).toEqual({ token: NFT, tokenId: 7n })
   })
 })

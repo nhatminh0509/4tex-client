@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAccount, useConnect, useDisconnect, useSwitchChain } from 'wagmi'
 import { wcProjectId } from '../wagmi'
 import { lowerAddress } from '../lib/address-case'
+import { useT } from '../lib/i18n'
 import { CopyButton, Icon, Modal, shortHex, useDismissable } from './ui'
 import { SettingsMenu } from './settings-menu'
 import { ChainSelect } from './chain-select'
@@ -12,9 +13,10 @@ export function useConnectModal() {
 }
 
 export function ConnectModal({ chainId, onClose }: { chainId: number; onClose: () => void }) {
+  const tr = useT()
   const { connectors, connect, isPending, error } = useConnect()
   return (
-    <Modal title="Connect a wallet" onClose={onClose}>
+    <Modal title={tr('Connect a wallet')} onClose={onClose}>
       {connectors.map((c) => (
         <button
           key={c.uid}
@@ -24,10 +26,10 @@ export function ConnectModal({ chainId, onClose }: { chainId: number; onClose: (
         >
           {c.type === 'walletConnect' ? <Icon.qr /> : <Icon.wallet />}
           <span style={{ flex: 1 }}>{c.name}</span>
-          {isPending && <span className="spinner" aria-label="Connecting" />}
+          {isPending && <span className="spinner" aria-label={tr('Connecting')} />}
         </button>
       ))}
-      {!wcProjectId && <div className="notice notice-info">WalletConnect is off: set VITE_WC_PROJECT_ID in .env.</div>}
+      {!wcProjectId && <div className="notice notice-info">{tr('WalletConnect is off: set VITE_WC_PROJECT_ID in .env.')}</div>}
       {error && <div className="notice notice-danger">{error.message.split('\n')[0]}</div>}
     </Modal>
   )
@@ -35,6 +37,7 @@ export function ConnectModal({ chainId, onClose }: { chainId: number; onClose: (
 
 /** The network selector and the wallet button (connect, address menu, switch network, disconnect). */
 export function WalletControls({ chainId, onChainChange, onConnect }: { chainId: number; onChainChange: (id: number) => void; onConnect: () => void }) {
+  const tr = useT()
   const { address, isConnected, chainId: walletChainId } = useAccount()
   const { disconnect } = useDisconnect()
   const { switchChain, error: switchError, isPending: switching } = useSwitchChain()
@@ -55,23 +58,23 @@ export function WalletControls({ chainId, onChainChange, onConnect }: { chainId:
               <span className="num">{shortHex(lowerAddress(address))}</span>
             </button>
             {/* Hidden while the wallet is being switched to this network: the app changes first, the wallet a moment later. */}
-            {walletChainId !== chainId && !switching && <span className="tag tag-danger wrong-network-badge">Wrong network</span>}
+            {walletChainId !== chainId && !switching && <span className="tag tag-danger wrong-network-badge">{tr('Wrong network')}</span>}
             {menu.open && (
               <div className="popover" role="menu">
                 <div className="popover-address">
                   <span className="mono break">{lowerAddress(address)}</span>
-                  <CopyButton value={lowerAddress(address)} label="Copy address" />
+                  <CopyButton value={lowerAddress(address)} label={tr('Copy address')} />
                 </div>
                 {walletChainId !== chainId && (
-                  <button className="btn btn-soft" onClick={() => switchChain({ chainId })}>Switch wallet to this network</button>
+                  <button className="btn btn-soft" onClick={() => switchChain({ chainId })}>{tr('Switch wallet to this network')}</button>
                 )}
                 {switchError && <div className="field-error">{switchError.message.split('\n')[0]}</div>}
-                <button className="btn" onClick={() => { disconnect(); menu.setOpen(false) }}>Disconnect</button>
+                <button className="btn" onClick={() => { disconnect(); menu.setOpen(false) }}>{tr('Disconnect')}</button>
               </div>
             )}
           </div>
         ) : (
-          <button className="btn btn-soft" onClick={onConnect}>Connect</button>
+          <button className="btn btn-soft" onClick={onConnect}>{tr('Connect')}</button>
         )}
     </div>
   )

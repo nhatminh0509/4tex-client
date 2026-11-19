@@ -10,9 +10,13 @@ import { readName } from './explorer/contract-names'
 import { idbKv } from './lib/idb-kv'
 import { restoreQueryCache, startQueryCachePersist } from './lib/query-persist'
 import { startAddressBookSync } from './lib/address-book'
+import { applySavedTheme } from './lib/theme'
+import { applySavedLang } from './lib/i18n'
 import { SheetTokenDialog } from './components/sheet-token-dialog'
 import './styles.css'
 
+applySavedTheme()
+applySavedLang()
 const queryClient = new QueryClient()
 
 // ABIs used to be saved per contract. Move them into the ABI library (named ABIs aliased to contracts), once.
