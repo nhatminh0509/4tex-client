@@ -4,6 +4,30 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>4tex</title>
+    <meta name="description" content="Small web utilities for testing Uniswap and Ethereum: swap on one exact pool, explore transactions, decode calldata, and more." />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#6366f1" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="4tex" />
+    <meta property="og:title" content="4tex" />
+    <meta property="og:description" content="Small web utilities for testing Uniswap and Ethereum: swap on one exact pool, explore transactions, decode calldata, and more." />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="4tex" />
+    <meta name="twitter:description" content="Small web utilities for testing Uniswap and Ethereum: swap on one exact pool, explore transactions, decode calldata, and more." />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "4tex",
+        "description": "Small web utilities for testing Uniswap and Ethereum: swap on one exact pool, explore transactions, decode calldata, and more.",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript and a web browser",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "inLanguage": ["en", "vi"]
+      }
+    </script>
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-light-32.png?v=4" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-light-16.png?v=4" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=4" media="(prefers-color-scheme: dark)" />
@@ -15,6 +39,22 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main>
+        <h1>4tex</h1>
+        <p>Small web utilities for testing Uniswap and Ethereum. Enable JavaScript to use the tools.</p>
+        <ul>
+          <li><a href="#/swap">Swap on one exact Uniswap pool</a></li>
+          <li><a href="#/tx">Explore Ethereum transactions, addresses and NFTs</a></li>
+          <li><a href="#/decode">Decode calldata and event logs</a></li>
+          <li><a href="#/bridge">WalletConnect bridge</a></li>
+          <li><a href="#/text">Text case converter</a></li>
+          <li><a href="#/calculator">Exact-decimal calculator</a></li>
+          <li><a href="#/convert">Unit converter</a></li>
+          <li><a href="#/epoch">Unix timestamp converter</a></li>
+        </ul>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

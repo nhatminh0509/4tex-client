@@ -25,7 +25,8 @@ import { useLang, useT } from './lib/i18n'
 import { ChainScope } from './lib/chain-scope'
 import { installAddressHighlight } from './lib/address-highlight'
 import { recordToolUse } from './lib/tool-usage'
-import { pageTitle, toolOf, TOOLS } from './tools'
+import { pageSeo, toolOf, TOOLS } from './tools'
+import { applySeo } from './lib/seo'
 
 const DEFAULT_CHAIN_ID = 8453
 
@@ -45,7 +46,7 @@ export function App() {
   const route = useHashRoute()
   const tr = useT()
   const lang = useLang()
-  useEffect(() => { document.title = pageTitle(route.view) }, [route.view, lang])
+  useEffect(() => { applySeo(pageSeo(route.view)) }, [route.view, lang])
   // Only tools are counted: not the home page, and not the settings pages (ABIs, address book, RPC).
   // A tool with several pages (the explorer) is counted once, under its own view.
   useEffect(() => {

@@ -810,5 +810,17 @@ export const VI: Record<string, string> = {
   '{protocol} position {pair}: what it holds now at the current price. This is its value today, not at the time of this transaction.': 'Vị thế {protocol} {pair}: giá trị đang giữ theo giá hiện tại. Đây là giá trị hôm nay, không phải tại thời điểm giao dịch.',
   '{usd} now': '{usd} hiện tại',
   '{value} (raw)': '{value} (thô)',
+  'Small web utilities for testing Uniswap and Ethereum: swap on one exact pool, explore transactions, decode calldata, and more.': 'Các tiện ích web nhỏ để thử nghiệm Uniswap và Ethereum: swap trên đúng một pool, xem giao dịch, giải mã calldata và nhiều hơn nữa.',
+  'Swap into one exact Uniswap pool: paste a v4 PoolId or a v2/v3 pool address, check its state, and swap through the Universal Router.': 'Swap vào đúng một pool Uniswap: dán PoolId v4 hoặc địa chỉ pool v2/v3, kiểm tra trạng thái và swap qua Universal Router.',
+  'Read any Ethereum transaction, address or NFT like a block explorer, with calldata decoded by ABI or public signatures, a call trace and money flow.': 'Xem mọi giao dịch, địa chỉ hoặc NFT Ethereum như một block explorer, với calldata được giải mã theo ABI hoặc chữ ký công khai, call trace và dòng tiền.',
+  'Decode EVM calldata, revert data or event logs into function names and arguments, using an ABI or public signature databases.': 'Giải mã calldata EVM, dữ liệu revert hoặc event log thành tên hàm và tham số, dùng ABI hoặc cơ sở dữ liệu chữ ký công khai.',
+  'Connect a dapp to your wallet over WalletConnect, or simulate the transactions of any address, without holding a key.': 'Kết nối dapp với ví của bạn qua WalletConnect, hoặc mô phỏng giao dịch của bất kỳ địa chỉ nào, mà không giữ khóa.',
+  'Convert text between camelCase, snake_case, kebab-case, title case and more, and checksum Ethereum addresses (EIP-55).': 'Chuyển văn bản giữa camelCase, snake_case, kebab-case, title case và nhiều kiểu khác, và tạo checksum địa chỉ Ethereum (EIP-55).',
+  'A calculator with exact decimals, hex and binary output, and Ethereum units such as wei, gwei and ether.': 'Máy tính với số thập phân chính xác, kết quả hex và nhị phân, cùng các đơn vị Ethereum như wei, gwei và ether.',
+  'Convert units of data (bytes, KiB, MiB) and transfer time, and Ethereum units such as wei to ether.': 'Chuyển đổi đơn vị dữ liệu (byte, KiB, MiB) và thời gian truyền, cùng các đơn vị Ethereum như wei sang ether.',
+  'Convert Unix timestamps in seconds or milliseconds to dates in UTC and local time, and back.': 'Chuyển Unix timestamp tính bằng giây hoặc mili giây sang ngày theo UTC và giờ địa phương, và ngược lại.',
+  'The ABIs and contract aliases saved in this browser.': 'Các ABI và bí danh hợp đồng đã lưu trong trình duyệt này.',
+  'The addresses labelled and highlighted in this browser.': 'Các địa chỉ đã đặt nhãn và làm nổi bật trong trình duyệt này.',
+  'The RPC endpoints the app reads from, per network, kept in this browser.': 'Các endpoint RPC mà ứng dụng đọc dữ liệu, theo từng mạng, được lưu trong trình duyệt này.',
   // @@more
 }

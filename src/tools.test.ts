@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pageTitle, toolOf, TOOLS } from './tools'
+import { pageSeo, toolOf, TOOLS } from './tools'
 
 describe('the explorer tool', () => {
   it('owns both the transaction and the address pages', () => {
@@ -11,9 +11,9 @@ describe('the explorer tool', () => {
   })
 
   it('titles each page by what it shows', () => {
-    expect(pageTitle('tx')).toBe('Transaction · 4tex')
-    expect(pageTitle('address')).toBe('Address · 4tex')
-    expect(pageTitle('decode')).toBe('Decode calldata or an event · 4tex')
-    expect(pageTitle('home')).toBe('4tex')
+    expect(pageSeo('tx').title).toBe('Transaction · 4tex')
+    expect(pageSeo('address').title).toBe('Address · 4tex')
+    expect(pageSeo('decode').title).toBe('Decode calldata or an event · 4tex')
+    expect(pageSeo('home').title).toBe('4tex')
   })
 })
