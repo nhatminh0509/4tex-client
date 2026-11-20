@@ -24,12 +24,12 @@ export function SwapHistory({ chainId, version }: { chainId: number; version: nu
       </div>
       <ul className="rows" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {entries.map((e) => (
-          <li key={e.hash} className="row-kv" style={{ alignItems: 'flex-start' }}>
-            <span className="stack" style={{ gap: 'var(--space-1)' }}>
+          <li key={e.hash} className="history-row">
+            <span className="stack history-main" style={{ gap: 'var(--space-1)' }}>
               <span>{e.summary}</span>
-              <span className="subtle mono">{e.pool} · {new Date(e.at).toLocaleString()}</span>
+              <span className="subtle mono history-pool">{e.pool} · {new Date(e.at).toLocaleString()}</span>
             </span>
-            <span className="cluster">
+            <span className="cluster history-actions">
               <span className={`tag ${e.status === 'success' ? '' : 'tag-danger'}`}>{e.status === 'success' ? tr('Success') : tr('Reverted')}</span>
               <a className="mono" href={txHref(e.hash, chainId)} title={tr('View this transaction')}>{shortHex(e.hash, 10, 8)}</a>
               {explorer && <a className="btn btn-ghost btn-sm" href={`${explorer}/tx/${e.hash}`} target="_blank" rel="noreferrer" aria-label={tr('Open in explorer')}><Icon.external /></a>}

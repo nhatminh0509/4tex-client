@@ -375,6 +375,12 @@ select.input { padding-right: var(--space-6); }
 .row-kv > :first-child { color: var(--text-muted); }
 .row-kv > :last-child { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
+/* Swap history rows: the text takes the free width and the status and links keep their own line. */
+.history-row { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); }
+.history-main { min-width: 0; flex: 1 1 auto; }
+.history-pool { overflow-wrap: anywhere; }
+.history-actions { flex: none; justify-content: flex-end; max-width: 50%; }
+
 .details-toggle {
   display: flex; width: 100%; align-items: center; justify-content: space-between; gap: var(--space-2);
   padding: var(--space-2) var(--space-1); border: 0; background: none; cursor: pointer;

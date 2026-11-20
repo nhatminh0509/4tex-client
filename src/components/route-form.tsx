@@ -197,7 +197,7 @@ export function RouteForm({ chainId, hops, disabled, hookData, onHookData, onFli
       const requestedToken = mode === 'exactIn' ? tokIn : tokOut
       saveSwapHistory(chainId, {
         hash, chainId, at: Date.now(), status: receipt.status === 'success' ? 'success' : 'reverted',
-        pool: hops.map((h) => `${h.ref.token0.symbol}/${h.ref.token1.symbol} ${h.ref.version}`).join(' → '),
+        pool: pools.map((p) => `${p.token0.symbol}/${p.token1.symbol} ${p.version}`).join(' → '),
         summary: `${tokIn.symbol} → ${tokOut.symbol}, ${mode === 'exactIn' ? 'exact in' : 'exact out'} ${trimZeros(formatUnits(amount!, requestedToken.decimals))} ${requestedToken.symbol}`,
       })
       onSwapped()
