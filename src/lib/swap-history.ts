@@ -25,6 +25,14 @@ export function loadSwapHistory(chainId: number): SwapHistoryEntry[] {
   }
 }
 
+export function clearSwapHistory(chainId: number): void {
+  try {
+    localStorage.removeItem(storageKey(chainId))
+  } catch {
+    // Storage can be unavailable; nothing was saved there to clear.
+  }
+}
+
 export function saveSwapHistory(chainId: number, entry: SwapHistoryEntry): SwapHistoryEntry[] {
   const next = [entry, ...loadSwapHistory(chainId).filter((e) => e.hash !== entry.hash)].slice(0, MAX)
   try {

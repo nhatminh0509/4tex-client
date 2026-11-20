@@ -207,6 +207,7 @@ export const VI: Record<string, string> = {
   'No RPC client for this chain': 'Không có RPC client cho chain này',
   // Swap history
   'Recent swaps': 'Swap gần đây',
+  'Clear history': 'Xóa lịch sử',
   'Success': 'Thành công',
   'Reverted': 'Bị revert',
   'View this transaction': 'Xem giao dịch này',

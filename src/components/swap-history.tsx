@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getV4Chain } from '../v4/chains'
-import { loadSwapHistory, type SwapHistoryEntry } from '../lib/swap-history'
+import { clearSwapHistory, loadSwapHistory, type SwapHistoryEntry } from '../lib/swap-history'
 import { useT } from '../lib/i18n'
 import { Icon, shortHex } from './ui'
 import { txHref } from '../lib/hash-route'
@@ -17,7 +17,10 @@ export function SwapHistory({ chainId, version }: { chainId: number; version: nu
     <section className="card" aria-labelledby="history-title">
       <div className="card-head">
         <h2 className="card-title" id="history-title">{tr('Recent swaps')}</h2>
-        <span className="subtle">{getV4Chain(chainId).chain.name}</span>
+        <span className="cluster">
+          <span className="subtle">{getV4Chain(chainId).chain.name}</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { clearSwapHistory(chainId); setEntries([]) }}>{tr('Clear history')}</button>
+        </span>
       </div>
       <ul className="rows" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {entries.map((e) => (
