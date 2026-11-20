@@ -7,7 +7,8 @@ import type { PoolVersion } from '../pools/pool-ref'
  */
 export type RecentPool = { label: string; version?: PoolVersion; id?: string; key?: PoolKey }
 
-const MAX = 20
+/** How many recent pools are kept and shown. */
+export const MAX_RECENT_POOLS = 5
 const storageKey = (chainId: number) => `v4-recent-pools:${chainId}`
 
 export const recentPoolId = (p: RecentPool) => (p.id ?? JSON.stringify(p.key)).toLowerCase()
@@ -16,14 +17,14 @@ export function loadRecentPools(chainId: number): RecentPool[] {
   try {
     const raw = localStorage.getItem(storageKey(chainId))
     const parsed: unknown = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? (parsed as RecentPool[]).filter((p) => p && (p.key || p.id)) : []
+    return Array.isArray(parsed) ? (parsed as RecentPool[]).filter((p) => p && (p.key || p.id)).slice(0, MAX_RECENT_POOLS) : []
   } catch {
     return []
   }
 }
 
 export function saveRecentPool(chainId: number, pool: RecentPool): RecentPool[] {
-  const next = [pool, ...loadRecentPools(chainId).filter((p) => recentPoolId(p) !== recentPoolId(pool))].slice(0, MAX)
+  const next = [pool, ...loadRecentPools(chainId).filter((p) => recentPoolId(p) !== recentPoolId(pool))].slice(0, MAX_RECENT_POOLS)
   try {
     localStorage.setItem(storageKey(chainId), JSON.stringify(next))
   } catch {
