@@ -1,6 +1,7 @@
 import { encodeFunctionData, isAddress, isHex, parseAbiItem, parseUnits, toHex, type Abi, type AbiFunction, type AbiParameter, type Address, type Hex } from 'viem'
-import { simulateTransaction, type DappTransaction, type SimClient, type SimulationOutcome } from '../bridge/simulate'
+import { mergeOverrides, simulateTransaction, type AccountOverride, type DappTransaction, type SimClient, type SimulationOutcome } from '../bridge/simulate'
 import { parseAbiInput } from './manual-decode'
+import { tokenBalanceOverride, type TokenBalance } from './token-balance'
 
 // Turns a pasted call into the transaction it makes, so the Simulator can run it as an eth_call. Three inputs are
 // read: a `cast call` / `cast send` command, a transaction object (JSON, as a dapp sends it), and the log of a viem
@@ -26,6 +27,10 @@ export type SimulationInput = {
   blockNumber?: bigint
   /** `--trace` was asked for. The simulation returns the result and revert reason only, without a call trace. */
   trace?: boolean
+  /** Balances and nonces the call runs on, set by the form. Empty when the input names none. */
+  overrides?: AccountOverride[]
+  /** ERC-20 balances to set before the call, found on chain when the call is simulated. */
+  tokens?: TokenBalance[]
 }
 
 export type ParsedInput = { ok: true; input: SimulationInput } | { ok: false; error: string }
@@ -356,7 +361,17 @@ export type FormFields = {
   data: string
   /** An http or https RPC URL to simulate on. Empty means the network selected in the app. */
   rpc?: string
+  /** Balances and nonces to set before the call. Rows left empty are ignored. */
+  overrides?: OverrideRow[]
+  /** ERC-20 balances to set before the call. Rows left empty are ignored. */
+  tokens?: TokenRow[]
 }
+
+/** One ERC-20 row of the form: the token, the account and the balance in whole tokens. */
+export type TokenRow = { token: string; account: string; amount: string }
+
+/** One balance or nonce row of the form: an address, what it sets, and the value in ETH or as a whole number. */
+export type OverrideRow = { address: string; kind: 'balance' | 'nonce'; value: string }
 
 const UNIT_DECIMALS = { wei: 0, gwei: 9, ether: 18 } as const
 
@@ -379,6 +394,10 @@ export function parseFormInput(fields: FormFields): ParsedInput {
   const decimals = UNIT_DECIMALS[fields.unit]
   if (value && (value.split('.')[1] ?? '').length > decimals) return fail(`Value has more decimals than ${fields.unit} allows.`)
   if (rpc && (!/^https?:\/\//.test(rpc) || !URL.canParse(rpc))) return fail('RPC must be an http or https URL.')
+  const overrides = overridesOf(fields.overrides ?? [])
+  if (!overrides.ok) return fail(overrides.error)
+  const tokens = tokensOf(fields.tokens ?? [])
+  if (!tokens.ok) return fail(tokens.error)
   return {
     ok: true,
     input: {
@@ -390,8 +409,51 @@ export function parseFormInput(fields: FormFields): ParsedInput {
       gas: gas ? BigInt(gas) : undefined,
       blockNumber: block && block !== 'latest' ? BigInt(block) : undefined,
       rpcUrl: rpc || undefined,
+      overrides: overrides.overrides.length ? overrides.overrides : undefined,
+      tokens: tokens.tokens.length ? tokens.tokens : undefined,
     },
   }
+}
+
+/** The token rows as balances to set. Rows with neither a token nor an amount are skipped. */
+function tokensOf(rows: TokenRow[]): { ok: true; tokens: TokenBalance[] } | { ok: false; error: string } {
+  const tokens: TokenBalance[] = []
+  for (const row of rows) {
+    const token = row.token.trim()
+    const account = row.account.trim()
+    const amount = row.amount.trim()
+    if (!token && !account && !amount) continue
+    if (!isAddress(token, { strict: false })) return { ok: false, error: 'Each token row needs a valid token address.' }
+    if (!isAddress(account, { strict: false })) return { ok: false, error: 'Each token row needs a valid account address.' }
+    if (!/^\d+(\.\d+)?$/.test(amount)) return { ok: false, error: 'A token amount must be a positive number of tokens.' }
+    tokens.push({ token: token as Address, account: account as Address, amount })
+  }
+  return { ok: true, tokens }
+}
+
+/**
+ * The override rows as one entry per address: a balance in ETH and a nonce for the same address share one entry.
+ * Rows with neither an address nor a value are skipped; a row with only one of them is an error.
+ */
+function overridesOf(rows: OverrideRow[]): { ok: true; overrides: AccountOverride[] } | { ok: false; error: string } {
+  const byAddress = new Map<string, AccountOverride>()
+  for (const row of rows) {
+    const address = row.address.trim()
+    const value = row.value.trim()
+    if (!address && !value) continue
+    if (!address || !isAddress(address, { strict: false })) return { ok: false, error: 'Each balance or nonce row needs a valid address.' }
+    if (row.kind === 'nonce') {
+      if (!/^\d+$/.test(value)) return { ok: false, error: 'A nonce must be a whole number.' }
+    } else if (!/^\d+(\.\d+)?$/.test(value) || (value.split('.')[1] ?? '').length > 18) {
+      return { ok: false, error: 'A balance must be a positive number of ETH, with at most 18 decimals.' }
+    }
+    const key = address.toLowerCase()
+    const entry = byAddress.get(key) ?? { address: address as Address }
+    if (row.kind === 'nonce') entry.nonce = Number(value)
+    else entry.balance = parseUnits(value, 18)
+    byAddress.set(key, entry)
+  }
+  return { ok: true, overrides: [...byAddress.values()] }
 }
 
 /** The form filled with what a parsed input names, so the call can be checked and edited before it runs. */
@@ -405,6 +467,8 @@ export function formOf(input: SimulationInput): FormFields {
     block: input.blockNumber === undefined ? '' : input.blockNumber.toString(),
     data: input.data,
     rpc: input.rpcUrl ?? '',
+    overrides: [],
+    tokens: [],
   }
 }
 
@@ -431,13 +495,20 @@ export function parseAbiList(text: string): { abis: Abi[]; error?: string } {
 /** The sender a simulation runs from: the one the input names, else the connected wallet, else none. */
 export const senderOf = (input: SimulationInput, connected?: Address): Address | undefined => input.from ?? connected
 
-/** Runs the parsed transaction as an eth_call on its block (the latest by default), without sending it. */
-export function simulateInput(client: SimClient, input: SimulationInput, connected?: Address, abis: Abi[] = []): Promise<SimulationOutcome> {
+/**
+ * Runs the parsed transaction as an eth_call on its block (the latest by default), without sending it. Token balances
+ * are found on chain first; when one cannot be set, the simulation fails with the reason and the call is not run.
+ */
+export async function simulateInput(client: SimClient, input: SimulationInput, connected?: Address, abis: Abi[] = []): Promise<SimulationOutcome> {
   const tx: DappTransaction = {
     to: input.to,
     data: input.data,
     value: input.value === undefined ? undefined : toHex(input.value),
     gas: input.gas === undefined ? undefined : toHex(input.gas),
   }
-  return simulateTransaction(client, senderOf(input, connected), tx, input.blockNumber, abis)
+  const tokens = await Promise.all((input.tokens ?? []).map((token) => tokenBalanceOverride(client, token)))
+  const failed = tokens.find((t) => !t.ok)
+  if (failed && !failed.ok) return { status: 'failed', reason: failed.error }
+  const overrides = mergeOverrides([...(input.overrides ?? []), ...tokens.flatMap((t) => (t.ok ? [t.override] : []))])
+  return simulateTransaction(client, senderOf(input, connected), tx, input.blockNumber, abis, overrides)
 }

@@ -201,6 +201,33 @@ describe('form input', () => {
   it('rejects a block that is neither a number nor latest', () => {
     expect(parseFormInput({ ...form, block: 'safe' }).ok).toBe(false)
   })
+
+  it('sets balances in ETH and nonces, one entry per address, and skips empty rows', () => {
+    const parsed = parseFormInput({
+      ...form,
+      overrides: [
+        { address: FROM, kind: 'balance', value: '2.5' },
+        { address: FROM.toLowerCase(), kind: 'nonce', value: '7' },
+        { address: '', kind: 'balance', value: '' },
+      ],
+    })
+    if (!parsed.ok) throw new Error(parsed.error)
+    expect(parsed.input.overrides).toEqual([{ address: FROM, balance: 2500000000000000000n, nonce: 7 }])
+  })
+
+  it('refuses a balance row without a valid address, a nonce that is not whole, and a balance with too many decimals', () => {
+    expect(parseFormInput({ ...form, overrides: [{ address: 'nope', kind: 'balance', value: '1' }] })).toEqual({ ok: false, error: 'Each balance or nonce row needs a valid address.' })
+    expect(parseFormInput({ ...form, overrides: [{ address: FROM, kind: 'nonce', value: '1.5' }] })).toEqual({ ok: false, error: 'A nonce must be a whole number.' })
+    expect(parseFormInput({ ...form, overrides: [{ address: FROM, kind: 'balance', value: '0.0000000000000000001' }] }).ok).toBe(false)
+  })
+
+  it('passes the balance and nonce rows to the call as state overrides', async () => {
+    const parsed = parseFormInput({ ...form, overrides: [{ address: FROM, kind: 'balance', value: '1' }] })
+    if (!parsed.ok) throw new Error(parsed.error)
+    const c = { call: vi.fn(async () => ({ data: '0x' as Hex })), estimateGas: vi.fn(async () => 21000n) }
+    await simulateInput(c as never, parsed.input, undefined)
+    expect(c.call).toHaveBeenCalledWith(expect.objectContaining({ stateOverride: [{ address: FROM, balance: 1000000000000000000n }] }))
+  })
 })
 
 describe('every form of a cast command', () => {
