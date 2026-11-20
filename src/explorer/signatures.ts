@@ -12,12 +12,36 @@ const tolerant = (fetch: Fetch): Fetch => (url, signal) => fetch(url, signal).ca
   return undefined
 })
 
+// The names found for a selector are kept in this browser too, so a later visit does not ask the databases again.
+const STORAGE_KEY = '4tex:selector-names'
+
+function loadSaved(): SignatureMap {
+  try {
+    const text = localStorage.getItem(STORAGE_KEY)
+    return text ? new Map(Object.entries(JSON.parse(text) as Record<string, string[]>) as [Hex, string[]][]) : new Map()
+  } catch {
+    return new Map()
+  }
+}
+
+function persist(map: SignatureMap) {
+  try {
+    // An empty list is kept too: it means a database answered that it has no name for the selector.
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(map)))
+  } catch {
+    // Blocked or full storage: the lookups still work, they are just not kept.
+  }
+}
+
 // A selector's candidates never change, so they are kept for the session (an empty list means "none found").
-const cache: SignatureMap = new Map()
+const cache: SignatureMap = loadSaved()
 
 export function clearSignatureCache() {
   cache.clear()
 }
+
+/** True when a database has answered for the selector, with a name or with none. A failed request is not an answer. */
+export const isSignatureAnswered = (selector: Hex) => cache.has(selector.toLowerCase() as Hex)
 
 const names = (entries: unknown): string[] =>
   Array.isArray(entries)
@@ -77,6 +101,7 @@ export async function lookupSignatures(
       // Only remember "nothing found" when openchain answered; a failed request may succeed next time.
       if (found.length || oc) cache.set(s, found)
     }))
+    persist(cache)
   }
 
   const out: SignatureMap = new Map()

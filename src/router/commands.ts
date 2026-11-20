@@ -38,8 +38,11 @@ export const unwrapWeth = (recipient: Address, amountMin: bigint): RouterStep =>
   input: encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [recipient, amountMin]),
 })
 
-/** SWEEP of native ETH (token address zero) to `recipient`. */
-export const sweepEth = (recipient: Address): RouterStep => ({
+/** SWEEP of everything the router holds of `token` (zero address = native ETH) to `recipient`. */
+export const sweepToken = (token: Address, recipient: Address): RouterStep => ({
   command: COMMANDS.SWEEP,
-  input: encodeAbiParameters([{ type: 'address' }, { type: 'address' }, { type: 'uint256' }], [zeroAddress, recipient, 0n]),
+  input: encodeAbiParameters([{ type: 'address' }, { type: 'address' }, { type: 'uint256' }], [token, recipient, 0n]),
 })
+
+/** SWEEP of native ETH (token address zero) to `recipient`. */
+export const sweepEth = (recipient: Address): RouterStep => sweepToken(zeroAddress, recipient)

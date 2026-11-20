@@ -1,26 +1,30 @@
-import { useId, useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useId, useMemo, useState } from 'react'
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
 import { usePublicClient } from 'wagmi'
 import { formatEther, size, type Address } from 'viem'
 import { resolveAbi } from '../explorer/resolve-abi'
-import { codeKind } from '../explorer/delegation'
+import { codeKind, type CodeKind } from '../explorer/delegation'
+import { clearAddressInfo, loadAddressInfo, saveAddressInfo } from '../explorer/address-info-cache'
+import { clearAddressTxs } from '../explorer/address-tx-cache'
+import { TX_CACHE_MS } from '../explorer/load-tx'
 import { contractCreator } from '../explorer/contract-creator'
 import { contractFunctions, functionSignature, matchCalldata } from '../explorer/contract-call'
 import { argTexts } from '../explorer/abi-args'
 import { normalizeHex } from '../explorer/manual-decode'
 import { useAbiFingerprint } from '../lib/abi-store'
 import { useAddressTag } from '../lib/address-book'
-import { addressHref, txHref, type AddressTab } from '../lib/hash-route'
+import { AddressTransactions } from './address-transactions'
+import { ExplorerStats } from './explorer-stats'
+import { addressHref, txHref, type AddressSection, type AddressTab } from '../lib/hash-route'
 import { lowerAddress } from '../lib/address-case'
 import { useT } from '../lib/i18n'
 import { useContractName } from '../hooks/use-contract-name'
 import { getV4Chain } from '../v4/chains'
 import { AbiInput } from './abi-assign'
-import { ExplorerSearch } from './explorer-search'
 import { FunctionList, type Prefill } from './contract-functions'
 import { NestedDecodeProvider } from './tx-view/nested-context'
 import { AddressText, SourceBadge } from './tx-view/value-view'
-import { shortHex } from './ui'
+import { Icon, shortHex } from './ui'
 
 // The explorer's address page: what an address is (account, contract, proxy, delegated account), its balance and
 // nonce, and for a contract its functions to read, write and simulate.
@@ -47,7 +51,17 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-function AddressBody({ chainId, address, onConnect, tab, onTabChange }: { chainId: number; address: Address; onConnect: () => void; tab: AddressTab; onTabChange: (tab: AddressTab) => void }) {
+/** The queries an address page reads: its own, and the contract creator. */
+const isAddressQuery = (q: { queryKey: readonly unknown[] }) =>
+  typeof q.queryKey[0] === 'string' && (q.queryKey[0].startsWith('address-') || q.queryKey[0] === 'contract-creator')
+
+/** An address's balance, nonce and what kind of account or contract it is. */
+type AddressInfo = { balance: bigint; nonce: number; code: CodeKind }
+
+function AddressBody({ chainId, address, onConnect, tab, onTabChange, section, onSectionChange, onLoaded }: {
+  chainId: number; address: Address; onConnect: () => void; tab: AddressTab; onTabChange: (tab: AddressTab) => void
+  section: AddressSection; onSectionChange: (section: AddressSection) => void; onLoaded: (at: number) => void
+}) {
   const tr = useT()
   const client = usePublicClient({ chainId })
   const chain = getV4Chain(chainId).chain
@@ -58,10 +72,12 @@ function AddressBody({ chainId, address, onConnect, tab, onTabChange }: { chainI
   const [calldataNote, setCalldataNote] = useState<{ error?: string; signature?: string }>()
   const [prefill, setPrefill] = useState<Prefill>()
 
+  // Read once per mount: the info saved by an earlier visit shows at once, and is read again once it is stale.
+  const [savedInfo] = useState(() => loadAddressInfo<AddressInfo>(chainId, address))
   const info = useQuery({
     queryKey: ['address-info', chainId, address],
     enabled: Boolean(client),
-    queryFn: async () => {
+    queryFn: async (): Promise<AddressInfo> => {
       const [balance, nonce, code] = await Promise.all([
         client!.getBalance({ address }),
         client!.getTransactionCount({ address }),
@@ -69,7 +85,17 @@ function AddressBody({ chainId, address, onConnect, tab, onTabChange }: { chainI
       ])
       return { balance, nonce, code: codeKind(code) }
     },
+    initialData: savedInfo?.data,
+    initialDataUpdatedAt: savedInfo?.savedAt,
+    staleTime: TX_CACHE_MS,
   })
+  useEffect(() => {
+    if (info.data && info.dataUpdatedAt) saveAddressInfo(chainId, address, info.data, info.dataUpdatedAt)
+  }, [info.data, info.dataUpdatedAt, chainId, address])
+  // The page's data is as old as its info: a saved info is shown with the time it was read.
+  useEffect(() => {
+    if (info.dataUpdatedAt) onLoaded(info.dataUpdatedAt)
+  }, [info.dataUpdatedAt, onLoaded])
   const code = info.data?.code
   const isContract = code?.kind === 'contract'
   const delegate = code?.kind === 'delegated' ? code.delegate : undefined
@@ -193,6 +219,17 @@ function AddressBody({ chainId, address, onConnect, tab, onTabChange }: { chainI
       </section>
 
       {abiAddress && abi.data?.abi && (
+        <div className="segmented segmented-sm" role="group" aria-label={tr('Sections')} style={{ alignSelf: 'flex-start' }}>
+          <button type="button" aria-pressed={section === 'transactions'} onClick={() => onSectionChange('transactions')}>{tr('Transactions')}</button>
+          <button type="button" aria-pressed={section === 'contract'} onClick={() => onSectionChange('contract')}>{tr('Contract')}</button>
+        </div>
+      )}
+
+      {(!(abiAddress && abi.data?.abi) || section === 'transactions') && (
+        <AddressTransactions chainId={chainId} address={address} symbol={chain.nativeCurrency.symbol} />
+      )}
+
+      {abiAddress && abi.data?.abi && section === 'contract' && (
         <section className="card stack" aria-label={tr('Contract functions')}>
           <div className="field">
             <label className="field-label" htmlFor={`${uid}-calldata`}>{tr('Parse calldata')}</label>
@@ -241,19 +278,46 @@ function AddressBody({ chainId, address, onConnect, tab, onTabChange }: { chainI
 }
 
 /** The explorer's address page: the shared search box, then the address, or a prompt when none is given. */
-export function AddressPage({ chainId, address, onConnect, tab, onTabChange }: { chainId: number; address?: Address; onConnect: () => void; tab: AddressTab; onTabChange: (tab: AddressTab) => void }) {
+export function AddressPage({ chainId, address, onConnect, tab, onTabChange, section, onSectionChange }: {
+  chainId: number; address?: Address; onConnect: () => void; tab: AddressTab; onTabChange: (tab: AddressTab) => void
+  section: AddressSection; onSectionChange: (section: AddressSection) => void
+}) {
   const tr = useT()
   const chain = getV4Chain(chainId).chain
+  const queryClient = useQueryClient()
+  // Any query this page is still reading: while one runs, Refresh shows it is working.
+  const loading = useIsFetching({ predicate: isAddressQuery }) > 0
+  // Bumped by Refresh: the body is mounted again, so everything it reads is read from the network.
+  const [version, setVersion] = useState(0)
+  // When the page's data was read, reported by the body.
+  const [loadedAt, setLoadedAt] = useState<number>()
+  const refresh = () => {
+    if (address) {
+      clearAddressTxs(chainId, address)
+      clearAddressInfo(chainId, address)
+    }
+    void queryClient.invalidateQueries({ predicate: isAddressQuery })
+    setVersion((v) => v + 1)
+  }
   return (
     <>
-      <ExplorerSearch chainId={chainId} initial={address ? lowerAddress(address) : undefined} />
       <div className="tx-page-head">
-        <h1>{tr('Address')}</h1>
+        <h1>{address ? tr('Address') : tr('Explorer')}</h1>
         <span className="tag">{chain.name}</span>
+        {address && (
+          <span className="cluster" style={{ marginLeft: 'auto' }}>
+            {loadedAt !== undefined && (
+              <span className="subtle">{tr('Data loaded at {time}', { time: new Date(loadedAt).toLocaleTimeString() })}</span>
+            )}
+            <button className="btn btn-sm" onClick={refresh} disabled={loading} aria-label={tr('Refresh address')}>
+              {loading ? <span className="spinner" aria-hidden /> : <Icon.refresh />} {tr('Refresh')}
+            </button>
+          </span>
+        )}
       </div>
       {address
-        ? <AddressBody key={`${chainId}:${address}`} chainId={chainId} address={address} onConnect={onConnect} tab={tab} onTabChange={onTabChange} />
-        : <p className="muted" style={{ margin: 0 }}>{tr('Paste an address or a transaction hash above.')}</p>}
+        ? <AddressBody key={`${chainId}:${address}:${version}`} chainId={chainId} address={address} onConnect={onConnect} tab={tab} onTabChange={onTabChange} section={section} onSectionChange={onSectionChange} onLoaded={setLoadedAt} />
+        : <ExplorerStats chainId={chainId} />}
     </>
   )
 }

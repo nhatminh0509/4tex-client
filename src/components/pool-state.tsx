@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useId, useState } from 'react'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { usePublicClient } from 'wagmi'
 import { formatUnits, zeroAddress } from 'viem'
 import { getV4Chain } from '../v4/chains'
@@ -20,6 +20,18 @@ export function usePoolState(chainId: number, pool: SelectedPool | undefined) {
     queryKey: ['pool-state', chainId, pool?.version, pool?.id],
     enabled: !!client && !!pool,
     queryFn: () => readPoolStateFor(client!, getV4Chain(chainId), pool!),
+  })
+}
+
+/** The state of each pool of a route, in order; shares its cache with `usePoolState`. */
+export function usePoolStates(chainId: number, pools: readonly SelectedPool[]) {
+  const client = usePublicClient({ chainId })
+  return useQueries({
+    queries: pools.map((pool) => ({
+      queryKey: ['pool-state', chainId, pool.version, pool.id],
+      enabled: !!client,
+      queryFn: () => readPoolStateFor(client!, getV4Chain(chainId), pool),
+    })),
   })
 }
 
@@ -49,7 +61,15 @@ function displayPrice(pool: SelectedPool, price: number, flipped: boolean): { ba
 const notSwappable = (state?: PoolStateView) => !!state && !isSwappable(state)
 
 /** The pinned pool: every swap below goes to exactly this pool. */
-export function PoolStrip({ pool, state, onChange }: { pool: SelectedPool; state?: PoolStateView; onChange: () => void }) {
+export function PoolStrip({ pool, state, onChange, onRemove, children }: {
+  pool: SelectedPool
+  state?: PoolStateView
+  onChange: () => void
+  /** Shown when the pool is one of several in a route. */
+  onRemove?: () => void
+  /** A line under the title, such as the pool's place in a route. */
+  children?: React.ReactNode
+}) {
   const tr = useT()
   const hasHook = pool.version === 'v4' && pool.key.hooks !== zeroAddress
   return (
@@ -69,14 +89,18 @@ export function PoolStrip({ pool, state, onChange }: { pool: SelectedPool; state
           {notSwappable(state) && <span className="tag tag-danger">{state!.version === 'v2' ? tr('Empty pair') : tr('Not initialized')}</span>}
         </div>
         <span className="subtle mono pool-strip-meta">{getV4Chain(pool.chainId).chain.name} · {shortHex(pool.id, 10, 8)}</span>
+        {children}
       </div>
       <button className="btn btn-outline btn-sm" onClick={onChange}>{tr('Change')}</button>
+      {onRemove && <button className="btn btn-ghost btn-icon" aria-label={tr('Remove pool {pair}', { pair: `${pool.token0.symbol}/${pool.token1.symbol}` })} onClick={onRemove}><Icon.close /></button>}
     </div>
   )
 }
 
-export function PoolDetails({ pool, state, error, refreshing, onRefresh }: {
+export function PoolDetails({ pool, state, error, refreshing, onRefresh, named }: {
   pool: SelectedPool
+  /** Names the pool in the title, for a page that shows several. */
+  named?: boolean
   state?: PoolStateView
   error?: Error | null
   refreshing: boolean
@@ -85,6 +109,7 @@ export function PoolDetails({ pool, state, error, refreshing, onRefresh }: {
   const tr = useT()
   const [open, setOpen] = useState(false)
   const [flipped, setFlipped] = useState(false)
+  const detailsId = useId()
   const price = state ? spotPrice(pool, state) : undefined
   const shown = price !== undefined && price > 0 ? displayPrice(pool, price, flipped) : undefined
 
@@ -92,7 +117,7 @@ export function PoolDetails({ pool, state, error, refreshing, onRefresh }: {
     <section className="card">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', minWidth: 0 }}>
-          <strong>{tr('Pool state')}</strong>
+          <strong>{tr('Pool state')}{named && ` · ${pool.token0.symbol}/${pool.token1.symbol} ${pool.version}`}</strong>
           {shown && (
             <>
               <span className="muted num">1 {shown.base} = {fmt(shown.value)} {shown.quote}</span>
@@ -102,13 +127,13 @@ export function PoolDetails({ pool, state, error, refreshing, onRefresh }: {
             </>
           )}
         </div>
-        <button className="details-toggle" style={{ width: 'auto', padding: 'var(--space-1)', flexShrink: 0 }} aria-expanded={open} aria-controls="pool-details" aria-label={open ? tr('Hide pool details') : tr('Show pool details')} onClick={() => setOpen(!open)}>
+        <button className="details-toggle" style={{ width: 'auto', padding: 'var(--space-1)', flexShrink: 0 }} aria-expanded={open} aria-controls={detailsId} aria-label={open ? tr('Hide pool details') : tr('Show pool details')} onClick={() => setOpen(!open)}>
           <Icon.chevronDown />
         </button>
       </div>
       {error && <div className="notice notice-danger" style={{ marginTop: 'var(--space-2)' }}>{error.message.split('\n')[0]}</div>}
       {open && (
-        <div id="pool-details" className="stack" style={{ marginTop: 'var(--space-3)' }}>
+        <div id={detailsId} className="stack" style={{ marginTop: 'var(--space-3)' }}>
           {notSwappable(state) && (
             <div className="notice notice-danger">
               {state!.version === 'v2' ? tr('This pair has no reserves, so it cannot be swapped.') : tr('This pool is not initialized (sqrtPriceX96 is 0), so it cannot be swapped.')}

@@ -44,8 +44,8 @@ export type Tool = {
 /** The features, in the header menu. */
 export const TOOLS: readonly Tool[] = [
   {
-    view: 'swap', label: 'Swap', title: 'Swap on one pool',
-    description: 'Swap into one exact Uniswap pool: paste a v4 PoolId or a v2/v3 pool address, check its state, and swap through the Universal Router.',
+    view: 'swap', label: 'Swap', title: 'Swap on exact pools',
+    description: 'Swap into one exact Uniswap pool, or through a chain of up to four pools mixing v2, v3 and v4: paste each v4 PoolId or v2/v3 pool address, check its state, and swap through the Universal Router.',
     href: () => routeHref({ view: 'swap' }), roles: ['trader'],
   },
   {
@@ -74,9 +74,19 @@ export const TOOLS: readonly Tool[] = [
     href: () => routeHref({ view: 'simulate' }), roles: ['developer'],
   },
   {
+    view: 'sign', label: 'Signatures', title: 'Sign and verify messages and typed data',
+    description: 'Sign a message or EIP-712 typed data with your wallet, typing the struct types and filling in the message field by field, verify signatures of keys and smart accounts (EIP-1271, EIP-6492), and split them into r, s and v.',
+    href: () => routeHref({ view: 'sign' }), roles: ['developer'],
+  },
+  {
     view: 'text', label: 'Text case', title: 'Convert text to each case',
     description: 'Convert text between camelCase, snake_case, kebab-case, title case and more, and checksum Ethereum addresses (EIP-55).',
     href: () => routeHref({ view: 'text' }), roles: ['developer'],
+  },
+  {
+    view: 'compare', label: 'Compare', title: 'Compare two texts',
+    description: 'Paste two texts and see which lines were added, removed or kept.',
+    href: () => routeHref({ view: 'compare' }), roles: ['developer'],
   },
   {
     view: 'calculator', label: 'Calculator', title: 'Calculate like a search box, with exact decimals',

@@ -1,18 +1,21 @@
 import { useId, useMemo, useState } from 'react'
-import { type Address, type Hex } from 'viem'
+import { createPublicClient, http, type Address, type Hex } from 'viem'
 import { useAccount, usePublicClient } from 'wagmi'
 import type { SimulationOutcome } from '../bridge/simulate'
-import { parseSimulationInput, senderOf, simulateInput, type SimulationInput } from '../explorer/simulate-input'
+import { formOf, parseAbiList, parseFormInput, parseSimulationInput, senderOf, simulateInput, type FormFields, type ParsedInput, type SimulationInput } from '../explorer/simulate-input'
 import { useT } from '../lib/i18n'
-import { CopyButton, ValueRow, shortHex } from './ui'
+import { CopyButton, ValueRow } from './ui'
 
-const SOURCE_NAMES: Record<SimulationInput['source'], string> = { cast: 'cast command', tx: 'transaction JSON', viem: 'viem error log' }
+const SOURCE_NAMES: Record<SimulationInput['source'], string> = { cast: 'cast command', tx: 'transaction JSON', viem: 'viem error log', form: 'the form' }
 
 type Run = { input: SimulationInput; sender?: Address; outcome: SimulationOutcome }
 
+const EMPTY_FORM: FormFields = { from: '', to: '', value: '', unit: 'ether', gas: '', block: '', data: '', rpc: '' }
+
 /**
- * Runs a pasted cast command, transaction or viem error as an eth_call on the latest state. Nothing is signed or
- * sent: the page shows what the call would return, or why it would revert.
+ * Runs a pasted cast command, transaction or viem error as an eth_call on the chosen block. The parsed call is filled
+ * into a form below the input, so it can be checked or edited before it runs. Nothing is signed or sent: the page
+ * shows what the call would return, or why it would revert.
  */
 export function SimulatorPage({ chainId }: { chainId: number }) {
   const tr = useT()
@@ -20,21 +23,42 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
   const { address: connected } = useAccount()
   const client = usePublicClient({ chainId })
   const [text, setText] = useState('')
+  const [fields, setFields] = useState<FormFields>(EMPTY_FORM)
+  const [abiText, setAbiText] = useState('')
   const [run, setRun] = useState<Run>()
   const [running, setRunning] = useState(false)
-  const parsed = useMemo(() => parseSimulationInput(text), [text])
+  const abi = useMemo(() => parseAbiList(abiText), [abiText])
+  const pasted: ParsedInput | undefined = useMemo(() => (text.trim() ? parseSimulationInput(text) : undefined), [text])
+  const form = useMemo(() => parseFormInput(fields), [fields])
+  const sender = form.ok ? senderOf(form.input, connected) : undefined
 
-  const change = (next: string) => {
+  // Pasting fills the form with what was parsed. Any change to the input or the form clears the result, which belongs
+  // to the call it ran on.
+  const onInput = (next: string) => {
     setText(next)
+    setRun(undefined)
+    const parsedNext = parseSimulationInput(next)
+    if (parsedNext.ok) setFields(formOf(parsedNext.input))
+    else if (!next.trim()) setFields(EMPTY_FORM)
+  }
+  const onFields = (next: FormFields) => {
+    setFields(next)
+    setRun(undefined)
+  }
+  const onAbi = (next: string) => {
+    setAbiText(next)
     setRun(undefined)
   }
 
   const simulate = async () => {
-    if (!parsed.ok || !client) return
-    const { input } = parsed
+    if (!form.ok || abi.error) return
+    const { input } = form
+    // A call that names its RPC runs there; any other call runs on the network selected in the app.
+    const runner = input.rpcUrl ? createPublicClient({ transport: http(input.rpcUrl) }) : client
+    if (!runner) return
     setRunning(true)
     try {
-      const outcome = await simulateInput(client, input, connected)
+      const outcome = await simulateInput(runner, input, connected, abi.abis)
       setRun({ input, sender: senderOf(input, connected), outcome })
     } finally {
       setRunning(false)
@@ -45,7 +69,7 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
     <>
       <div className="intro">
         <h1>{tr('Simulator')}</h1>
-        <p className="muted">{tr('Paste a cast command, a transaction JSON or a viem error log. It runs as an eth_call on the latest state: nothing is signed or sent.')}</p>
+        <p className="muted">{tr('Paste a cast command, a transaction JSON or a viem error log. The call is filled in below, ready to check or edit. It runs as an eth_call on the chosen block: nothing is signed or sent.')}</p>
       </div>
 
       <div className="card stack">
@@ -56,38 +80,98 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
           rows={5}
           spellCheck={false}
           value={text}
-          onChange={(e) => change(e.target.value)}
+          onChange={(e) => onInput(e.target.value)}
           placeholder={'cast call 0x… "transfer(address,uint256)" 0x… 100\n{"to":"0x…","data":"0xa9059cbb…","value":"0x0"}'}
         />
-        {text.trim() && !parsed.ok && <p className="muted" role="alert">{tr(parsed.error)}</p>}
-        <div className="cluster">
-          <button type="button" className="primary" onClick={simulate} disabled={!parsed.ok || running || !client}>
-            {running ? tr('Simulating…') : tr('Simulate')}
-          </button>
-        </div>
+        {pasted && !pasted.ok && <p className="muted" role="alert">{tr(pasted.error)}</p>}
       </div>
 
-      {parsed.ok && <Parsed input={parsed.input} sender={senderOf(parsed.input, connected)} connected={connected} />}
+      <CallForm
+          pasted={pasted?.ok ? pasted.input : undefined}
+          fields={fields}
+          onChange={onFields}
+          error={form.ok || !(fields.to.trim() || fields.data.trim()) ? undefined : form.error}
+          noSender={form.ok && !sender}
+          canSimulate={form.ok && !abi.error && !running && (!!client || !!form.input.rpcUrl)}
+          abiText={abiText}
+          onAbi={onAbi}
+          abiError={abi.error}
+          running={running}
+          onSimulate={simulate}
+          idPrefix={uid}
+      />
       {run && <Result run={run} />}
     </>
   )
 }
 
-function Parsed({ input, sender, connected }: { input: SimulationInput; sender?: Address; connected?: Address }) {
+const UNITS = ['wei', 'gwei', 'ether'] as const
+
+function CallForm({ pasted, fields, onChange, error, noSender, canSimulate, running, onSimulate, abiText, onAbi, abiError, idPrefix }: {
+  /** The input the form was filled from, when a paste parsed. Without one the form is filled by hand. */
+  pasted?: SimulationInput
+  fields: FormFields
+  onChange: (next: FormFields) => void
+  error?: string
+  noSender: boolean
+  canSimulate: boolean
+  running: boolean
+  onSimulate: () => void
+  abiText: string
+  onAbi: (next: string) => void
+  abiError?: string
+  idPrefix: string
+}) {
   const tr = useT()
-  const sourceName = tr(SOURCE_NAMES[input.source])
-  const from = input.from ? `${input.from} (${tr('from the input')})` : connected ? `${connected} (${tr('connected wallet')})` : tr('none')
+  const set = <K extends keyof FormFields>(key: K) => (value: FormFields[K]) => onChange({ ...fields, [key]: value })
+  const text = (key: Exclude<keyof FormFields, 'unit'>, label: string, placeholder: string) => (
+    <div className="field">
+      <label htmlFor={`${idPrefix}-${key}`} className="field-label">{tr(label)}</label>
+      <input id={`${idPrefix}-${key}`} className="input mono" value={fields[key] ?? ''} placeholder={placeholder} spellCheck={false} onChange={(e) => set(key)(e.target.value)} />
+    </div>
+  )
   return (
     <div className="card stack">
-      <h2>{tr('Parsed from {source}', { source: sourceName })}</h2>
-      <ValueRow label={tr('To')} value={input.to} />
-      <ValueRow label={tr('Function')} value={input.signature ?? tr('none, raw calldata')} />
-      <ValueRow label={tr('Data')} value={`${shortHex(input.data, 10, 6)} (${Math.max(0, (input.data.length - 2) / 2)} bytes)`} />
-      <ValueRow label={tr('Value')} value={`${input.value ?? 0n} wei`} />
-      <ValueRow label={tr('From')} value={from} />
-      {!sender && <p className="muted">{tr('No sender: the call runs without a from, so msg.sender is the zero address.')}</p>}
-      {input.write && <p className="muted">{tr('cast send is simulated as a call. Nothing is signed or sent.')}</p>}
-      {input.rpcUrl && <p className="muted">{tr('The command names an RPC URL. The simulation uses the network selected in the app.')}</p>}
+      <h2>{pasted ? tr('Parsed from {source}', { source: tr(SOURCE_NAMES[pasted.source]) }) : tr('Call')}</h2>
+      {pasted?.signature && <ValueRow label={tr('Function')} value={pasted.signature} />}
+      {pasted?.write && <p className="muted">{tr('cast send is simulated as a call. Nothing is signed or sent.')}</p>}
+      {pasted?.trace && <p className="muted">{tr('--trace is not run here: the result and the revert reason are shown, without a call trace.')}</p>}
+      <div className="grid-2">
+        {text('from', 'From', '0x… sender (optional, else the connected wallet)')}
+        {text('to', 'To', '0x… contract or recipient')}
+      </div>
+      <div className="grid-2">
+        <div className="field">
+          <label htmlFor={`${idPrefix}-value`} className="field-label">{tr('Value')}</label>
+          <div className="cluster">
+            <input id={`${idPrefix}-value`} className="input mono" inputMode="decimal" value={fields.value} placeholder="0" spellCheck={false} onChange={(e) => set('value')(e.target.value)} />
+            <select aria-label={tr('Value unit')} className="input" value={fields.unit} onChange={(e) => set('unit')(e.target.value as FormFields['unit'])}>
+              {UNITS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+            </select>
+          </div>
+        </div>
+        {text('gas', 'Gas limit', 'auto')}
+      </div>
+      <div className="grid-2">
+        {text('block', 'Block', 'latest')}
+        {text('rpc', 'RPC', 'https://… (optional, else the network in the app)')}
+      </div>
+      <div className="field">
+        <label htmlFor={`${idPrefix}-data`} className="field-label">{tr('Data (calldata)')}</label>
+        <textarea id={`${idPrefix}-data`} className="input mono" rows={3} spellCheck={false} value={fields.data} placeholder="0x…" onChange={(e) => set('data')(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor={`${idPrefix}-abi`} className="field-label">{tr('ABI (optional)')}</label>
+        <textarea id={`${idPrefix}-abi`} className="input mono" rows={3} spellCheck={false} value={abiText} placeholder={tr('JSON ABI, or signatures one per line. Separate several ABIs with a blank line.')} onChange={(e) => onAbi(e.target.value)} />
+        {abiError && <p className="field-error" role="alert">{tr(abiError)}</p>}
+      </div>
+      {error && <p className="field-error" role="alert">{tr(error)}</p>}
+      {noSender && <p className="muted">{tr('No sender: the call runs without a from, so msg.sender is the zero address.')}</p>}
+      <div className="cluster">
+        <button type="button" className="btn btn-accent" onClick={onSimulate} disabled={!canSimulate}>
+          {running ? tr('Simulating…') : tr('Simulate')}
+        </button>
+      </div>
     </div>
   )
 }

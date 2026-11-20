@@ -76,7 +76,7 @@ export function LpPositionCard({ chainId, position: p }: { chainId: number; posi
         <span className="cluster" style={{ gap: 6 }}>
           <strong>{token0.symbol} / {token1.symbol}</strong>
           <span className="tag">{fee}</span>
-          {poolRef && <a href={routeHref({ view: 'swap', pool: poolRef, chainId })}>{tr('Open pool')}</a>}
+          {poolRef && <a href={routeHref({ view: 'swap', pools: [poolRef], chainId })}>{tr('Open pool')}</a>}
         </span>
       </Row>
       <Row label={tr('Price range')} help={tr('The prices between which the liquidity earns fees. Outside it, it holds only one of the two tokens.')}>

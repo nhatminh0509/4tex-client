@@ -1,4 +1,4 @@
-import { isAddress, isHex, type Address, type Hex, type PublicClient } from 'viem'
+import { isAddress, isHex, type Abi, type Address, type Hex, type PublicClient } from 'viem'
 import { decodeRevertWithGuess } from '../explorer/revert'
 import { formatFrame, revertDataOf } from '../v4/errors'
 
@@ -31,13 +31,14 @@ const shortMessage = (e: unknown) => {
 }
 
 /** Runs `tx` as an eth_call on the latest state, from `from` when given (a plain read needs no sender). */
-export async function simulateTransaction(client: SimClient, from: Address | undefined, tx: DappTransaction): Promise<SimulationOutcome> {
+/** `blockNumber` runs the call on the state of that block instead of the latest one. `abis` names custom errors to decode a revert with. */
+export async function simulateTransaction(client: SimClient, from: Address | undefined, tx: DappTransaction, blockNumber?: bigint, abis: Abi[] = []): Promise<SimulationOutcome> {
   const to = typeof tx.to === 'string' && isAddress(tx.to) ? tx.to : undefined
   const rawData = typeof tx.data === 'string' ? tx.data : tx.input
   const data = typeof rawData === 'string' && isHex(rawData) ? rawData : undefined
   const value = hexBigInt(tx.value)
   const gas = hexBigInt(tx.gas)
-  const request = { account: from, to, data, value }
+  const request = { account: from, to, data, value, blockNumber }
   try {
     const { data: returnData } = await client.call({ ...request, gas })
     // Gas is extra information: a node that cannot estimate it does not make the call fail.
@@ -46,7 +47,7 @@ export async function simulateTransaction(client: SimClient, from: Address | und
   } catch (e) {
     const revert = revertDataOf(e)
     if (revert === undefined) return { status: 'failed', reason: shortMessage(e) }
-    const frames = await decodeRevertWithGuess(revert, []).catch(() => [])
+    const frames = await decodeRevertWithGuess(revert, abis).catch(() => [])
     return { status: 'reverted', reason: frames.length ? frames.map(formatFrame).join(' → ') : shortMessage(e), data: revert }
   }
 }

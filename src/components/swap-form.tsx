@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAccount, usePublicClient, useSwitchChain, useWalletClient } from 'wagmi'
-import { formatUnits, isHex, parseUnits, zeroAddress, type Abi, type Hex } from 'viem'
+import { formatUnits, isHex, zeroAddress, type Abi, type Hex } from 'viem'
 import { getV4Chain } from '../v4/chains'
 import { balanceOf, type TokenInfo } from '../v4/tokens'
 import { applySlippage, type SwapMode } from '../v4/router'
@@ -17,40 +17,9 @@ import { AbiInput } from './abi-assign'
 import { saveSwapHistory } from '../lib/swap-history'
 import { TxResult, type TxOutcome } from './tx-result'
 import type { SelectedPool } from './pool-picker'
-import { Icon, TokenAvatar, UsdValue, useDismissable } from './ui'
+import { Icon, TokenAvatar, UsdValue } from './ui'
 import { lowerAddress } from '../lib/address-case'
-
-// Gas limit for "Send anyway", where estimation is impossible because the call reverts. High enough
-// that a hook's own revert is reached instead of running out of gas.
-const FORCE_SEND_GAS = 3_000_000n
-
-/** Gas limit typed in settings; empty means the wallet estimates. */
-function parseGas(text: string): bigint | undefined {
-  const t = text.trim()
-  if (!/^\d+$/.test(t)) return undefined
-  const v = BigInt(t)
-  return v > 0n ? v : undefined
-}
-
-function parseAmount(text: string, decimals: number): bigint | undefined {
-  try {
-    const v = parseUnits(text.trim(), decimals)
-    return v > 0n ? v : undefined
-  } catch {
-    return undefined
-  }
-}
-
-function parseLimit(text: string, decimals: number): bigint | undefined {
-  try {
-    const v = parseUnits(text.trim(), decimals)
-    return v >= 0n ? v : undefined
-  } catch {
-    return undefined
-  }
-}
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+import { FORCE_SEND_GAS, SwapSettingsButton, errorMessage as message, fmtRate, parseAmount, parseLimit, trimZeros, useSwapSettings } from './swap-settings'
 
 export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
   chainId: number
@@ -65,16 +34,14 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
   const { address, chainId: walletChainId } = useAccount()
   const { data: wallet } = useWalletClient({ chainId })
   const { switchChain, isPending: switching } = useSwitchChain()
-  const settings = useDismissable<HTMLDivElement>()
+  const settings = useSwapSettings()
+  const { slippagePct, slippageBps, slippageValid, deadlineMin, deadlineValid, gasLimit, gasValid } = settings
   const [detailsOpen, setDetailsOpen] = useState(false)
 
   const [zeroForOne, setZeroForOne] = useState(true)
   const [mode, setMode] = useState<SwapMode>('exactIn')
   const [amountText, setAmountText] = useState('')
   const [manualLimitText, setManualLimitText] = useState('')
-  const [slippagePct, setSlippagePct] = useState('0.5')
-  const [deadlineMin, setDeadlineMin] = useState('20')
-  const [gasText, setGasText] = useState('')
   const [hookData, setHookData] = useState('0x')
   const isV4 = pool.version === 'v4'
   const hooks = pool.version === 'v4' ? pool.key.hooks : zeroAddress
@@ -104,11 +71,6 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
 
   const amount = parseAmount(amountText, exactTok.decimals)
   const hookDataValid = isHex(hookData) && hookData.length % 2 === 0
-  const slippageBps = Math.round(Number(slippagePct) * 100)
-  const slippageValid = Number.isFinite(slippageBps) && slippageBps >= 0 && slippageBps < 10_000
-  const deadlineValid = Number(deadlineMin) > 0
-  const gasLimit = parseGas(gasText)
-  const gasValid = gasText.trim() === '' || gasLimit !== undefined
   // The ABI aliased to this hook (chosen from, or added to, the ABI library); it names the hook's custom errors.
   const hookAbi = useBoundAbi(chainId, isV4 ? hooks : undefined)
   const extraAbis: Abi[] = hookAbi?.abi ? [hookAbi.abi] : []
@@ -215,7 +177,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
       ])
       setOutcome({
         kind: 'mined', hash, receipt, ...swapped,
-        swaps: poolSwapEvents(pool, v4, receipt),
+        swaps: poolSwapEvents(pool, v4, receipt).map((event) => ({ pool, event })),
         deltaIn, deltaOut, frames,
       })
       const requestedToken = mode === 'exactIn' ? tokIn : tokOut
@@ -291,33 +253,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
             {customHookData && <span className="tag tag-accent" title={hookData}>{tr('hookData set')}</span>}
             {isV4 && !hookDataValid && <span className="tag tag-danger">{tr('Invalid hookData')}</span>}
           </div>
-          <div className="popover-anchor" ref={settings.ref}>
-            <button className="btn btn-ghost btn-sm" aria-expanded={settings.open} aria-haspopup="dialog" onClick={() => settings.setOpen(!settings.open)}>
-              <span className="num">{slippageValid ? tr('{value}% slippage', { value: slippagePct }) : tr('Slippage?')}</span> <Icon.settings />
-            </button>
-            {settings.open && (
-              <div className="popover" role="dialog" aria-label={tr('Swap settings')}>
-                <div className="field">
-                  <span className="field-label">{tr('Max slippage')}</span>
-                  <div className="cluster">
-                    <div className="segmented" role="group" aria-label={tr('Slippage presets')}>
-                      {['0.1', '0.5', '1'].map((v) => <button key={v} aria-pressed={slippagePct === v} onClick={() => setSlippagePct(v)}>{v}%</button>)}
-                    </div>
-                    <input className="input num" style={{ flex: 1, minWidth: 64 }} aria-label={tr('Custom slippage percent')} inputMode="decimal" value={slippagePct} onChange={(e) => setSlippagePct(e.target.value)} />
-                  </div>
-                  {!slippageValid && <span className="field-error">{tr('Use a value from 0 to 99.99.')}</span>}
-                </div>
-                <div className="field">
-                  <label className="field-label" htmlFor="deadline">{tr('Deadline (minutes)')}</label>
-                  <input id="deadline" className="input num" inputMode="numeric" value={deadlineMin} onChange={(e) => setDeadlineMin(e.target.value)} />
-                  {!deadlineValid && <span className="field-error">{tr('Must be more than 0.')}</span>}
-                </div>
-                <div className="field">
-                  <label className="field-label" htmlFor="gas">{tr('Gas limit (optional)')}</label>
-                  <input id="gas" className="input num" inputMode="numeric" value={gasText} placeholder={tr('Auto')} onChange={(e) => setGasText(e.target.value)} />
-                  <span className="subtle">{tr('Empty lets the wallet estimate. Set it when a hook uses more gas than the estimate allows.')}</span>
-                  {!gasValid && <span className="field-error">{tr('Use a positive whole number.')}</span>}
-                </div>
+          <SwapSettingsButton s={settings}>
                 {isV4 && <div className="field">
                   <label className="field-label" htmlFor="hookdata">hookData (hex)</label>
                   <input id="hookdata" className="input mono" spellCheck={false} value={hookData} onChange={(e) => setHookData(e.target.value.trim())} />
@@ -333,9 +269,7 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
                   {hookAbi?.error && <span className="field-error">{hookAbi.error}</span>}
                   <span className="subtle">{tr('Choose an ABI you added, or add one, for this hook. It is also used on the Transaction tab, where it replaces any explorer ABI for this hook.')}</span>
                 </div>}
-              </div>
-            )}
-          </div>
+          </SwapSettingsButton>
         </div>
 
         <div className="swap-panel">
@@ -423,24 +357,12 @@ export function SwapForm({ chainId, pool, disabled, onSwapped, onConnect }: {
           )}
         </div>
       </section>
-      {outcome && <TxResult outcome={outcome} pool={pool} chainId={chainId} explorer={v4.chain.blockExplorers?.default.url} />}
+      {outcome && <TxResult outcome={outcome} chainId={chainId} explorer={v4.chain.blockExplorers?.default.url} />}
     </>
   )
 }
 
-function trimZeros(text: string, maxDecimals = 10): string {
-  const [int, dec = ''] = text.split('.')
-  const d = dec.slice(0, maxDecimals).replace(/0+$/, '')
-  return d ? `${int}.${d}` : int
-}
-
-function fmtRate(n: number): string {
-  if (n === 0) return '0'
-  if (n >= 1e-4 && n < 1e12) return n.toLocaleString('en-US', { maximumSignificantDigits: 6 })
-  return n.toExponential(4)
-}
-
-function QuoteError({ error, extraAbis }: { error: Error; extraAbis: Abi[] }) {
+export function QuoteError({ error, extraAbis }: { error: Error; extraAbis: Abi[] }) {
   const tr = useT()
   const data = revertDataOf(error)
   const frames = data ? decodeRevert(data, extraAbis) : []

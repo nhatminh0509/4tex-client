@@ -11,7 +11,7 @@ describe('parseRoute', () => {
   })
 
   it('opens the swap page at #/swap', () => {
-    expect(parseRoute('#/swap')).toEqual({ view: 'swap' })
+    expect(parseRoute('#/swap')).toEqual({ view: 'swap', pools: undefined, chainId: undefined })
     expect(routeHref({ view: 'swap' })).toBe('#/swap')
     expect(routeHref({ view: 'home' })).toBe('#/')
   })
@@ -29,11 +29,23 @@ describe('parseRoute', () => {
 })
 
 describe('swap route', () => {
-  it('carries the pool and its chain in the query and round-trips them', () => {
-    const r = { view: 'swap', pool: `0x${'ab'.repeat(32)}`, chainId: 8453 } as const
+  it('carries one pool and its chain in the query and round-trips them', () => {
+    const r = { view: 'swap', pools: [`0x${'ab'.repeat(32)}`], chainId: 8453 } as const
     expect(routeHref(r)).toBe(`#/swap?pool=0x${'ab'.repeat(32)}&chain=8453`)
     expect(parseRoute(routeHref(r))).toEqual(r)
-    expect(parseRoute('#/swap?pool=')).toEqual({ view: 'swap', pool: undefined, chainId: undefined })
+    expect(parseRoute('#/swap?pool=')).toEqual({ view: 'swap', pools: undefined, chainId: undefined })
+  })
+
+  it('carries a chain of pools in order, and round-trips it', () => {
+    const r = { view: 'swap', pools: [`0x${'ab'.repeat(32)}`, `0x${'cd'.repeat(20)}`], chainId: 8453 } as const
+    expect(routeHref(r)).toBe(`#/swap?pools=0x${'ab'.repeat(32)},0x${'cd'.repeat(20)}&chain=8453`)
+    expect(parseRoute(routeHref(r))).toEqual(r)
+    expect(parseRoute('#/swap?pools=,0xab,')).toMatchObject({ pools: ['0xab'] })
+  })
+
+  it('opens old multi-hop links on the swap page', () => {
+    expect(parseRoute('#/multihop?pools=0xab,0xcd&chain=8453')).toEqual({ view: 'swap', pools: ['0xab', '0xcd'], chainId: 8453 })
+    expect(parseRoute('#/multihop')).toEqual({ view: 'swap', pools: undefined, chainId: undefined })
   })
 })
 
@@ -78,9 +90,17 @@ describe('address route', () => {
 
   it('round-trips', () => {
     const r = { view: 'address', address: ADDRESS, chainId: 8453 } as const
-    expect(routeHref(r)).toBe(`#/address/${ADDRESS.toLowerCase()}?chain=8453`)
+    expect(routeHref(r)).toBe(`#/explorer/${ADDRESS.toLowerCase()}?chain=8453`)
     expect(parseRoute(routeHref(r))).toEqual(r)
-    expect(routeHref({ view: 'address' })).toBe('#/address')
+    expect(routeHref({ view: 'address' })).toBe('#/explorer')
+  })
+
+  it('keeps the section in the URL, and leaves the default transactions section out', () => {
+    const contract = { view: 'address', address: ADDRESS, chainId: 8453, section: 'contract' } as const
+    expect(routeHref(contract)).toBe(`#/explorer/${ADDRESS.toLowerCase()}?chain=8453&section=contract`)
+    expect(parseRoute(routeHref(contract))).toEqual(contract)
+    expect(routeHref({ view: 'address', address: ADDRESS, chainId: 8453, section: 'transactions' })).toBe(`#/explorer/${ADDRESS.toLowerCase()}?chain=8453`)
+    expect(parseRoute(`#/address/${ADDRESS.toLowerCase()}?chain=8453&section=bogus`)).toEqual({ view: 'address', address: ADDRESS, chainId: 8453, section: undefined })
   })
 })
 
@@ -135,7 +155,7 @@ describe('rpc route', () => {
 describe('routeHref', () => {
   it('round-trips', () => {
     const r = { view: 'tx', hash: HASH, chainId: 1 } as const
-    expect(routeHref(r)).toBe(`#/tx/${HASH}?chain=1`)
+    expect(routeHref(r)).toBe(`#/explorer/${HASH}?chain=1`)
     expect(parseRoute(routeHref(r))).toEqual(r)
   })
 })
@@ -156,17 +176,49 @@ describe('convert route', () => {
 describe('tab in the tx and address routes', () => {
   it('reads the tab from the query and round-trips it', () => {
     const tx = { view: 'tx', hash: HASH, chainId: 8453, tab: 'trace' } as const
-    expect(routeHref(tx)).toBe(`#/tx/${HASH}?chain=8453&tab=trace`)
+    expect(routeHref(tx)).toBe(`#/explorer/${HASH}?chain=8453&tab=trace`)
     expect(parseRoute(routeHref(tx))).toEqual(tx)
     const address = { view: 'address', address: '0x00000000000000000000000000000000000000AA', chainId: 1, tab: 'simulate' } as const
-    expect(routeHref(address)).toBe('#/address/0x00000000000000000000000000000000000000aa?chain=1&tab=simulate')
+    expect(routeHref(address)).toBe('#/explorer/0x00000000000000000000000000000000000000aa?chain=1&tab=simulate')
     expect(parseRoute(routeHref(address))).toEqual(address)
   })
 
   it('leaves the default tab out of the URL and ignores an unknown tab', () => {
-    expect(routeHref({ view: 'tx', hash: HASH, tab: 'overview' })).toBe(`#/tx/${HASH}`)
-    expect(routeHref({ view: 'address', address: '0x00000000000000000000000000000000000000aa', tab: 'read' })).toBe('#/address/0x00000000000000000000000000000000000000aa')
+    expect(routeHref({ view: 'tx', hash: HASH, tab: 'overview' })).toBe(`#/explorer/${HASH}`)
+    expect(routeHref({ view: 'address', address: '0x00000000000000000000000000000000000000aa', tab: 'read' })).toBe('#/explorer/0x00000000000000000000000000000000000000aa')
     expect(parseRoute(`#/tx/${HASH}?tab=nope`)).toMatchObject({ tab: undefined })
     expect(parseRoute(`#/address/0x00000000000000000000000000000000000000aa?tab=read`)).toMatchObject({ tab: 'read' })
+  })
+})
+
+describe('explorer route', () => {
+  const EXPLORER_ADDRESS = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238'
+  it('opens a transaction or an address from one route', () => {
+    expect(parseRoute(`#/explorer/${HASH}?chain=8453`)).toEqual({ view: 'tx', hash: HASH, chainId: 8453, tab: undefined })
+    expect(parseRoute(`#/explorer/${EXPLORER_ADDRESS.toLowerCase()}?chain=8453`)).toEqual({ view: 'address', address: EXPLORER_ADDRESS, chainId: 8453, tab: undefined, section: undefined })
+    expect(parseRoute('#/explorer')).toEqual({ view: 'address', address: undefined, chainId: undefined, tab: undefined, section: undefined })
+  })
+
+  it('still reads the links from before it, which the app moves to the explorer route', () => {
+    expect(parseRoute(`#/tx/${HASH}?chain=8453`)).toEqual({ view: 'tx', hash: HASH, chainId: 8453, tab: undefined })
+    expect(parseRoute(`#/address/${EXPLORER_ADDRESS.toLowerCase()}?chain=8453`)).toEqual({ view: 'address', address: EXPLORER_ADDRESS, chainId: 8453, tab: undefined, section: undefined })
+  })
+})
+
+describe('signatures route', () => {
+  it('round-trips the tab and leaves the default one out', () => {
+    expect(routeHref({ view: 'sign' })).toBe('#/sign')
+    expect(routeHref({ view: 'sign', tab: 'message' })).toBe('#/sign')
+    expect(routeHref({ view: 'sign', tab: 'verify' })).toBe('#/sign?tab=verify')
+    expect(parseRoute('#/sign?tab=verify')).toEqual({ view: 'sign', tab: 'verify' })
+    expect(parseRoute('#/sign?tab=nope')).toEqual({ view: 'sign' })
+    expect(parseRoute('#/sign?tab=recover')).toEqual({ view: 'sign', tab: 'recover' })
+  })
+
+  it('round-trips the input of a tab, leaving out empty values', () => {
+    const route = { view: 'sign', tab: 'verify', query: { kind: 'typed', text: '{"a":1}', sig: '0x12', addr: '0xabc' } } as const
+    expect(parseRoute(routeHref(route))).toEqual(route)
+    expect(routeHref({ view: 'sign', tab: 'verify', query: { kind: '', sig: '0x12', addr: '' } })).toBe('#/sign?tab=verify&sig=0x12')
+    expect(parseRoute('#/sign?msg=hi&hex=')).toEqual({ view: 'sign', tab: undefined, query: { msg: 'hi' } })
   })
 })

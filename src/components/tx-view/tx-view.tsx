@@ -22,8 +22,8 @@ import { lowerAddress } from '../../lib/address-case'
 import type { TxTab } from '../../lib/hash-route'
 import { clearPageTags } from '../../lib/address-book'
 import { t, useT } from '../../lib/i18n'
+import { MethodTree, useTxCallTree } from '../method-tree'
 import { PageTagsContext } from '../address-tag-editor'
-import { ExplorerSearch } from '../explorer-search'
 
 
 export function TxView({ chainId, hash, tab, onTabChange }: { chainId: number; hash?: Hex; tab: TxTab; onTabChange: (tab: TxTab) => void }) {
@@ -33,7 +33,6 @@ export function TxView({ chainId, hash, tab, onTabChange }: { chainId: number; h
 
   return (
     <>
-      <ExplorerSearch chainId={chainId} initial={hash} />
       <div className="tx-page-head">
         <h1>{tr('Transaction Details')}</h1>
         <span className="tag">{v4.chain.name}</span>
@@ -182,6 +181,14 @@ function ContractLabel({ chainId, address, explorer, resolved, call }: {
   )
 }
 
+/** The transaction's method as a call tree, the same view as the method column of an address's transactions. */
+function TxMethod({ chainId, hash, input, to }: { chainId: number; hash: Hex; input: Hex; to?: Address }) {
+  const tr = useT()
+  const { tree, pending } = useTxCallTree(chainId, hash, input, to)
+  const fallback = input.length < 10 ? tr('Transfer') : pending ? '…' : sliceHex(input, 0, 4)
+  return <MethodTree tree={tree} fallback={<span className="tag mono">{fallback}</span>} />
+}
+
 /** One-line summary of what the sender did, from its own token and native flows (explorer "Transaction Action"). */
 function TxAction({ chainId, data, nativeSymbol }: { chainId: number; data: TxDetails; nativeSymbol: string }) {
   const tr = useT()
@@ -262,6 +269,9 @@ function Overview({ chainId, data, explorer, nativeSymbol, traceRevert, traceRoo
           <span className="cluster"><span className="mono break">{tx.hash}</span><CopyButton value={tx.hash} label={tr('Copy transaction hash')} />
             {explorer && <a className="btn btn-ghost btn-sm" href={`${explorer}/tx/${tx.hash}`} target="_blank" rel="noreferrer" aria-label={tr("Open in the chain's explorer")}><Icon.external /></a>}
           </span>
+        </Row>
+        <Row label={tr('Method')} help={tr('The function the transaction called, and the calls inside it.')}>
+          <TxMethod chainId={chainId} hash={tx.hash} input={tx.input} to={tx.to ?? undefined} />
         </Row>
         <Row label={tr('Status')} help={tr('The status of the transaction.')}>
           <div className="stack" style={{ gap: 'var(--space-2)' }}>

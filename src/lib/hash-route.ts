@@ -16,12 +16,20 @@ export type TxTab = (typeof TX_TABS)[number]
 /** The modes of an address page; `read` is the default and is left out of the URL. */
 export const ADDRESS_TABS = ['read', 'write', 'simulate'] as const
 export type AddressTab = (typeof ADDRESS_TABS)[number]
+/** The sections of an address page; `transactions` is the default and is left out of the URL. */
+export const ADDRESS_SECTIONS = ['transactions', 'contract'] as const
+export type AddressSection = (typeof ADDRESS_SECTIONS)[number]
+/** The tabs of the signatures tool; `message` is the default and is left out of the URL. */
+export const SIGN_TABS = ['message', 'typed', 'verify', 'recover', 'split'] as const
+export type SignTab = (typeof SIGN_TABS)[number]
+/** The input of the signatures tool's open tab, as query parameters by name. Empty values are left out of the URL. */
+export type SignQuery = Readonly<Record<string, string>>
 
-/** `#/` is the home page with every tool; `#/swap?pool=<id>&chain=<id>` is the swap page on a pool; `#/tx/<hash>?chain=<id>` opens a transaction; `#/address/<address>?chain=<id>` opens an address or contract; `#/nft/<contract>/<tokenId>?chain=<id>` opens one NFT; `#/decode?data=<hex>` is the decoder with its input; `#/bridge` is the Wallet Connect bridge; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings. */
+/** `#/` is the home page with every tool; `#/swap?pool=<id>&chain=<id>` is the swap page on a pool, `#/swap?pools=<id>,<id>&chain=<id>` on a chain of pools in order (old `#/multihop` links open it too); `#/tx/<hash>?chain=<id>` opens a transaction; `#/address/<address>?chain=<id>` opens an address or contract; `#/nft/<contract>/<tokenId>?chain=<id>` opens one NFT; `#/decode?data=<hex>` is the decoder with its input; `#/bridge` is the Wallet Connect bridge; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings. */
 export type Route =
-  | { view: 'home' } | { view: 'swap'; pool?: string; chainId?: number } | { view: 'tx'; hash?: Hex; chainId?: number; tab?: TxTab } | { view: 'address'; address?: Address; chainId?: number; tab?: AddressTab }
+  | { view: 'home' } | { view: 'swap'; pools?: readonly string[]; chainId?: number } | { view: 'tx'; hash?: Hex; chainId?: number; tab?: TxTab } | { view: 'address'; address?: Address; chainId?: number; tab?: AddressTab; section?: AddressSection }
   | { view: 'nft'; contract?: Address; tokenId?: bigint; chainId?: number }
-  | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert'; query?: ConvertQuery } | { view: 'simulate' }
+  | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert'; query?: ConvertQuery } | { view: 'simulate' } | { view: 'compare' } | { view: 'sign'; tab?: SignTab; query?: SignQuery }
 
 /** A configured chain id from the `chain` query parameter. */
 function chainParam(query: string): number | undefined {
@@ -29,9 +37,9 @@ function chainParam(query: string): number | undefined {
   return Number.isInteger(chain) && V4_BY_ID.has(chain) ? chain : undefined
 }
 
-/** The tab named by the `tab` query parameter, or undefined when it is missing or not one of `tabs`. */
-function tabParam<T extends string>(query: string, tabs: readonly T[]): T | undefined {
-  const tab = new URLSearchParams(query).get('tab')
+/** The tab named by the `tab` query parameter (or `name`), or undefined when it is missing or not one of `tabs`. */
+function tabParam<T extends string>(query: string, tabs: readonly T[], name = 'tab'): T | undefined {
+  const tab = new URLSearchParams(query).get(name)
   return tabs.find((t) => t === tab)
 }
 
@@ -62,7 +70,11 @@ export function parseRoute(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#/, '').split('?')
   const parts = path.split('/').filter(Boolean)
   if (parts.length === 0) return { view: 'home' }
-  if (parts[0] === 'swap') return { view: 'swap', pool: new URLSearchParams(query).get('pool') || undefined, chainId: chainParam(query) }
+  if (parts[0] === 'swap' || parts[0] === 'multihop') {
+    const params = new URLSearchParams(query)
+    const pools = (params.get('pools') ?? params.get('pool') ?? '').split(',').map((p) => p.trim()).filter(Boolean)
+    return { view: 'swap', pools: pools.length ? pools : undefined, chainId: chainParam(query) }
+  }
   if (parts[0] === 'decode') return { view: 'decode', query: decodeParams(query) }
   if (parts[0] === 'bridge') return { view: 'bridge' }
   if (parts[0] === 'abis') return { view: 'abis' }
@@ -71,6 +83,11 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'text') return { view: 'text' }
   if (parts[0] === 'calculator') return { view: 'calculator' }
   if (parts[0] === 'simulate') return { view: 'simulate' }
+  if (parts[0] === 'compare') return { view: 'compare' }
+  if (parts[0] === 'sign') {
+    const input = Object.fromEntries([...new URLSearchParams(query)].filter(([k, v]) => k !== 'tab' && v))
+    return { view: 'sign', tab: tabParam(query, SIGN_TABS), query: Object.keys(input).length ? input : undefined }
+  }
   if (parts[0] === 'convert') {
     const params = new URLSearchParams(query)
     const q: ConvertQuery = {}
@@ -82,8 +99,19 @@ export function parseRoute(hash: string): Route {
     return Object.keys(q).length ? { view: 'convert', query: q } : { view: 'convert' }
   }
   if (parts[0] === 'epoch') return { view: 'epoch', input: new URLSearchParams(query).get('input') || undefined }
+  // The explorer: one address or transaction hash, read from the same route. A bare `#/explorer` is the explorer home.
+  if (parts[0] === 'explorer') {
+    const target = parts[1] ?? ''
+    const hash = parseTxHash(target)
+    if (hash) return { view: 'tx', hash, chainId: chainParam(query), tab: tabParam(query, TX_TABS) }
+    return {
+      view: 'address', address: isAddress(target, { strict: false }) ? getAddress(target) : undefined,
+      chainId: chainParam(query), tab: tabParam(query, ADDRESS_TABS), section: tabParam(query, ADDRESS_SECTIONS, 'section'),
+    }
+  }
+  // Links from before the explorer route: App moves them to `#/explorer/...`.
   if (parts[0] === 'address') {
-    return { view: 'address', address: parts[1] && isAddress(parts[1], { strict: false }) ? getAddress(parts[1]) : undefined, chainId: chainParam(query), tab: tabParam(query, ADDRESS_TABS) }
+    return { view: 'address', address: parts[1] && isAddress(parts[1], { strict: false }) ? getAddress(parts[1]) : undefined, chainId: chainParam(query), tab: tabParam(query, ADDRESS_TABS), section: tabParam(query, ADDRESS_SECTIONS, 'section') }
   }
   if (parts[0] === 'nft') {
     const contract = parts[1] && isAddress(parts[1], { strict: false }) ? getAddress(parts[1]) : undefined
@@ -96,10 +124,12 @@ export function parseRoute(hash: string): Route {
 export function routeHref(route: Route): string {
   if (route.view === 'home') return '#/'
   if (route.view === 'swap') {
+    // One pool keeps the short `pool=` form; a chain of pools is `pools=` in order, commas left readable.
     const params = new URLSearchParams()
-    if (route.pool) params.set('pool', route.pool)
+    if (route.pools?.length === 1) params.set('pool', route.pools[0])
+    if (route.pools && route.pools.length > 1) params.set('pools', route.pools.join(','))
     if (route.chainId) params.set('chain', String(route.chainId))
-    const text = params.toString()
+    const text = params.toString().replace(/%2C/g, ',')
     return `#/swap${text ? `?${text}` : ''}`
   }
   if (route.view === 'decode') return `#/decode${decodeQueryString(route.query)}`
@@ -110,6 +140,14 @@ export function routeHref(route: Route): string {
   if (route.view === 'text') return '#/text'
   if (route.view === 'calculator') return '#/calculator'
   if (route.view === 'simulate') return '#/simulate'
+  if (route.view === 'compare') return '#/compare'
+  if (route.view === 'sign') {
+    const params = new URLSearchParams()
+    if (route.tab && route.tab !== 'message') params.set('tab', route.tab)
+    for (const [k, v] of Object.entries(route.query ?? {})) if (v) params.set(k, v)
+    const text = params.toString()
+    return text ? `#/sign?${text}` : '#/sign'
+  }
   if (route.view === 'convert') {
     const params = new URLSearchParams()
     for (const key of ['from', 'to', 'value', 'in'] as const) if (route.query?.[key]) params.set(key, route.query[key]!)
@@ -120,14 +158,15 @@ export function routeHref(route: Route): string {
   const params = new URLSearchParams()
   if (route.chainId) params.set('chain', String(route.chainId))
   if (route.view === 'address' && route.tab && route.tab !== 'read') params.set('tab', route.tab)
+  if (route.view === 'address' && route.section && route.section !== 'transactions') params.set('section', route.section)
   if (route.view === 'tx' && route.tab && route.tab !== 'overview') params.set('tab', route.tab)
   const text = params.toString()
   const query = text ? `?${text}` : ''
-  if (route.view === 'address') return `#/address${route.address ? `/${route.address.toLowerCase()}` : ''}${query}`
+  if (route.view === 'address') return `#/explorer${route.address ? `/${route.address.toLowerCase()}` : ''}${query}`
   if (route.view === 'nft') {
     return `#/nft${route.contract ? `/${route.contract.toLowerCase()}${route.tokenId !== undefined ? `/${route.tokenId}` : ''}` : ''}${query}`
   }
-  return `#/tx${route.hash ? `/${route.hash}` : ''}${query}`
+  return `#/explorer${route.hash ? `/${route.hash}` : ''}${query}`
 }
 
 export const txHref = (hash: Hex, chainId: number) => routeHref({ view: 'tx', hash, chainId })

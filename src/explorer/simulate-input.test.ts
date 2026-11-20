@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { encodeFunctionData, parseAbiItem, type AbiFunction, type Address, type Hex } from 'viem'
 import { castCommand } from './cast'
-import { parseSignature, parseSimulationInput, senderOf, shellWords, simulateInput } from './simulate-input'
+import { formOf, parseAbiList, parseFormInput, parseSignature, parseSimulationInput, senderOf, shellWords, simulateInput } from './simulate-input'
 
 const TO = '0x00000000000000000000000000000000000000cc' as Address
 const FROM = '0x00000000000000000000000000000000000000AA' as Address
@@ -54,7 +54,29 @@ describe('cast command input', () => {
   })
 
   it('reports an unsupported flag', () => {
-    expect(parseSimulationInput(`cast call ${TO} "f()" --block 5`)).toEqual({ ok: false, error: 'The flag --block is not supported.' })
+    expect(parseSimulationInput(`cast call ${TO} "f()" --nonce 5`)).toEqual({ ok: false, error: 'The flag --nonce is not supported.' })
+  })
+})
+
+describe('cast command with flags first and raw calldata', () => {
+  const CALLDATA = '0x11fb3745262d19b560aef3cd7f0f9a85f3437d1bd1431c671bf388ce14ec85079'
+
+  it('reads a command that puts --trace and --rpc-url before the address and sends calldata as it is', () => {
+    const input = expectOk(`cast call --trace --rpc-url https://rpc.example.org ${TO} ${CALLDATA} --from ${FROM}`)
+    expect(input).toMatchObject({ source: 'cast', to: TO, from: FROM, data: CALLDATA, trace: true, rpcUrl: 'https://rpc.example.org', write: false })
+    expect(input.signature).toBeUndefined()
+  })
+
+  it('reads --block and --gas-limit', () => {
+    expect(expectOk(`cast call ${TO} ${CALLDATA} --block 19000000 --gas-limit 90000`)).toMatchObject({ blockNumber: 19000000n, gas: 90000n })
+  })
+
+  it('leaves the block out for latest', () => {
+    expect(expectOk(`cast call ${TO} ${CALLDATA} --block latest`).blockNumber).toBeUndefined()
+  })
+
+  it('rejects calldata that is followed by arguments', () => {
+    expect(parseSimulationInput(`cast call ${TO} ${CALLDATA} 1`)).toEqual({ ok: false, error: 'Calldata takes no arguments: put the encoded arguments in the calldata.' })
   })
 })
 
@@ -149,5 +171,143 @@ describe('simulateInput', () => {
     const c = client()
     await simulateInput(c, input, undefined)
     expect(c.call).toHaveBeenCalledWith(expect.objectContaining({ account: undefined }))
+  })
+})
+
+describe('form input', () => {
+  const form = { from: '', to: TO, value: '', unit: 'wei' as const, gas: '', block: '', data: '' }
+
+  it('reads a call to an address with the value in the chosen unit', () => {
+    const input = parseFormInput({ ...form, from: FROM, value: '1.5', unit: 'ether', gas: '90000', block: '19000000', data: '0x1234' })
+    if (!input.ok) throw new Error(input.error)
+    expect(input.input).toEqual({ source: 'form', from: FROM, to: TO, data: '0x1234', value: 1500000000000000000n, gas: 90000n, blockNumber: 19000000n })
+  })
+
+  it('treats empty fields as left out and latest as the latest block', () => {
+    expect(parseFormInput({ ...form, block: 'latest', value: '5', unit: 'gwei' })).toEqual({
+      ok: true,
+      input: { source: 'form', from: undefined, to: TO, data: '0x', value: 5000000000n, gas: undefined, blockNumber: undefined },
+    })
+  })
+
+  it('needs a To address', () => {
+    expect(parseFormInput({ ...form, to: '' })).toEqual({ ok: false, error: 'Enter the To address: a contract deployment is not simulated here.' })
+  })
+
+  it('rejects a value with more decimals than the unit allows', () => {
+    expect(parseFormInput({ ...form, value: '0.5', unit: 'wei' })).toEqual({ ok: false, error: 'Value has more decimals than wei allows.' })
+  })
+
+  it('rejects a block that is neither a number nor latest', () => {
+    expect(parseFormInput({ ...form, block: 'safe' }).ok).toBe(false)
+  })
+})
+
+describe('every form of a cast command', () => {
+  const sig = (text: string) => parseSimulationInput(text)
+
+  it('reads --flag=value as well as --flag value', () => {
+    const input = expectOk(`cast call --from=${FROM} ${TO} 0x1234`)
+    expect(input).toMatchObject({ from: FROM, data: '0x1234' })
+  })
+
+  it('reads the short aliases -f, -r, -B, -l and -t', () => {
+    const input = expectOk(`cast call -t -f ${FROM} -r https://rpc.example.org -B 19000000 -l 90000 ${TO} 0x1234`)
+    expect(input).toMatchObject({ from: FROM, rpcUrl: 'https://rpc.example.org', blockNumber: 19000000n, gas: 90000n, trace: true })
+  })
+
+  it('reads values with a unit, a plain wei amount and a hex amount', () => {
+    expect(expectOk(`cast call ${TO} 0x12 --value 1.5ether`).value).toBe(1500000000000000000n)
+    expect(expectOk(`cast call ${TO} 0x12 --value 2gwei`).value).toBe(2000000000n)
+    expect(expectOk(`cast call ${TO} 0x12 --value 1000`).value).toBe(1000n)
+    expect(expectOk(`cast call ${TO} 0x12 --value 0x10`).value).toBe(16n)
+  })
+
+  it('rejects a value with more decimals than its unit', () => {
+    expect(sig(`cast call ${TO} 0x12 --value 0.5wei`)).toEqual({ ok: false, error: '--value has more decimals than wei allows.' })
+  })
+
+  it('reads block earliest as block 0, and refuses a block tag it cannot run', () => {
+    expect(expectOk(`cast call ${TO} 0x12 --block earliest`).blockNumber).toBe(0n)
+    expect(sig(`cast call ${TO} 0x12 --block pending`).ok).toBe(false)
+  })
+
+  it('reads a signature that also names its return types', () => {
+    const input = expectOk(`cast call ${TO} "balanceOf(address)(uint256)" ${FROM}`)
+    const balanceOf = parseAbiItem('function balanceOf(address owner)') as AbiFunction
+    expect(input.data).toBe(encodeFunctionData({ abi: [balanceOf], functionName: 'balanceOf', args: [FROM] }))
+    expect(input.signature).toBe('balanceOf(address)')
+  })
+
+  it('sends an empty signature as empty calldata', () => {
+    expect(expectOk(`cast call ${TO} ""`)).toMatchObject({ to: TO, data: '0x' })
+  })
+
+  it('reads a negative argument after the -- separator', () => {
+    const input = expectOk(`cast call ${TO} "f(int256)" -- -1`)
+    const f = parseSignature('f(int256)')
+    expect(input.data).toBe(encodeFunctionData({ abi: [f], functionName: 'f', args: [-1n] }))
+  })
+
+  it('reads cast call --create with bytecode and no to', () => {
+    const input = expectOk('cast call --create 0x6080604052')
+    expect(input).toMatchObject({ to: undefined, data: '0x6080604052' })
+  })
+
+  it('refuses constructor arguments with --create', () => {
+    expect(sig('cast call --create 0x6080 "f(uint256)" 1').ok).toBe(false)
+  })
+
+  it('reads and drops signer flags, so the key never reaches the input', () => {
+    const key = '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d'
+    const input = expectOk(`cast send --private-key ${key} ${TO} "f()" --interactive`)
+    expect(input).toMatchObject({ write: true, to: TO })
+    expect(JSON.stringify(input)).not.toContain(key)
+  })
+
+  it('refuses an RPC that is not an http URL', () => {
+    expect(sig(`cast call --rpc-url mainnet ${TO} 0x12`)).toEqual({ ok: false, error: '--rpc-url must be an http or https URL. Environment variables and aliases are not read.' })
+    expect(sig(`cast call --rpc-url $ETH_RPC_URL ${TO} 0x12`).ok).toBe(false)
+  })
+})
+
+describe('the form filled from a parsed input', () => {
+  it('carries the parsed call into the form fields, so the form can be checked before it runs', () => {
+    const parsed = parseSimulationInput(`cast call --rpc-url https://rpc.example.com --from ${FROM} --value 1.5ether --block 19000000 ${TO} "balanceOf(address)(uint256)" ${FROM}`)
+    if (!parsed.ok) throw new Error(parsed.error)
+    const fields = formOf(parsed.input)
+    expect(fields).toMatchObject({ from: FROM, to: TO, value: '1500000000000000000', unit: 'wei', gas: '', block: '19000000', rpc: 'https://rpc.example.com' })
+    expect(parseFormInput(fields)).toMatchObject({ ok: true, input: { to: TO, data: parsed.input.data, rpcUrl: 'https://rpc.example.com', blockNumber: 19000000n } })
+  })
+
+  it('leaves the fields empty when the input names nothing', () => {
+    const parsed = parseSimulationInput(`cast call ${TO} 0x`)
+    if (!parsed.ok) throw new Error(parsed.error)
+    expect(formOf(parsed.input)).toMatchObject({ from: '', value: '', gas: '', block: '', rpc: '' })
+  })
+
+  it('refuses an RPC that is not an http or https URL', () => {
+    expect(parseFormInput({ from: '', to: TO, value: '', unit: 'wei', gas: '', block: '', data: '', rpc: 'mainnet' })).toEqual({ ok: false, error: 'RPC must be an http or https URL.' })
+  })
+})
+
+describe('reading several ABIs', () => {
+  it('reads one signature list, or one JSON ABI, as a single ABI', () => {
+    expect(parseAbiList('function balanceOf(address) returns (uint256)\nerror Nope()')).toMatchObject({ abis: [expect.any(Array)] })
+    expect(parseAbiList('[{"type":"error","name":"Nope","inputs":[]}]')).toMatchObject({ abis: [expect.any(Array)] })
+  })
+
+  it('reads ABIs separated by a blank line as separate ABIs', () => {
+    const result = parseAbiList('error Nope()\n\n[{"type":"error","name":"Other","inputs":[]}]')
+    expect(result.error).toBeUndefined()
+    expect(result.abis).toHaveLength(2)
+  })
+
+  it('names the part that does not parse', () => {
+    expect(parseAbiList('error Nope()\n\nnot an abi (((').error).toMatch(/^Not a JSON ABI/)
+  })
+
+  it('reads an empty box as no ABI', () => {
+    expect(parseAbiList('  ')).toEqual({ abis: [] })
   })
 })

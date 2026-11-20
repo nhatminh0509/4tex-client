@@ -1,6 +1,6 @@
 import { concatHex, encodeAbiParameters, toHex, zeroAddress, type Address, type Hex } from 'viem'
 import type { PoolKey } from './pool-key'
-import { COMMANDS, sweepEth, toRouterPlan, type RouterPlan } from '../router/commands'
+import { COMMANDS, sweepEth, toRouterPlan, type RouterPlan, type RouterStep } from '../router/commands'
 
 export { COMMANDS }
 
@@ -8,9 +8,17 @@ export { COMMANDS }
 export const ACTIONS = {
   SWAP_EXACT_IN_SINGLE: 0x06,
   SWAP_EXACT_OUT_SINGLE: 0x08,
+  SETTLE: 0x0b,
   SETTLE_ALL: 0x0c,
+  TAKE: 0x0e,
   TAKE_ALL: 0x0f,
 } as const
+
+// v4-periphery ActionConstants, shared with the Universal Router's Constants: an amount of OPEN_DELTA means
+// "the whole open delta" (full credit for a swap input or TAKE, full debt for SETTLE); CONTRACT_BALANCE
+// means "everything this router holds" of that currency.
+export const OPEN_DELTA = 0n
+export const CONTRACT_BALANCE = 1n << 255n
 
 export const POOL_KEY_COMPONENTS = [
   { name: 'currency0', type: 'address' },
@@ -106,6 +114,59 @@ export function encodeV4Swap(req: SwapRequest): EncodedSwap {
     [{ command: COMMANDS.V4_SWAP, input: v4Input }, ...(nativeIn ? [sweepEth(req.recipient)] : [])],
     nativeIn ? maxIn : 0n,
   )
+}
+
+const SETTLE_PARAMS = [{ type: 'address' }, { type: 'uint256' }, { type: 'bool' }] as const
+const TAKE_PARAMS = [{ type: 'address' }, { type: 'address' }, { type: 'uint256' }] as const
+
+export type V4HopRequest = {
+  poolKey: PoolKey
+  zeroForOne: boolean
+  mode: SwapMode
+  /** exactIn: the amount to settle (CONTRACT_BALANCE for what the router holds); exactOut: amount out. */
+  amount: bigint
+  /** exactIn: minimum out; exactOut: maximum in. */
+  limit: bigint
+  hookData: Hex
+  /** True: the input is pulled from the user through Permit2; false: paid from the router's balance. */
+  payerIsUser: boolean
+  /** Where the output goes; MSG_SENDER or ADDRESS_THIS. */
+  recipient: Address
+}
+
+/**
+ * One v4 hop of a multi-pool route as its own V4_SWAP command, so it can sit between v2/v3 steps:
+ * exactIn settles the input first and swaps the whole credit (OPEN_DELTA); exactOut swaps first and settles
+ * the whole debt. Either way TAKE sends the whole output to `recipient`. Native input is always paid from the
+ * router's ETH balance, whatever `payerIsUser` says.
+ */
+export function v4HopStep(req: V4HopRequest): RouterStep {
+  const { currencyIn, currencyOut } = swapCurrencies(req.poolKey, req.zeroForOne)
+  const exactIn = req.mode === 'exactIn'
+  const settle = (amount: bigint) => encodeAbiParameters(SETTLE_PARAMS, [currencyIn, amount, req.payerIsUser])
+  const take = encodeAbiParameters(TAKE_PARAMS, [currencyOut, req.recipient, OPEN_DELTA])
+  const actions = exactIn
+    ? [ACTIONS.SETTLE, ACTIONS.SWAP_EXACT_IN_SINGLE, ACTIONS.TAKE]
+    : [ACTIONS.SWAP_EXACT_OUT_SINGLE, ACTIONS.SETTLE, ACTIONS.TAKE]
+  const params = exactIn
+    ? [
+      settle(req.amount),
+      encodeAbiParameters(EXACT_IN_SINGLE, [{
+        poolKey: req.poolKey, zeroForOne: req.zeroForOne, amountIn: OPEN_DELTA, amountOutMinimum: req.limit, hookData: req.hookData,
+      }]),
+      take,
+    ]
+    : [
+      encodeAbiParameters(EXACT_OUT_SINGLE, [{
+        poolKey: req.poolKey, zeroForOne: req.zeroForOne, amountOut: req.amount, amountInMaximum: req.limit, hookData: req.hookData,
+      }]),
+      settle(OPEN_DELTA),
+      take,
+    ]
+  return {
+    command: COMMANDS.V4_SWAP,
+    input: encodeAbiParameters([{ type: 'bytes' }, { type: 'bytes[]' }], [concatHex(actions.map((a) => toHex(a, { size: 1 }))), params]),
+  }
 }
 
 /** Applies slippage in basis points: lowers the minimum out (exactIn) or raises the maximum in (exactOut). */

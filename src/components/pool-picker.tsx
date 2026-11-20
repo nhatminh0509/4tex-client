@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePublicClient } from 'wagmi'
-import { zeroAddress, type Address } from 'viem'
+import { zeroAddress, type Address, type PublicClient } from 'viem'
 import { getV4Chain } from '../v4/chains'
 import { normalizePoolKey, poolIdOf, validatePoolKey, type PoolKey } from '../v4/pool-key'
 import { fetchTokenInfo } from '../v4/tokens'
@@ -12,10 +12,32 @@ import { Icon } from './ui'
 /** The pool the swap card works on; any Uniswap version. */
 export type SelectedPool = PoolRef
 
+/** A v4 pool from a known PoolKey (no lookup). */
+export async function poolFromKey(client: PublicClient, chainId: number, key: PoolKey, source: string): Promise<PoolRef> {
+  const v4 = getV4Chain(chainId)
+  const [token0, token1] = await Promise.all([fetchTokenInfo(client, v4.chain, key.currency0), fetchTokenInfo(client, v4.chain, key.currency1)])
+  return { version: 'v4', chainId, id: poolIdOf(key), key, token0, token1, source }
+}
+
+/**
+ * Reopens a pool from its PoolId or address, as kept in a URL. A v4 pool remembered with its PoolKey among the
+ * recent pools needs no lookup (and may have no PositionManager position to look it up by).
+ */
+export async function loadPoolById(client: PublicClient, chainId: number, id: string): Promise<PoolRef> {
+  const known = loadRecentPools(chainId).find((p) => p.key && poolIdOf(normalizePoolKey(p.key)).toLowerCase() === id.trim().toLowerCase())
+  return known?.key ? poolFromKey(client, chainId, normalizePoolKey(known.key), 'recent') : detectPool(client, getV4Chain(chainId), id)
+}
+
+/** Remembers a pool among the recent pools, as the picker does when one is loaded. */
+export function rememberPool(chainId: number, ref: PoolRef): RecentPool[] {
+  const label = `${ref.token0.symbol}/${ref.token1.symbol} ${ref.version} ${poolFeeLabel(ref)}`
+  return saveRecentPool(chainId, ref.version === 'v4' ? { label, version: 'v4', key: ref.key } : { label, version: ref.version, id: ref.id })
+}
+
 type KeyForm = { currency0: string; currency1: string; fee: string; tickSpacing: string; hooks: string }
 const emptyForm: KeyForm = { currency0: zeroAddress, currency1: '', fee: '3000', tickSpacing: '60', hooks: zeroAddress }
 
-export function PoolPicker({ chainId, onSelect, onClose, initialId }: { chainId: number; onSelect: (pool: SelectedPool) => void; onClose?: () => void; initialId?: string }) {
+export function PoolPicker({ chainId, onSelect, onClose }: { chainId: number; onSelect: (pool: SelectedPool) => void; onClose?: () => void }) {
   const tr = useT()
   const client = usePublicClient({ chainId })
   const [mode, setMode] = useState<'id' | 'key'>('id')
@@ -32,17 +54,14 @@ export function PoolPicker({ chainId, onSelect, onClose, initialId }: { chainId:
     requestId.current++
     setBusy(false)
   }
+  // Only a real chain change cancels: StrictMode re-runs effects on mount, which must not cancel anything.
+  const lastChainId = useRef(chainId)
   useEffect(() => {
+    if (lastChainId.current === chainId) return
+    lastChainId.current = chainId
     cancelLookup()
     setRecent(loadRecentPools(chainId))
   }, [chainId])
-  // A pool named in the URL is looked up once, when the client is ready.
-  const autoLoaded = useRef(false)
-  useEffect(() => {
-    if (!initialId || !client || autoLoaded.current) return
-    autoLoaded.current = true
-    load({ label: initialId, id: initialId })
-  }, [initialId, client]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const formKey = (): PoolKey => ({
     currency0: form.currency0.trim() as Address,
@@ -53,12 +72,9 @@ export function PoolPicker({ chainId, onSelect, onClose, initialId }: { chainId:
   })
   const keyErrors = mode === 'key' ? validatePoolKey(formKey()) : []
 
-  /** A v4 pool from a known PoolKey (no lookup). */
-  async function fromKey(key: PoolKey, source: string): Promise<PoolRef> {
+  const fromKey = (key: PoolKey, source: string) => {
     if (!client) throw new Error(tr('No RPC client for this chain'))
-    const v4 = getV4Chain(chainId)
-    const [token0, token1] = await Promise.all([fetchTokenInfo(client, v4.chain, key.currency0), fetchTokenInfo(client, v4.chain, key.currency1)])
-    return { version: 'v4', chainId, id: poolIdOf(key), key, token0, token1, source }
+    return poolFromKey(client, chainId, key, source)
   }
 
   async function load(target?: RecentPool) {
@@ -76,10 +92,7 @@ export function PoolPicker({ chainId, onSelect, onClose, initialId }: { chainId:
         ref = await fromKey(normalizePoolKey(formKey()), 'pool key')
       } else ref = await detectPool(client, v4, poolIdInput)
       if (id !== requestId.current) return
-      const label = `${ref.token0.symbol}/${ref.token1.symbol} ${ref.version} ${poolFeeLabel(ref)}`
-      setRecent(saveRecentPool(chainId, ref.version === 'v4'
-        ? { label, version: 'v4', key: ref.key }
-        : { label, version: ref.version, id: ref.id }))
+      setRecent(rememberPool(chainId, ref))
       onSelect(ref)
     } catch (e) {
       // A cancelled lookup has already been reset by cancelLookup; it is not an error.

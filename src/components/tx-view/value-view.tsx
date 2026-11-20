@@ -81,6 +81,9 @@ export function AddressText({ address, explorer, short = false, compact = false,
             {chainId !== undefined && (
               <a className="btn btn-outline" href={addressHref(address, chainId)} onClick={() => menu.setOpen(false)}>{tr('View address page')}</a>
             )}
+            {explorer && (
+              <a className="btn btn-outline" href={`${explorer}/address/${shown}`} target="_blank" rel="noreferrer" onClick={() => menu.setOpen(false)}>{tr('View on explorer')}</a>
+            )}
             <button type="button" className="btn btn-outline" onClick={() => { menu.setOpen(false); openAddressEditor(address, pageOnly) }}>{tr('Label this address')}</button>
           </div>
         )}

@@ -42,6 +42,24 @@ export const etherscanApiKey: string = (import.meta.env?.VITE_ETHERSCAN_API_KEY 
  * GET a JSON body. 404 gives undefined (the explorer does not know the contract: a definite answer); any
  * other failure (network, timeout, 429, 5xx) throws, so callers can tell a miss from a transient error.
  */
+// Blockscout's Pro API takes a free key per account; it is read from the build env, so it is visible in the bundle.
+export const blockscoutApiKey: string = (import.meta.env?.VITE_BLOCKSCOUT_API_KEY as string | undefined)?.trim() ?? ''
+
+/**
+ * A GET on a chain's Blockscout v2 API, `path` like `/addresses/<address>`, with its query string if any. With a key
+ * the Pro API of the chain is asked first; the public instance answers when there is no key, when the Pro call fails,
+ * or when it has no answer.
+ */
+export async function blockscoutJson(chainId: number, path: string, signal?: AbortSignal): Promise<unknown> {
+  if (blockscoutApiKey) {
+    const sep = path.includes('?') ? '&' : '?'
+    const pro = await fetchJson(`https://api.blockscout.com/${chainId}/api/v2${path}${sep}apikey=${encodeURIComponent(blockscoutApiKey)}`, signal)
+      .catch((e) => { if (signal?.aborted) throw e; return undefined })
+    if (pro !== undefined) return pro
+  }
+  return fetchJson(`https://${BLOCKSCOUT_HOSTS[chainId]}/api/v2${path}`, signal)
+}
+
 export async function fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
   const timeout = AbortSignal.timeout(TIMEOUT_MS)
   const res = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
@@ -78,7 +96,7 @@ export const fromSourcify: ScanFetcher = async (chainId, address, signal) => {
 export const fromBlockscout: ScanFetcher = async (chainId, address, signal) => {
   const host = BLOCKSCOUT_HOSTS[chainId]
   if (!host) return undefined
-  const body = await fetchJson(`https://${host}/api/v2/smart-contracts/${address}`, signal) as {
+  const body = await blockscoutJson(chainId, `/smart-contracts/${address}`, signal) as {
     abi?: unknown
     name?: unknown
     implementations?: { address?: unknown; address_hash?: unknown; name?: unknown }[]

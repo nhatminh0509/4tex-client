@@ -5,7 +5,7 @@ Small web utilities for testing Uniswap, in one app. The header shows the projec
 | Tool | Menu | What it does |
 |---|---|---|
 | Home | Logo (`#/`) | Every tool, plus the tools you opened recently and most often (counted in this browser only). |
-| Swap | `Swap` (`#/swap`) | Paste one exact pool and swap into it (below). |
+| Swap | `Swap` (`#/swap?pool=<id>`, `#/swap?pools=<id>,<id>`) | Paste one exact pool and swap into it, or add pools to swap through up to four of them in one transaction (below). |
 | Explorer | `Explorer` (`#/tx/<hash>`, `#/address/<address>`) | One search box for a transaction hash or an address. A transaction reads like a block explorer, with ABIs you choose (see "Transaction view"); an address shows what it is and, for a contract, its functions to read, write and simulate (see "Address view"). |
 | Wallet Connect Bridge | `Bridge` (`#/bridge`) | Act as a WalletConnect wallet for another dapp: paste its `wc:` link, approve the session, and every request is forwarded to the wallet connected here, which asks you to approve it. Or impersonate any address on the network selected in the header, like impersonator.xyz: the dapp sees that address, its transactions are simulated with `eth_call` (outcome, gas and decoded revert shown on the page) and never sent, and signature requests are shown and refused. Holds no key. Needs `VITE_WALLETKIT_PROJECT_ID`. |
 | ABI library | `ABIs` (`#/abis`) | The ABIs saved in this browser and the contracts that use them (see "ABI library"). |
@@ -18,6 +18,16 @@ Adding a tool takes three steps: a variant in the `Route` type and its parser in
 The Swap tool tests Uniswap pools: connect MetaMask or WalletConnect, paste one exact pool (a v4 PoolId or a v2/v3 pool address, or enter a v4 PoolKey), see its state, and swap into that pool through the Universal Router. v4 swaps can carry your own hookData. Results show the decoded `Swap` event, your balance changes, and decoded reverts (including errors raised inside a hook).
 
 It routes nothing: the swap always goes to the pool you selected.
+
+### Several pools
+
+"Add a pool" turns the same page into a swap through a chain of pools you choose, still without routing: up to 4 pools, each shown with its own state and details, and the next pools must each trade the previous pool's output (when the first pool could start from either token, you pick which). The swap card keeps everything the one-pool card shows: settings with hookData and a hook ABI per v4 pool, the rate and details, a minimum received typed by hand when a quote fails (exact input only), decoded reverts and the result. The arrow between the panels reverses the route. Old `#/multihop` links open here. v2, v3 and v4 pools mix freely, and a v4 pool in native ETH can follow or precede a pool in WETH: the router unwraps or wraps in between. Exact input and exact output both work, and you can pay or receive native currency when the route starts or ends in the wrapped native token. Only the first token needs an approval. The URL keeps the pools in order (`pools=`), so a route can be reopened or shared.
+
+One `execute` call carries one command per pool ([src/pools/route.ts](src/pools/route.ts)); every pool but the last sends its output to the router:
+
+- **Exact input**: the first pool spends your amount; each next pool spends everything the router holds of its input (`CONTRACT_BALANCE`); only the last pool checks the minimum received.
+- **Exact output**: quoted backward from the last pool. Each intermediate amount is raised by your slippage before the pool that produces it is quoted, so a pool can need a little more than quoted without reverting. Each pool buys exactly its amount, and the router `SWEEP`s what is left of every intermediate token back to you.
+- **v4 pools** run as their own `V4_SWAP` with `SETTLE`, `SWAP_EXACT_IN_SINGLE`/`SWAP_EXACT_OUT_SINGLE` and `TAKE` (whole open delta), so they can sit between v2/v3 steps.
 
 ## Setup
 
@@ -43,7 +53,7 @@ npm run dev            # http://localhost:5173
 | `npm run build` | Typecheck and production build to `dist/` |
 | `npm run typecheck` | TypeScript only |
 | `npm test` | Unit tests (v2/v3/v4 encoding, v2 quote math, PoolId, pool input detection, hook flags, revert decoding, chain table, icon URLs, ABI store and resolution order, proxy slots, signature lookup, router command decoding, call/event/trace decoding, hash routes) |
-| `npm run test:fork` | Starts anvil on a Base fork (port 8546), deploys a test hook and two v4 pools, and runs end-to-end swaps through the real Universal Router: six on v4, plus v2/v3 detection and swaps against Base's real WETH/USDC v2 pair and v3 0.05% pool, plus decoding and call-tracing of a hooked swap and a mined hook revert. Needs Foundry and `FORK_RPC_URL`. Stops anvil on exit. |
+| `npm run test:fork` | Starts anvil on a Base fork (port 8546), deploys a test hook and two v4 pools, and runs end-to-end swaps through the real Universal Router: six on v4, plus v2/v3 detection and swaps against Base's real WETH/USDC v2 pair and v3 0.05% pool, plus decoding and call-tracing of a hooked swap and a mined hook revert, plus multi-pool routes (v3 → v4 and v4 → v3 → v2, exact input and output, native currency at both ends) that must leave the router empty. `npm run test:fork -- multihop` runs one file. Needs Foundry and `FORK_RPC_URL`. Stops anvil on exit. |
 
 ## How it works
 

@@ -22,7 +22,8 @@ export type TxOutcome =
     /** What the user paid and received (native currency when the router wrapped or unwrapped). */
     tokenIn: TokenInfo
     tokenOut: TokenInfo
-    swaps: PoolSwapEvent[]
+    /** The Swap events of the pools swapped through, in route order. */
+    swaps: { pool: SelectedPool; event: PoolSwapEvent }[]
     deltaIn?: bigint
     deltaOut?: bigint
     frames: RevertFrame[]
@@ -31,7 +32,7 @@ export type TxOutcome =
 
 const signed = (v: bigint, decimals: number) => `${v > 0n ? '+' : ''}${formatUnits(v, decimals)}`
 
-export function TxResult({ outcome, pool, chainId, explorer }: { outcome: TxOutcome; pool: SelectedPool; chainId: number; explorer?: string }) {
+export function TxResult({ outcome, chainId, explorer }: { outcome: TxOutcome; chainId: number; explorer?: string }) {
   const tr = useT()
   if (outcome.kind === 'send-failed') {
     return (
@@ -83,9 +84,12 @@ export function TxResult({ outcome, pool, chainId, explorer }: { outcome: TxOutc
           <div className="row-kv"><span>{tr('Block')}</span><span>{receipt.blockNumber.toString()}</span></div>
           <div className="row-kv"><span>{tr('Gas used')}</span><span>{tr('{gas} at {price} gwei', { gas: receipt.gasUsed.toLocaleString('en-US'), price: formatUnits(receipt.effectiveGasPrice, 9) })}</span></div>
         </div>
-        {swaps.map((s, i) => (
+        {swaps.map(({ pool, event: s }, i) => (
           <div key={i} className="metric">
-            <div className="metric-label">{tr("Swap event (amounts from the swapper's side: negative paid in, positive received)")}</div>
+            <div className="metric-label">
+              {new Set(swaps.map((x) => x.pool.id)).size > 1 && <strong>{`${pool.token0.symbol}/${pool.token1.symbol} ${pool.version} · `}</strong>}
+              {tr("Swap event (amounts from the swapper's side: negative paid in, positive received)")}
+            </div>
             <div className="rows" style={{ marginTop: 'var(--space-2)' }}>
               <div className="row-kv"><span>amount0</span><span>{signed(s.amount0, pool.token0.decimals)} {pool.token0.symbol}</span></div>
               <div className="row-kv"><span>amount1</span><span>{signed(s.amount1, pool.token1.decimals)} {pool.token1.symbol}</span></div>

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explorer home mockup</title>
+<style>
+  /* Tokens copied from src/styles.css so the mockup matches the app. */
+  :root {
+    --hue: 268;
+    --gray-0: oklch(99.5% 0.002 var(--hue)); --gray-50: oklch(98% 0.005 var(--hue)); --gray-100: oklch(96% 0.007 var(--hue));
+    --gray-200: oklch(92.5% 0.009 var(--hue)); --gray-300: oklch(86% 0.012 var(--hue)); --gray-600: oklch(46% 0.016 var(--hue));
+    --gray-500: oklch(56% 0.016 var(--hue)); --gray-900: oklch(20% 0.012 var(--hue));
+    --bg: var(--gray-50); --surface: var(--gray-0); --surface-sunken: var(--gray-100); --border: var(--gray-200);
+    --text: var(--gray-900); --text-muted: var(--gray-600); --text-subtle: var(--gray-500);
+    --accent: oklch(55% 0.2 var(--hue)); --accent-soft: oklch(95% 0.035 var(--hue)); --accent-text: oklch(45% 0.2 var(--hue));
+    --success: oklch(52% 0.13 150); --success-soft: oklch(96% 0.03 150);
+    --danger: oklch(53% 0.19 25); --danger-soft: oklch(96% 0.025 25);
+    --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --radius-md: 12px; --radius-xl: 24px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --gray-0: oklch(21% 0.012 var(--hue)); --gray-50: oklch(16% 0.01 var(--hue)); --gray-100: oklch(25% 0.014 var(--hue));
+      --gray-200: oklch(30% 0.016 var(--hue)); --gray-300: oklch(38% 0.018 var(--hue)); --gray-600: oklch(75% 0.012 var(--hue));
+      --gray-500: oklch(66% 0.014 var(--hue)); --gray-900: oklch(96% 0.004 var(--hue));
+      --accent: oklch(65% 0.18 var(--hue)); --accent-soft: oklch(30% 0.07 var(--hue)); --accent-text: oklch(80% 0.12 var(--hue));
+      --success: oklch(75% 0.14 150); --success-soft: oklch(28% 0.05 150);
+      --danger: oklch(72% 0.16 25); --danger-soft: oklch(28% 0.06 25);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font-sans); }
+  .page { max-width: 1120px; margin: 0 auto; padding: var(--space-6) var(--space-4) 48px; display: flex; flex-direction: column; gap: var(--space-5); }
+  .mono { font-family: var(--font-mono); font-size: 12px; }
+  .muted { color: var(--text-muted); }
+  .subtle { color: var(--text-subtle); font-size: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--space-4); }
+  .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
+  .card-title { margin: 0; font-size: 16px; font-weight: 600; }
+  .tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; background: var(--surface-sunken); font-size: 12px; }
+  .tag-accent { background: var(--accent-soft); color: var(--accent-text); }
+  .tag-success { background: var(--success-soft); color: var(--success); }
+  .tag-danger { background: var(--danger-soft); color: var(--danger); }
+  .search { display: flex; gap: var(--space-2); }
+  .input { flex: 1; min-width: 0; height: 44px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); padding: 0 var(--space-3); color: var(--text); font: inherit; }
+  .btn { height: 44px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: var(--accent); color: var(--gray-0); font: inherit; font-weight: 600; cursor: pointer; }
+  .title { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
+  .title h1 { margin: 0; font-size: 24px; font-weight: 600; }
+
+  /* Stats strip: four figures, two per row on a phone. */
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); }
+  .stat-label { color: var(--text-muted); font-size: 12px; }
+  .stat-value { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+
+  .note { color: var(--text-subtle); font-size: 12px; }
+
+  @media (max-width: 768px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 420px) {
+    .page { padding: var(--space-4) var(--space-4) 32px; }
+    .search { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <!-- Search stays on top, as it does today. -->
+  <form class="search" role="search" onsubmit="return false">
+    <input class="input mono" placeholder="Tìm theo địa chỉ hoặc hash giao dịch trên Base" aria-label="Địa chỉ hoặc hash giao dịch">
+    <button class="btn" type="submit">Xem</button>
+  </form>
+
+  <div class="title">
+    <h1>Explorer</h1>
+    <span class="tag">Base</span>
+    <span class="subtle">Dữ liệu minh hoạ</span>
+  </div>
+
+  <!-- Network figures: each one is read from the RPC, and a figure that cannot be read is left out. -->
+  <section class="stats" aria-label="Chỉ số mạng">
+    <div class="stat"><div class="stat-label">Block mới nhất</div><div class="stat-value">58,885,049</div></div>
+    <div class="stat"><div class="stat-label">Gas price</div><div class="stat-value">0.012 gwei</div></div>
+    <div class="stat"><div class="stat-label">Thời gian block TB</div><div class="stat-value">2.0 s</div></div>
+    <div class="stat"><div class="stat-label">Base fee</div><div class="stat-value">0.011 gwei</div></div>
+  </section>
+
+  <p class="note">Chỉ dùng RPC công khai của chain. Mỗi lần làm mới gọi tối đa 3 request (block mới nhất, gas price, và block trước để tính thời gian block), làm mới mỗi 15 giây. Chỉ số nào không đọc được thì ẩn.</p>
+</main>
+</body>
+</html>

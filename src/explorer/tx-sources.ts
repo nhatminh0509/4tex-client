@@ -2,7 +2,7 @@ import {
   formatBlock, formatTransaction, formatTransactionReceipt, getAddress, hexToBigInt, isHex,
   type Address, type Block, type Hex, type Log, type Transaction, type TransactionReceipt,
 } from 'viem'
-import { BLOCKSCOUT_HOSTS, etherscanApiKey, fetchJson } from './abi-sources'
+import { BLOCKSCOUT_HOSTS, etherscanApiKey, fetchJson, blockscoutJson } from './abi-sources'
 import type { CallFrame } from './trace'
 import type { TokenMeta } from './transfers'
 
@@ -48,7 +48,7 @@ type BsBlock = { height: number; hash: Hex; timestamp: string; base_fee_per_gas:
 
 function blockscoutSource(): ExplorerSource {
   const api = (chainId: number, path: string, signal?: AbortSignal) =>
-    fetchJson(`https://${BLOCKSCOUT_HOSTS[chainId]}/api/v2${path}`, signal)
+    blockscoutJson(chainId, path, signal)
 
   // Every page of a list endpoint. Stops with an error rather than returning part of a list.
   async function allItems<T>(chainId: number, path: string, signal?: AbortSignal): Promise<T[] | undefined> {

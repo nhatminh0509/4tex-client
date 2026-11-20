@@ -1,5 +1,5 @@
 import { getAddress, isAddress, parseAbi, zeroAddress, type Address, type Hex } from 'viem'
-import { BLOCKSCOUT_HOSTS, cleanName, fetchJson } from './abi-sources'
+import { BLOCKSCOUT_HOSTS, cleanName, fetchJson, blockscoutJson } from './abi-sources'
 
 // One NFT as a block explorer shows it: what standard it follows, who owns it, its metadata (name, description,
 // image, traits) and where that metadata is kept, who created the contract, and the token's transfers (from an explorer's index: event logs are never scanned over
@@ -143,7 +143,7 @@ const hashOf = (v: unknown) => (v && typeof v === 'object' && typeof (v as { has
 export async function blockscoutNftActivity(chainId: number, contract: Address, id: bigint, signal?: AbortSignal): Promise<NftActivity[] | undefined> {
   const host = BLOCKSCOUT_HOSTS[chainId]
   if (!host) return undefined
-  const body = await fetchJson(`https://${host}/api/v2/tokens/${contract}/instances/${id}/transfers`, signal) as { items?: unknown[] } | undefined
+  const body = await blockscoutJson(chainId, `/tokens/${contract}/instances/${id}/transfers`, signal) as { items?: unknown[] } | undefined
   if (!body) return []
   return (body.items ?? []).flatMap((raw) => {
     const t = raw as Record<string, unknown>

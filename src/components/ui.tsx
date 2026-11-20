@@ -10,6 +10,7 @@ const svg = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke:
 
 export const Icon = {
   chevronDown: () => <svg {...svg}><path d="m6 9 6 6 6-6" /></svg>,
+  chevronUp: () => <svg {...svg}><path d="m6 15 6-6 6 6" /></svg>,
   arrowDown: () => <svg {...svg}><path d="M12 5v14M19 12l-7 7-7-7" /></svg>,
   settings: () => <svg {...svg}><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>,
   refresh: () => <svg {...svg}><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" /></svg>,

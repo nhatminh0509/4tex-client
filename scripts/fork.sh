@@ -69,4 +69,4 @@ if [[ "$ready" != true ]]; then
   exit 1
 fi
 
-FORK_ANVIL_URL="http://127.0.0.1:$PORT" npx vitest run --config vitest.fork.config.ts
+FORK_ANVIL_URL="http://127.0.0.1:$PORT" npx vitest run --config vitest.fork.config.ts "$@"

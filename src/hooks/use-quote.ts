@@ -8,7 +8,7 @@ import type { SwapMode } from '../v4/router'
 import type { PoolRef } from '../pools/pool-ref'
 import { quotePool } from '../pools/swap'
 
-function useDebounced<T>(value: T, ms: number): T {
+export function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value)
   useEffect(() => {
     const t = setTimeout(() => setV(value), ms)

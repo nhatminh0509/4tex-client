@@ -1,5 +1,5 @@
 import { getAddress, isAddress, isHex, type Address, type Hex } from 'viem'
-import { BLOCKSCOUT_HOSTS, fetchJson } from './abi-sources'
+import { BLOCKSCOUT_HOSTS, fetchJson, blockscoutJson } from './abi-sources'
 
 // Who deployed a contract, and in which transaction. Read from public indexes only (Sourcify for verified
 // contracts, Blockscout for the rest): finding it on chain would mean scanning history.
@@ -25,7 +25,7 @@ export async function sourcifyCreator(chainId: number, contract: Address, signal
 export async function blockscoutCreator(chainId: number, contract: Address, signal?: AbortSignal): Promise<ContractCreator | undefined> {
   const host = BLOCKSCOUT_HOSTS[chainId]
   if (!host) return undefined
-  const body = await fetchJson(`https://${host}/api/v2/addresses/${contract}`, signal) as Record<string, unknown> | undefined
+  const body = await blockscoutJson(chainId, `/addresses/${contract}`, signal) as Record<string, unknown> | undefined
   const creator = text(body?.creator_address_hash)
   if (!creator || !isAddress(creator)) return undefined
   return { creator: getAddress(creator), tx: txHash(body?.creation_transaction_hash) ?? txHash(body?.creation_tx_hash), source: 'Blockscout' }

@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useAccount, useConnect, useDisconnect, useSwitchChain } from 'wagmi'
 import { wcProjectId } from '../wagmi'
 import { lowerAddress } from '../lib/address-case'
+import { addressHref } from '../lib/hash-route'
 import { useT } from '../lib/i18n'
+import { getV4Chain } from '../v4/chains'
 import { CopyButton, Icon, Modal, shortHex, useDismissable } from './ui'
 import { SettingsMenu } from './settings-menu'
 import { ChainSelect } from './chain-select'
@@ -42,6 +44,7 @@ export function WalletControls({ chainId, onChainChange, onConnect }: { chainId:
   const { disconnect } = useDisconnect()
   const { switchChain, error: switchError, isPending: switching } = useSwitchChain()
   const menu = useDismissable<HTMLDivElement>()
+  const explorer = getV4Chain(chainId).chain.blockExplorers?.default.url
 
   const selectChain = (id: number) => {
     onChainChange(id)
@@ -69,6 +72,10 @@ export function WalletControls({ chainId, onChainChange, onConnect }: { chainId:
                   <button className="btn btn-soft" onClick={() => switchChain({ chainId })}>{tr('Switch wallet to this network')}</button>
                 )}
                 {switchError && <div className="field-error">{switchError.message.split('\n')[0]}</div>}
+                <a className="btn btn-outline" href={addressHref(address, chainId)} onClick={() => menu.setOpen(false)}>{tr('View address page')}</a>
+                {explorer && (
+                  <a className="btn btn-outline" href={`${explorer}/address/${lowerAddress(address)}`} target="_blank" rel="noreferrer" onClick={() => menu.setOpen(false)}>{tr('View on explorer')}</a>
+                )}
                 <button className="btn" onClick={() => { disconnect(); menu.setOpen(false) }}>{tr('Disconnect')}</button>
               </div>
             )}
