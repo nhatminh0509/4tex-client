@@ -45,7 +45,7 @@ export type Tool = {
 export const TOOLS: readonly Tool[] = [
   {
     view: 'swap', label: 'Swap', title: 'Swap on exact pools',
-    description: 'Swap into one exact Uniswap pool, or through a chain of up to four pools mixing v2, v3 and v4: paste each v4 PoolId or v2/v3 pool address, check its state, and swap through the Universal Router.',
+    description: 'Swap into one exact Uniswap pool, or through a chain of pools mixing v2, v3 and v4: paste each v4 PoolId or v2/v3 pool address, check its state, and swap through the Universal Router.',
     href: () => routeHref({ view: 'swap' }), roles: ['trader'],
   },
   {

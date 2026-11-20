@@ -4,7 +4,7 @@ import { usePublicClient } from 'wagmi'
 import { getV4Chain } from '../v4/chains'
 import type { PoolRef } from '../pools/pool-ref'
 import { isSwappable } from '../pools/swap'
-import { MAX_HOPS, RouteError, resolveRoute, type RouteHop } from '../pools/route'
+import { RouteError, resolveRoute, type RouteHop } from '../pools/route'
 import { navigate } from '../lib/hash-route'
 import { useT } from '../lib/i18n'
 import { loadPoolById, PoolPicker } from './pool-picker'
@@ -19,7 +19,7 @@ const sameIds = (pools: readonly PoolRef[], ids: readonly string[] | undefined) 
   pools.length === (ids?.length ?? 0) && pools.every((p, i) => p.id.toLowerCase() === ids![i].toLowerCase())
 
 /**
- * The swap tool: one exact pool, or a chain of up to MAX_HOPS pools swapped through in one transaction. With one
+ * The swap tool: one exact pool, or a chain of pools swapped through in one transaction. With one
  * pool it is the one-pool card; adding a pool turns it into a route. The pools are kept in the URL.
  */
 export function SwapPage({ chainId, initialPools, onConnect }: { chainId: number; initialPools?: readonly string[]; onConnect: () => void }) {
@@ -119,7 +119,7 @@ export function SwapPage({ chainId, initialPools, onConnect }: { chainId: number
       {!pools.length && (
         <div className="intro">
           <h1>{tr('Swap on exact pools')}</h1>
-          <p className="muted">{tr('Paste a v4 PoolId or a v2/v3 pool address. Every swap goes straight to that pool through the Universal Router; v4 swaps can carry your own hookData. Add more pools to swap through up to {max} of them, mixing v2, v3 and v4, in one transaction.', { max: MAX_HOPS })}</p>
+          <p className="muted">{tr('Paste a v4 PoolId or a v2/v3 pool address. Every swap goes straight to that pool through the Universal Router; v4 swaps can carry your own hookData. Add more pools to swap through all of them, mixing v2, v3 and v4, in one transaction.')}</p>
         </div>
       )}
 
@@ -155,9 +155,7 @@ export function SwapPage({ chainId, initialPools, onConnect }: { chainId: number
           })}
 
           <div className="cluster" style={{ justifyContent: 'space-between' }}>
-            {pools.length < MAX_HOPS
-              ? <button className="btn btn-outline btn-sm" onClick={() => setPicking(pools.length)}>{tr('Add a pool')}</button>
-              : <span className="subtle">{tr('A route has at most {max} pools', { max: MAX_HOPS })}</span>}
+            <button className="btn btn-outline btn-sm" onClick={() => setPicking(pools.length)}>{tr('Add a pool')}</button>
             {multi && options.length > 1 && (
               <div className="segmented" role="group" aria-label={tr('Start from')}>
                 {[pools[0].token0, pools[0].token1].map((t, i) => (

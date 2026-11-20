@@ -5,7 +5,7 @@ import { getV4Chain } from '../v4/chains'
 import { CONTRACT_BALANCE, OPEN_DELTA } from '../v4/router'
 import { decodeRouterCommands } from '../router/decode-commands'
 import type { PoolRef } from './pool-ref'
-import { MAX_HOPS, RouteError, RouteQuoteError, buildRoutePlan, quoteRoute, resolveRoute, type RouteHop, type RouteIntent } from './route'
+import { RouteError, RouteQuoteError, buildRoutePlan, quoteRoute, resolveRoute, type RouteHop, type RouteIntent } from './route'
 
 vi.mock('./swap', () => ({
   // A fake quoter: every hop doubles the input (exactIn) or needs half the output plus one (exactOut).
@@ -68,12 +68,11 @@ describe('resolveRoute', () => {
     ])
   })
 
-  it('accepts one pool and four pools, and refuses none or five', () => {
+  it('accepts one pool or many, and refuses none', () => {
     expect(resolveRoute([wethUsdc], v4, USDC)[0].zeroForOne).toBe(false)
-    const four = [wethUsdc, usdcDai, usdcDai, usdcDai]
-    expect(resolveRoute(four, v4, WETH)).toHaveLength(4)
+    const six = [wethUsdc, usdcDai, usdcDai, usdcDai, usdcDai, usdcDai]
+    expect(resolveRoute(six, v4, WETH)).toHaveLength(6)
     expect(() => resolveRoute([], v4, WETH)).toThrow(RouteError)
-    expect(() => resolveRoute([...four, usdcDai], v4, WETH)).toThrow(`at most ${MAX_HOPS}`)
   })
 
   it('names the hop that does not connect', () => {

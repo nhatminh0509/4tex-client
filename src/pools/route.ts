@@ -11,8 +11,6 @@ import type { PoolRef } from './pool-ref'
 // A multi-pool route: the user names each pool in order, and one Universal Router call swaps through all of
 // them. Hops pass tokens to each other through the router's own balance, so v2, v3 and v4 pools mix freely.
 
-export const MAX_HOPS = 4
-
 /** Native ETH (a v4 currency of address zero). */
 const ETH = zeroAddress
 
@@ -44,7 +42,6 @@ const bridgeable = (v4: V4Chain, a: Address, b: Address) =>
  */
 export function resolveRoute(refs: readonly PoolRef[], v4: V4Chain, startToken: Address): RouteHop[] {
   if (refs.length === 0) throw new RouteError(0, 'Add at least one pool.')
-  if (refs.length > MAX_HOPS) throw new RouteError(MAX_HOPS, `A route has at most ${MAX_HOPS} pools.`)
   const hops: RouteHop[] = []
   let current = startToken
   refs.forEach((ref, i) => {

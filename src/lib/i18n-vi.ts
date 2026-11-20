@@ -891,8 +891,8 @@ export const VI: Record<string, string> = {
   '--trace is not run here: the result and the revert reason are shown, without a call trace.': '--trace không được chạy ở đây: chỉ hiển thị kết quả và lý do revert, không có call trace.',
   // Swap on several pools
   'Swap on exact pools': 'Swap trên đúng các pool',
-  'Swap into one exact Uniswap pool, or through a chain of up to four pools mixing v2, v3 and v4: paste each v4 PoolId or v2/v3 pool address, check its state, and swap through the Universal Router.': 'Swap vào đúng một pool Uniswap, hoặc qua một chuỗi tối đa bốn pool trộn v2, v3 và v4: dán PoolId v4 hoặc địa chỉ pool v2/v3, kiểm tra trạng thái và swap qua Universal Router.',
-  'Paste a v4 PoolId or a v2/v3 pool address. Every swap goes straight to that pool through the Universal Router; v4 swaps can carry your own hookData. Add more pools to swap through up to {max} of them, mixing v2, v3 and v4, in one transaction.': 'Dán PoolId v4 hoặc địa chỉ pool v2/v3. Mọi swap đi thẳng vào pool đó qua Universal Router; swap v4 có thể mang hookData của bạn. Thêm pool để swap qua tối đa {max} pool, trộn v2, v3 và v4, trong một giao dịch.',
+  'Swap into one exact Uniswap pool, or through a chain of pools mixing v2, v3 and v4: paste each v4 PoolId or v2/v3 pool address, check its state, and swap through the Universal Router.': 'Swap vào đúng một pool Uniswap, hoặc qua một chuỗi pool kết hợp v2, v3 và v4: dán từng PoolId v4 hoặc địa chỉ pool v2/v3, xem trạng thái, rồi swap qua Universal Router.',
+  'Paste a v4 PoolId or a v2/v3 pool address. Every swap goes straight to that pool through the Universal Router; v4 swaps can carry your own hookData. Add more pools to swap through all of them, mixing v2, v3 and v4, in one transaction.': 'Dán PoolId v4 hoặc địa chỉ pool v2/v3. Mỗi lần swap đi thẳng tới pool đó qua Universal Router; swap v4 có thể mang hookData của riêng bạn. Thêm pool để swap qua tất cả chúng, kết hợp v2, v3 và v4, trong một giao dịch.',
   'Loading the pools in the link': 'Đang tải các pool trong link',
   'Could not load the pools in the link: {error}': 'Không tải được các pool trong link: {error}',
   'Start from': 'Bắt đầu từ',
@@ -900,7 +900,6 @@ export const VI: Record<string, string> = {
   'wraps native first': 'wrap native trước',
   'unwraps to native first': 'unwrap về native trước',
   'Remove pool {pair}': 'Xoá pool {pair}',
-  'A route has at most {max} pools': 'Một route có tối đa {max} pool',
   'Add a pool': 'Thêm pool',
   'Pool {n}': 'Pool {n}',
   'Route path': 'Đường đi của route',
@@ -914,7 +913,6 @@ export const VI: Record<string, string> = {
   'Quote failed: exact output needs every pool to quote': 'Báo giá thất bại: exact output cần mọi pool báo giá được',
   'Each intermediate token is bought with the slippage as a margin; what the next pool does not use is returned to you.': 'Mỗi token trung gian được mua dư theo mức slippage; phần pool kế tiếp không dùng hết được trả lại cho bạn.',
   'Add at least one pool.': 'Thêm ít nhất một pool.',
-  'A route has at most {max} pools.': 'Một route có tối đa {max} pool.',
   // Signatures
   'Signatures': 'Chữ ký',
   'Sign and verify messages and typed data': 'Ký và verify message và typed data',

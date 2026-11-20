@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAccount, usePublicClient, useSwitchChain, useWalletClient } from 'wagmi'
 import { formatUnits, isHex, zeroAddress, type Abi, type Address, type Hex } from 'viem'
@@ -13,7 +13,7 @@ import { poolSwapEvents } from '../pools/swap'
 import { RouteQuoteError, buildRoutePlan, paysNative, type RouteHop } from '../pools/route'
 import { useRouteQuote } from '../hooks/use-route-quote'
 import { useApprovals } from '../hooks/use-approvals'
-import { useBoundAbi } from '../lib/abi-store'
+import { loadAbiRecord, useAbiStoreVersion, type AbiRecord } from '../lib/abi-store'
 import { useT } from '../lib/i18n'
 import { saveSwapHistory } from '../lib/swap-history'
 import { AbiInput } from './abi-assign'
@@ -69,8 +69,15 @@ export function RouteForm({ chainId, hops, disabled, hookData, onHookData, onFli
 
   const hookDataValid = hookData.every(validHex)
   const hookHex = hookData.map((h) => (validHex(h) ? h : '0x') as Hex)
-  // The ABIs aliased to the route's hooks name their custom errors; a route has at most MAX_HOPS pools.
-  const hookAbis = [useBoundAbi(chainId, hookOf(hops[0])), useBoundAbi(chainId, hookOf(hops[1])), useBoundAbi(chainId, hookOf(hops[2])), useBoundAbi(chainId, hookOf(hops[3]))]
+  // The ABIs aliased to the route's hooks name their custom errors. Read for every hop, whatever the route's length.
+  const abiVersion = useAbiStoreVersion()
+  const hookAbis = useMemo<(AbiRecord | undefined)[]>(
+    () => hops.map((h) => {
+      const address = hookOf(h)
+      return address ? loadAbiRecord(chainId, address) : undefined
+    }),
+    [hops, chainId, abiVersion],
+  )
   const extraAbis: Abi[] = hookAbis.flatMap((a) => (a?.abi ? [a.abi] : []))
 
   // Native currency at either end, when that end is the wrapped native token (the router wraps/unwraps).
