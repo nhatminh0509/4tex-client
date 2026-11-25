@@ -25,11 +25,11 @@ export type SignTab = (typeof SIGN_TABS)[number]
 /** The input of the signatures tool's open tab, as query parameters by name. Empty values are left out of the URL. */
 export type SignQuery = Readonly<Record<string, string>>
 
-/** `#/` is the home page with every tool; `#/swap?pool=<id>&chain=<id>` is the swap page on a pool, `#/swap?pools=<id>,<id>&chain=<id>` on a chain of pools in order (old `#/multihop` links open it too); `#/tx/<hash>?chain=<id>` opens a transaction; `#/address/<address>?chain=<id>` opens an address or contract; `#/nft/<contract>/<tokenId>?chain=<id>` opens one NFT; `#/decode?data=<hex>` is the decoder with its input; `#/bridge` is the Wallet Connect bridge; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings. */
+/** `#/` is the home page with every tool; `#/swap?pool=<id>&chain=<id>` is the swap page on a pool, `#/swap?pools=<id>,<id>&chain=<id>` on a chain of pools in order (old `#/multihop` links open it too); `#/tx/<hash>?chain=<id>` opens a transaction; `#/address/<address>?chain=<id>` opens an address or contract; `#/nft/<contract>/<tokenId>?chain=<id>` opens one NFT; `#/decode?data=<hex>` is the decoder with its input; `#/bridge` is the Wallet Connect bridge; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings; `#/pool-address` sorts token addresses and computes Uniswap v3 pool addresses and v4 PoolIds. */
 export type Route =
   | { view: 'home' } | { view: 'swap'; pools?: readonly string[]; chainId?: number } | { view: 'tx'; hash?: Hex; chainId?: number; tab?: TxTab } | { view: 'address'; address?: Address; chainId?: number; tab?: AddressTab; section?: AddressSection }
   | { view: 'nft'; contract?: Address; tokenId?: bigint; chainId?: number }
-  | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert'; query?: ConvertQuery } | { view: 'simulate' } | { view: 'compare' } | { view: 'sign'; tab?: SignTab; query?: SignQuery }
+  | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert'; query?: ConvertQuery } | { view: 'simulate' } | { view: 'compare' } | { view: 'sign'; tab?: SignTab; query?: SignQuery } | { view: 'pool-address' }
 
 /** A configured chain id from the `chain` query parameter. */
 function chainParam(query: string): number | undefined {
@@ -98,6 +98,7 @@ export function parseRoute(hash: string): Route {
     if (params.get('in') === 'b') q.in = 'b'
     return Object.keys(q).length ? { view: 'convert', query: q } : { view: 'convert' }
   }
+  if (parts[0] === 'pool-address') return { view: 'pool-address' }
   if (parts[0] === 'epoch') return { view: 'epoch', input: new URLSearchParams(query).get('input') || undefined }
   // The explorer: one address or transaction hash, read from the same route. A bare `#/explorer` is the explorer home.
   if (parts[0] === 'explorer') {
@@ -154,6 +155,7 @@ export function routeHref(route: Route): string {
     const qs = params.toString()
     return `#/convert${qs ? `?${qs}` : ''}`
   }
+  if (route.view === 'pool-address') return '#/pool-address'
   if (route.view === 'epoch') return `#/epoch${route.input ? `?${new URLSearchParams({ input: route.input })}` : ''}`
   const params = new URLSearchParams()
   if (route.chainId) params.set('chain', String(route.chainId))

@@ -11,6 +11,7 @@ import { TextCasePage } from './components/text-case-page'
 import { TextComparePage } from './components/text-compare-page'
 import { SignaturesPage } from './components/signatures-page'
 import { EpochPage } from './components/epoch-page'
+import { PoolAddressPage } from './components/pool-address-page'
 import { CalculatorPage } from './components/calculator-page'
 import { ConvertPage } from './components/convert-page'
 import { DecoderPage } from './components/decoder-page'
@@ -93,6 +94,7 @@ export function App() {
             : route.view === 'text' ? <TextCasePage />
             : route.view === 'compare' ? <TextComparePage />
             : route.view === 'epoch' ? <EpochPage routeInput={route.input} />
+            : route.view === 'pool-address' ? <PoolAddressPage chainId={chainId} />
             : route.view === 'calculator' ? <CalculatorPage />
             : route.view === 'convert' ? <ConvertPage query={route.query} />
             : route.view === 'home' ? <HomePage chainId={chainId} />

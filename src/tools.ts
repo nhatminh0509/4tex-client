@@ -84,6 +84,11 @@ export const TOOLS: readonly Tool[] = [
     href: () => routeHref({ view: 'text' }), roles: ['developer'],
   },
   {
+    view: 'pool-address', label: 'Pool address', title: 'Sort tokens and compute Uniswap pool addresses and PoolIds',
+    description: 'Sort two token addresses the way Uniswap orders them, compute the address of a Uniswap v3 pool from its factory, or the PoolId of a Uniswap v4 pool from its PoolKey.',
+    href: () => routeHref({ view: 'pool-address' }), roles: ['developer'],
+  },
+  {
     view: 'compare', label: 'Compare', title: 'Compare two texts',
     description: 'Paste two texts and see which lines were added, removed or kept.',
     href: () => routeHref({ view: 'compare' }), roles: ['developer'],
