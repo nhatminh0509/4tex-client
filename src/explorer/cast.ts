@@ -13,7 +13,7 @@ export function shellQuote(text: string): string {
 }
 
 /** A parsed argument value written the way cast reads it. */
-function castValue(param: AbiParameter, value: unknown): string {
+export function castValue(param: AbiParameter, value: unknown): string {
   const array = ARRAY.exec(param.type)
   if (array) {
     const items = value as unknown[]

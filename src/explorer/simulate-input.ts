@@ -1,5 +1,6 @@
-import { encodeFunctionData, isAddress, isHex, parseAbiItem, parseUnits, toHex, type Abi, type AbiFunction, type AbiParameter, type Address, type Hex } from 'viem'
+import { decodeFunctionData, encodeFunctionData, isAddress, isHex, parseAbiItem, parseUnits, toFunctionSelector, toHex, type Abi, type AbiFunction, type AbiParameter, type Address, type Hex } from 'viem'
 import { mergeOverrides, simulateTransaction, type AccountOverride, type DappTransaction, type SimClient, type SimulationOutcome } from '../bridge/simulate'
+import { castValue as castText } from './cast'
 import { parseAbiInput } from './manual-decode'
 import { tokenBalanceOverride, type TokenBalance } from './token-balance'
 
@@ -110,19 +111,19 @@ const integer = (text: string, type: string): bigint => {
 }
 
 /** One argument written in cast's syntax (arrays as [a,b], tuples as (a,b)), read as the value viem encodes. */
-function castValue(param: AbiParameter, raw: string): unknown {
+function readCastValue(param: AbiParameter, raw: string): unknown {
   const text = raw.trim()
   const array = ARRAY.exec(param.type)
   if (array) {
     if (!text.startsWith('[') || !text.endsWith(']')) throw new Error(`"${text}" must be a list like [a,b] for ${param.type}.`)
-    return splitTopLevel(text.slice(1, -1)).map((item) => castValue({ ...param, type: array[1] } as AbiParameter, item))
+    return splitTopLevel(text.slice(1, -1)).map((item) => readCastValue({ ...param, type: array[1] } as AbiParameter, item))
   }
   if (param.type === 'tuple') {
     if (!text.startsWith('(') || !text.endsWith(')')) throw new Error(`"${text}" must be a tuple like (a,b).`)
     const components = ('components' in param ? param.components : []) as readonly AbiParameter[]
     const items = splitTopLevel(text.slice(1, -1))
     if (items.length !== components.length) throw new Error(`The tuple needs ${components.length} values, got ${items.length}.`)
-    return components.map((component, i) => castValue(component, items[i]))
+    return components.map((component, i) => readCastValue(component, items[i]))
   }
   if (param.type === 'address') {
     if (!isAddress(text, { strict: false })) throw new Error(`"${text}" is not an address.`)
@@ -281,7 +282,7 @@ function parseCast(text: string): ParsedInput {
     return fail(`The function signature is not valid: ${signatureOrData}`)
   }
   if (args.length !== fn.inputs.length) return fail(`${fn.name} takes ${fn.inputs.length} arguments, the command has ${args.length}.`)
-  const data = encode(fn, fn.inputs.map((param, i) => castValue(param, args[i])))
+  const data = encode(fn, fn.inputs.map((param, i) => readCastValue(param, args[i])))
   return { ok: true, input: { ...base, to: address as Address, data, signature } }
 }
 
@@ -329,7 +330,7 @@ function parseViemError(text: string): ParsedInput {
   }
   if (argTexts.length !== fn.inputs.length) return fail(`${fn.name} takes ${fn.inputs.length} arguments, the error shows ${argTexts.length}.`)
 
-  const data = encode(fn, fn.inputs.map((param, i) => castValue(param, argTexts[i])))
+  const data = encode(fn, fn.inputs.map((param, i) => readCastValue(param, argTexts[i])))
   const from = sender && isAddress(sender, { strict: false }) ? (sender as Address) : undefined
   return { ok: true, input: { source: 'viem', from, to: address as Address, data, signature } }
 }
@@ -363,8 +364,41 @@ export type FormFields = {
   rpc?: string
   /** Balances and nonces to set before the call. Rows left empty are ignored. */
   overrides?: OverrideRow[]
+  /** The function picked from the ABI, with one cast-syntax text per argument. The data is built from it. */
+  call?: CallArgs
   /** ERC-20 balances to set before the call. Rows left empty are ignored. */
   tokens?: TokenRow[]
+}
+
+/** A function picked from the ABI and the text of each argument, in cast's syntax. */
+export type CallArgs = { signature: string; args: string[] }
+
+export const abiFunctions = (abis: Abi[]): AbiFunction[] =>
+  abis.flatMap((abi) => abi.filter((item): item is AbiFunction => item.type === 'function'))
+
+export const signatureOf = (fn: AbiFunction) => `${fn.name}(${fn.inputs.map((input) => input.type).join(',')})`
+
+/** The calldata of `fn` called with the argument texts, or why the texts do not make it. */
+export function encodeCall(fn: AbiFunction, args: string[]): { data: Hex } | { error: string } {
+  try {
+    return { data: encode(fn, fn.inputs.map((param, i) => readCastValue(param, args[i] ?? ''))) }
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** The function that calldata calls among `fns`, with its arguments as cast text. Undefined when no function matches. */
+export function callOf(fns: AbiFunction[], data: string): CallArgs | undefined {
+  if (!isHex(data)) return undefined
+  const fn = fns.find((f) => toFunctionSelector(f).toLowerCase() === data.slice(0, 10).toLowerCase())
+  if (!fn) return undefined
+  try {
+    const decoded = decodeFunctionData({ abi: [fn], data })
+    const values = (decoded.args ?? []) as unknown[]
+    return { signature: signatureOf(fn), args: fn.inputs.map((param, i) => castText(param, values[i])) }
+  } catch {
+    return undefined
+  }
 }
 
 /** One ERC-20 row of the form: the token, the account and the balance in whole tokens. */

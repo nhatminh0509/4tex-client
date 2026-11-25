@@ -1,9 +1,10 @@
 import { useId, useMemo, useState } from 'react'
-import { createPublicClient, http, type Address, type Hex } from 'viem'
+import { createPublicClient, http, type AbiFunction, type Address, type Hex } from 'viem'
 import { useAccount, usePublicClient } from 'wagmi'
 import type { SimulationOutcome } from '../bridge/simulate'
-import { formOf, parseAbiList, parseFormInput, parseSimulationInput, senderOf, simulateInput, type FormFields, type OverrideRow, type ParsedInput, type TokenRow, type SimulationInput } from '../explorer/simulate-input'
+import { abiFunctions, callOf, encodeCall, formOf, parseAbiList, parseFormInput, parseSimulationInput, senderOf, signatureOf, simulateInput, type CallArgs, type FormFields, type OverrideRow, type ParsedInput, type TokenRow, type SimulationInput } from '../explorer/simulate-input'
 import { useT } from '../lib/i18n'
+import { listAbis, useAbiStoreVersion } from '../lib/abi-store'
 import { CopyButton, ValueRow } from './ui'
 
 const SOURCE_NAMES: Record<SimulationInput['source'], string> = { cast: 'cast command', tx: 'transaction JSON', viem: 'viem error log', form: 'the form' }
@@ -28,6 +29,7 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
   const [run, setRun] = useState<Run>()
   const [running, setRunning] = useState(false)
   const abi = useMemo(() => parseAbiList(abiText), [abiText])
+  const functions = useMemo(() => abiFunctions(abi.abis), [abi])
   const pasted: ParsedInput | undefined = useMemo(() => (text.trim() ? parseSimulationInput(text) : undefined), [text])
   const form = useMemo(() => parseFormInput(fields), [fields])
   const sender = form.ok ? senderOf(form.input, connected) : undefined
@@ -39,7 +41,7 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
     setRun(undefined)
     const parsedNext = parseSimulationInput(next)
     // The rows of balance and nonce the user set are kept: pasting fills the call, not those.
-    if (parsedNext.ok) setFields((prev) => ({ ...formOf(parsedNext.input), overrides: prev.overrides, tokens: prev.tokens }))
+    if (parsedNext.ok) setFields((prev) => ({ ...formOf(parsedNext.input), overrides: prev.overrides, tokens: prev.tokens, call: callOf(functions, parsedNext.input.data) }))
     else if (!next.trim()) setFields(EMPTY_FORM)
   }
   const onFields = (next: FormFields) => {
@@ -97,6 +99,7 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
           abiText={abiText}
           onAbi={onAbi}
           abiError={abi.error}
+          functions={functions}
           running={running}
           onSimulate={simulate}
           idPrefix={uid}
@@ -108,7 +111,7 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
 
 const UNITS = ['wei', 'gwei', 'ether'] as const
 
-function CallForm({ pasted, fields, onChange, error, noSender, canSimulate, running, onSimulate, abiText, onAbi, abiError, idPrefix }: {
+function CallForm({ pasted, fields, onChange, error, noSender, canSimulate, running, onSimulate, abiText, onAbi, abiError, functions, idPrefix }: {
   /** The input the form was filled from, when a paste parsed. Without one the form is filled by hand. */
   pasted?: SimulationInput
   fields: FormFields
@@ -121,9 +124,12 @@ function CallForm({ pasted, fields, onChange, error, noSender, canSimulate, runn
   abiText: string
   onAbi: (next: string) => void
   abiError?: string
+  functions: AbiFunction[]
   idPrefix: string
 }) {
   const tr = useT()
+  const abiVersion = useAbiStoreVersion()
+  const saved = useMemo(() => listAbis(), [abiVersion])
   const set = <K extends keyof FormFields>(key: K) => (value: FormFields[K]) => onChange({ ...fields, [key]: value })
   const rows = fields.overrides ?? []
   const setRows = (next: OverrideRow[]) => onChange({ ...fields, overrides: next })
@@ -131,7 +137,25 @@ function CallForm({ pasted, fields, onChange, error, noSender, canSimulate, runn
   const tokenRows = fields.tokens ?? []
   const setTokenRows = (next: TokenRow[]) => onChange({ ...fields, tokens: next })
   const setTokenRow = (index: number, next: TokenRow) => setTokenRows(tokenRows.map((row, i) => (i === index ? next : row)))
-  const text = (key: Exclude<keyof FormFields, 'unit' | 'overrides' | 'tokens'>, label: string, placeholder: string) => (
+  // The picked function and its arguments. Each change builds the calldata from them; a calldata typed in picks its function.
+  const fn = fields.call ? functions.find((f) => signatureOf(f) === fields.call?.signature) : undefined
+  const args = fields.call?.args ?? []
+  const argsEncoded = fn && fields.call && args.some((a) => a.trim()) ? encodeCall(fn, args) : undefined
+  const pickFunction = (signature: string) => {
+    const next = functions.find((f) => signatureOf(f) === signature)
+    if (!next) return onChange({ ...fields, call: undefined })
+    const call: CallArgs = { signature, args: next.inputs.map(() => '') }
+    const encoded = encodeCall(next, call.args)
+    onChange({ ...fields, call, data: 'data' in encoded ? encoded.data : fields.data })
+  }
+  const setArg = (index: number, text: string) => {
+    if (!fn) return
+    const nextArgs = fn.inputs.map((_, i) => (i === index ? text : args[i] ?? ''))
+    const encoded = encodeCall(fn, nextArgs)
+    onChange({ ...fields, call: { signature: signatureOf(fn), args: nextArgs }, data: 'data' in encoded ? encoded.data : fields.data })
+  }
+  const setData = (data: string) => onChange({ ...fields, data, call: callOf(functions, data) })
+  const text = (key: Exclude<keyof FormFields, 'unit' | 'overrides' | 'tokens' | 'call'>, label: string, placeholder: string) => (
     <div className="field">
       <label htmlFor={`${idPrefix}-${key}`} className="field-label">{tr(label)}</label>
       <input id={`${idPrefix}-${key}`} className="input mono" value={fields[key] ?? ''} placeholder={placeholder} spellCheck={false} onChange={(e) => set(key)(e.target.value)} />
@@ -163,47 +187,76 @@ function CallForm({ pasted, fields, onChange, error, noSender, canSimulate, runn
         {text('block', 'Block', 'latest')}
         {text('rpc', 'RPC', 'https://… (optional, else the network in the app)')}
       </div>
-      <div className="field">
-        <span className="field-label">{tr('Balance and nonce (optional)')}</span>
-        {rows.map((row, i) => (
-          <div className="cluster" key={i}>
-            <select aria-label={tr('What to set')} className="input" value={row.kind} onChange={(e) => setRow(i, { ...row, kind: e.target.value as OverrideRow['kind'] })}>
-              <option value="balance">{tr('ETH balance')}</option>
-              <option value="nonce">{tr('Nonce')}</option>
-            </select>
-            <input aria-label={tr('Account')} className="input mono" value={row.address} placeholder="0x… account" spellCheck={false} onChange={(e) => setRow(i, { ...row, address: e.target.value })} />
-            <input aria-label={tr('Value')} className="input mono" inputMode="decimal" value={row.value} placeholder={row.kind === 'balance' ? 'ETH, e.g. 10' : '0'} spellCheck={false} onChange={(e) => setRow(i, { ...row, value: e.target.value })} />
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows(rows.filter((_, j) => j !== i))}>{tr('Remove')}</button>
+      <fieldset className="stack" style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+        <legend className="field-label">{tr('State override (optional)')}</legend>
+        <p className="muted">{tr('Set for this simulation only, before the call runs. Nothing is sent.')}</p>
+        <div className="field">
+          <span className="subtle">{tr('Account balance and nonce')}</span>
+          {rows.map((row, i) => (
+            <div className="cluster" key={i}>
+              <select aria-label={tr('What to set')} className="input" value={row.kind} onChange={(e) => setRow(i, { ...row, kind: e.target.value as OverrideRow['kind'] })}>
+                <option value="balance">{tr('ETH balance')}</option>
+                <option value="nonce">{tr('Nonce')}</option>
+              </select>
+              <input aria-label={tr('Account')} className="input mono" value={row.address} placeholder="0x… account" spellCheck={false} onChange={(e) => setRow(i, { ...row, address: e.target.value })} />
+              <input aria-label={tr('Value')} className="input mono" inputMode="decimal" value={row.value} placeholder={row.kind === 'balance' ? 'ETH, e.g. 10' : '0'} spellCheck={false} onChange={(e) => setRow(i, { ...row, value: e.target.value })} />
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows(rows.filter((_, j) => j !== i))}>{tr('Remove')}</button>
+            </div>
+          ))}
+          <div className="cluster">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows([...rows, { address: '', kind: 'balance', value: '' }])}>{tr('Add balance or nonce')}</button>
           </div>
-        ))}
-        <div className="cluster">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows([...rows, { address: '', kind: 'balance', value: '' }])}>{tr('Add balance or nonce')}</button>
         </div>
-        <p className="muted">{tr('Sets the account before the call runs, here only. Nothing is sent.')}</p>
-      </div>
-      <div className="field">
-        <span className="field-label">{tr('ERC-20 balance (optional)')}</span>
-        {tokenRows.map((row, i) => (
-          <div className="cluster" key={i}>
-            <input aria-label={tr('Token')} className="input mono" value={row.token} placeholder="0x… token" spellCheck={false} onChange={(e) => setTokenRow(i, { ...row, token: e.target.value })} />
-            <input aria-label={tr('Account')} className="input mono" value={row.account} placeholder="0x… account" spellCheck={false} onChange={(e) => setTokenRow(i, { ...row, account: e.target.value })} />
-            <input aria-label={tr('Amount')} className="input mono" inputMode="decimal" value={row.amount} placeholder={tr('tokens, e.g. 1000')} spellCheck={false} onChange={(e) => setTokenRow(i, { ...row, amount: e.target.value })} />
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTokenRows(tokenRows.filter((_, j) => j !== i))}>{tr('Remove')}</button>
+        <div className="field">
+          <span className="subtle">{tr('ERC-20 balance')}</span>
+          {tokenRows.map((row, i) => (
+            <div className="cluster" key={i}>
+              <input aria-label={tr('Token')} className="input mono" value={row.token} placeholder="0x… token" spellCheck={false} onChange={(e) => setTokenRow(i, { ...row, token: e.target.value })} />
+              <input aria-label={tr('Account')} className="input mono" value={row.account} placeholder="0x… account" spellCheck={false} onChange={(e) => setTokenRow(i, { ...row, account: e.target.value })} />
+              <input aria-label={tr('Amount')} className="input mono" inputMode="decimal" value={row.amount} placeholder={tr('tokens, e.g. 1000')} spellCheck={false} onChange={(e) => setTokenRow(i, { ...row, amount: e.target.value })} />
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTokenRows(tokenRows.filter((_, j) => j !== i))}>{tr('Remove')}</button>
+            </div>
+          ))}
+          <div className="cluster">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTokenRows([...tokenRows, { token: '', account: '', amount: '' }])}>{tr('Add token balance')}</button>
           </div>
-        ))}
-        <div className="cluster">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTokenRows([...tokenRows, { token: '', account: '', amount: '' }])}>{tr('Add token balance')}</button>
+          <p className="muted">{tr('The balance is found on chain from the token storage. Works for tokens with the standard mapping layout.')}</p>
         </div>
-        <p className="muted">{tr('The balance is found on chain from the token storage, then set for this simulation. Works for tokens with the standard mapping layout.')}</p>
-      </div>
-      <div className="field">
-        <label htmlFor={`${idPrefix}-data`} className="field-label">{tr('Data (calldata)')}</label>
-        <textarea id={`${idPrefix}-data`} className="input mono" rows={3} spellCheck={false} value={fields.data} placeholder="0x…" onChange={(e) => set('data')(e.target.value)} />
-      </div>
+      </fieldset>
+      
       <div className="field">
         <label htmlFor={`${idPrefix}-abi`} className="field-label">{tr('ABI (optional)')}</label>
+        {saved.length > 0 && (
+          <select aria-label={tr('Saved ABI')} className="input" value="" onChange={(e) => {
+            const record = saved.find((r) => r.id === e.target.value)
+            if (record) onAbi(record.abiText)
+          }}>
+            <option value="">{tr('Load a saved ABI, or type one below')}</option>
+            {saved.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </select>
+        )}
         <textarea id={`${idPrefix}-abi`} className="input mono" rows={3} spellCheck={false} value={abiText} placeholder={tr('JSON ABI, or signatures one per line. Separate several ABIs with a blank line.')} onChange={(e) => onAbi(e.target.value)} />
         {abiError && <p className="field-error" role="alert">{tr(abiError)}</p>}
+      </div>
+      {functions.length > 0 && (
+        <div className="field">
+          <label htmlFor={`${idPrefix}-fn`} className="field-label">{tr('Function')}</label>
+          <select id={`${idPrefix}-fn`} className="input" value={fields.call?.signature ?? ''} onChange={(e) => pickFunction(e.target.value)}>
+            <option value="">{tr('Choose a function from the ABI')}</option>
+            {functions.map((f) => <option key={signatureOf(f)} value={signatureOf(f)}>{signatureOf(f)}</option>)}
+          </select>
+          {fn?.inputs.map((input, i) => (
+            <div className="field" key={i}>
+              <label htmlFor={`${idPrefix}-arg-${i}`} className="field-label">{input.name || `#${i + 1}`} · {input.type}</label>
+              <input id={`${idPrefix}-arg-${i}`} className="input mono" value={args[i] ?? ''} placeholder={input.type.endsWith(']') ? '[a,b]' : input.type === 'tuple' || input.type.startsWith('(') ? '(a,b)' : input.type} spellCheck={false} onChange={(e) => setArg(i, e.target.value)} />
+            </div>
+          ))}
+          {argsEncoded && 'error' in argsEncoded && <p className="field-error" role="alert">{argsEncoded.error}</p>}
+        </div>
+      )}
+      <div className="field">
+        <label htmlFor={`${idPrefix}-data`} className="field-label">{tr('Data (calldata)')}</label>
+        <textarea id={`${idPrefix}-data`} className="input mono" rows={3} spellCheck={false} value={fields.data} placeholder="0x…" onChange={(e) => setData(e.target.value)} />
       </div>
       {error && <p className="field-error" role="alert">{tr(error)}</p>}
       {noSender && <p className="muted">{tr('No sender: the call runs without a from, so msg.sender is the zero address.')}</p>}

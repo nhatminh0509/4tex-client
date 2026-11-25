@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { encodeFunctionData, parseAbiItem, type AbiFunction, type Address, type Hex } from 'viem'
 import { castCommand } from './cast'
-import { formOf, parseAbiList, parseFormInput, parseSignature, parseSimulationInput, senderOf, shellWords, simulateInput } from './simulate-input'
+import { abiFunctions, callOf, encodeCall, formOf, parseAbiList, parseFormInput, parseSignature, parseSimulationInput, senderOf, shellWords, signatureOf, simulateInput } from './simulate-input'
 
 const TO = '0x00000000000000000000000000000000000000cc' as Address
 const FROM = '0x00000000000000000000000000000000000000AA' as Address
@@ -336,5 +336,29 @@ describe('reading several ABIs', () => {
 
   it('reads an empty box as no ABI', () => {
     expect(parseAbiList('  ')).toEqual({ abis: [] })
+  })
+})
+
+describe('a function picked from the ABI', () => {
+  const abi = parseAbiList('function transfer(address to, uint256 amount) returns (bool)').abis
+  const [fn] = abiFunctions(abi)
+
+  it('builds the calldata from the argument texts', () => {
+    expect(encodeCall(fn, [FROM, '1000'])).toEqual({ data: encodeFunctionData({ abi: [transfer], functionName: 'transfer', args: [FROM, 1000n] }) })
+  })
+
+  it('says why an argument text does not fit its type', () => {
+    expect(encodeCall(fn, [FROM, 'lots'])).toEqual({ error: expect.stringMatching(/not a number/) })
+  })
+
+  it('reads a calldata back into the function and its argument texts', () => {
+    const data = encodeFunctionData({ abi: [transfer], functionName: 'transfer', args: [FROM, 1000n] })
+    expect(signatureOf(fn)).toBe('transfer(address,uint256)')
+    expect(callOf([fn], data)).toEqual({ signature: 'transfer(address,uint256)', args: [FROM, '1000'] })
+  })
+
+  it('finds no function for a calldata the ABI does not describe', () => {
+    expect(callOf([fn], '0x12345678')).toBeUndefined()
+    expect(callOf([fn], 'not hex')).toBeUndefined()
   })
 })
