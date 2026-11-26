@@ -2,14 +2,17 @@ import { useId, useMemo, useState } from 'react'
 import { createPublicClient, http, type AbiFunction, type Address, type Hex } from 'viem'
 import { useAccount, usePublicClient } from 'wagmi'
 import type { SimulationOutcome } from '../bridge/simulate'
-import { abiFunctions, callOf, encodeCall, formOf, parseAbiList, parseFormInput, parseSimulationInput, senderOf, signatureOf, simulateInput, type CallArgs, type FormFields, type OverrideRow, type ParsedInput, type TokenRow, type SimulationInput } from '../explorer/simulate-input'
+import { abiFunctions, callOf, encodeCall, formOf, parseAbiList, parseFormInput, parseSimulationInput, senderOf, signatureOf, simulateInput, simulateInputEvents, type CallArgs, type FormFields, type OverrideRow, type ParsedInput, type TokenRow, type SimulationInput } from '../explorer/simulate-input'
 import { useT } from '../lib/i18n'
+import type { SimulationEvents } from '../explorer/simulate-events'
+import { SimulatedEvents } from './tx-view/event-list'
+import { V4_BY_ID } from '../v4/chains'
 import { listAbis, useAbiStoreVersion } from '../lib/abi-store'
 import { CopyButton, ValueRow } from './ui'
 
 const SOURCE_NAMES: Record<SimulationInput['source'], string> = { cast: 'cast command', tx: 'transaction JSON', viem: 'viem error log', form: 'the form' }
 
-type Run = { input: SimulationInput; sender?: Address; outcome: SimulationOutcome }
+type Run = { input: SimulationInput; sender?: Address; outcome: SimulationOutcome; events: SimulationEvents }
 
 const EMPTY_FORM: FormFields = { from: '', to: '', value: '', unit: 'ether', gas: '', block: '', data: '', rpc: '', overrides: [], tokens: [] }
 
@@ -61,8 +64,11 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
     if (!runner) return
     setRunning(true)
     try {
-      const outcome = await simulateInput(runner, input, connected, abi.abis)
-      setRun({ input, sender: senderOf(input, connected), outcome })
+      const [outcome, events] = await Promise.all([
+        simulateInput(runner, input, connected, abi.abis),
+        simulateInputEvents(runner, input, connected, chainId, abi.abis),
+      ])
+      setRun({ input, sender: senderOf(input, connected), outcome, events })
     } finally {
       setRunning(false)
     }
@@ -105,6 +111,7 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
           idPrefix={uid}
       />
       {run && <Result run={run} />}
+      {run && <SimulatedEvents events={run.events} explorer={V4_BY_ID.get(chainId)?.chain.blockExplorers?.default.url} />}
     </>
   )
 }

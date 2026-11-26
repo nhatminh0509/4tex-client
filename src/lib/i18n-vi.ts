@@ -1035,5 +1035,11 @@ export const VI: Record<string, string> = {
   'The hooks must be an address, or empty for no hooks.': 'Hooks phải là một địa chỉ, hoặc để trống nếu không có hooks.',
   'PoolId = keccak256 of the PoolKey': 'PoolId = keccak256 của PoolKey',
   'Copy PoolId': 'Sao chép PoolId',
+  // Simulator events
+  'Events': 'Sự kiện',
+  'Events ({count})': 'Sự kiện ({count})',
+  'Event': 'Sự kiện',
+  'The events are not shown: this network does not return them for a simulated call.': 'Chưa hiện sự kiện: mạng này không trả về sự kiện cho lời gọi mô phỏng.',
+  'Events the simulated call emits': 'Các sự kiện mà lời gọi mô phỏng phát ra',
   // @@more
 }

@@ -3,6 +3,8 @@ import { mergeOverrides, simulateTransaction, type AccountOverride, type DappTra
 import { castValue as castText } from './cast'
 import { parseAbiInput } from './manual-decode'
 import { tokenBalanceOverride, type TokenBalance } from './token-balance'
+import { simulatedEvents, type SimulateRequestClient, type SimulationEvents } from './simulate-events'
+import type { ProxyClient } from './proxy'
 
 // Turns a pasted call into the transaction it makes, so the Simulator can run it as an eth_call. Three inputs are
 // read: a `cast call` / `cast send` command, a transaction object (JSON, as a dapp sends it), and the log of a viem
@@ -533,7 +535,8 @@ export const senderOf = (input: SimulationInput, connected?: Address): Address |
  * Runs the parsed transaction as an eth_call on its block (the latest by default), without sending it. Token balances
  * are found on chain first; when one cannot be set, the simulation fails with the reason and the call is not run.
  */
-export async function simulateInput(client: SimClient, input: SimulationInput, connected?: Address, abis: Abi[] = []): Promise<SimulationOutcome> {
+/** The call an input makes, with its token balances read from the chain: what the simulation runs, or why it cannot run. */
+async function preparedCall(client: SimClient, input: SimulationInput, connected?: Address) {
   const tx: DappTransaction = {
     to: input.to,
     data: input.data,
@@ -542,7 +545,26 @@ export async function simulateInput(client: SimClient, input: SimulationInput, c
   }
   const tokens = await Promise.all((input.tokens ?? []).map((token) => tokenBalanceOverride(client, token)))
   const failed = tokens.find((t) => !t.ok)
-  if (failed && !failed.ok) return { status: 'failed', reason: failed.error }
+  if (failed && !failed.ok) return { ok: false as const, error: failed.error }
   const overrides = mergeOverrides([...(input.overrides ?? []), ...tokens.flatMap((t) => (t.ok ? [t.override] : []))])
-  return simulateTransaction(client, senderOf(input, connected), tx, input.blockNumber, abis, overrides)
+  return { ok: true as const, from: senderOf(input, connected), tx, overrides }
+}
+
+export async function simulateInput(client: SimClient, input: SimulationInput, connected?: Address, abis: Abi[] = []): Promise<SimulationOutcome> {
+  const call = await preparedCall(client, input, connected)
+  if (!call.ok) return { status: 'failed', reason: call.error }
+  return simulateTransaction(client, call.from, call.tx, input.blockNumber, abis, call.overrides)
+}
+
+/** The logs the same call emits, with the same sender, overrides and block as `simulateInput` runs it. */
+export async function simulateInputEvents(
+  client: SimClient & SimulateRequestClient & ProxyClient,
+  input: SimulationInput,
+  connected: Address | undefined,
+  chainId: number,
+  pasted: Abi[] = [],
+): Promise<SimulationEvents> {
+  const call = await preparedCall(client, input, connected)
+  if (!call.ok) return { status: 'unavailable', reason: call.error }
+  return simulatedEvents(client, chainId, call.from, call.tx, input.blockNumber, call.overrides, pasted)
 }

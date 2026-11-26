@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { formatUnits, isHex, type Address } from 'viem'
 import type { LogEntry } from '../../explorer/decode'
+import type { SimulationEvents } from '../../explorer/simulate-events'
 import type { DecodedParam } from '../../explorer/params'
 import type { TokenMeta, TokenTransfer } from '../../explorer/transfers'
 import { useT } from '../../lib/i18n'
-import { UsdValue, groupDigits } from '../ui'
+import { UsdValue, ValueRow, groupDigits } from '../ui'
 import { TokenLabel, metaOf, nullName } from './transfers-view'
 import { AddressText, NamedAddress, SourceBadge, Value } from './value-view'
 import { AddAbiButton } from './abi-input'
@@ -120,11 +121,12 @@ function LogEntryView({ log, explorer }: { log: LogEntry; explorer?: string }) {
   )
 }
 
-export function LogsTab({ logs, explorer }: { logs: LogEntry[]; explorer?: string }) {
+/** The event list of a transaction (its receipt logs), or of a simulated call when `description` says so. */
+export function LogsTab({ logs, explorer, description = 'Transaction receipt event logs' }: { logs: LogEntry[]; explorer?: string; description?: string }) {
   const tr = useT()
   return (
     <section className="card">
-      <p className="muted" style={{ margin: '0 0 var(--space-3)' }}>{tr('Transaction receipt event logs')}</p>
+      <p className="muted" style={{ margin: '0 0 var(--space-3)' }}>{tr(description)}</p>
       {logs.length === 0 ? <p className="muted" style={{ margin: 0 }}>{tr('No events.')}</p> : (
         <ul className="log-list">
           {logs.map((l) => <LogEntryView key={l.logIndex} log={l} explorer={explorer} />)}
@@ -132,4 +134,19 @@ export function LogsTab({ logs, explorer }: { logs: LogEntry[]; explorer?: strin
       )}
     </section>
   )
+}
+
+/** The events of a simulated call, listed as the explorer lists a transaction's logs. */
+export function SimulatedEvents({ events, explorer }: { events: SimulationEvents; explorer?: string }) {
+  const tr = useT()
+  if (events.status === 'unavailable') {
+    return (
+      <div className="card stack">
+        <h2>{tr('Events')}</h2>
+        <p className="muted">{tr('The events are not shown: this network does not return them for a simulated call.')}</p>
+        <ValueRow label={tr('Reason')} value={events.reason} />
+      </div>
+    )
+  }
+  return <LogsTab logs={events.events} explorer={explorer} description="Events the simulated call emits" />
 }

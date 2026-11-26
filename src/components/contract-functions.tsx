@@ -1,18 +1,21 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useAccount, usePublicClient, useSwitchChain } from 'wagmi'
 import { sendTransaction } from 'wagmi/actions'
-import { encodeFunctionData, getAddress, isAddress, type AbiFunction, type Address, type Hex } from 'viem'
+import { encodeFunctionData, getAddress, isAddress, toHex, type AbiFunction, type Address, type Hex } from 'viem'
 import { config } from '../wagmi'
 import { parseArgs, parseNativeAmount, placeholderFor } from '../explorer/abi-args'
 import { callFunction, functionSelector, functionSignature, type CallOutcome } from '../explorer/contract-call'
 import { castCommand } from '../explorer/cast'
 import type { SimClient } from '../bridge/simulate'
+import { simulatedEvents, type SimulateRequestClient, type SimulationEvents } from '../explorer/simulate-events'
+import type { ProxyClient } from '../explorer/proxy'
 import { txHref } from '../lib/hash-route'
 import { lowerAddress } from '../lib/address-case'
 import { defaultRpcUrls } from '../lib/rpc-config'
 import { useT } from '../lib/i18n'
 import { getV4Chain } from '../v4/chains'
 import { ParamTable } from './tx-view/value-view'
+import { SimulatedEvents } from './tx-view/event-list'
 import { CopyButton, shortHex } from './ui'
 
 // The Read, Write and Simulate tabs of a contract, like an explorer's: one form per function. Reads and
@@ -24,7 +27,7 @@ export type FunctionMode = 'read' | 'write' | 'simulate'
 export type Prefill = { fn: AbiFunction; texts: string[]; nonce: number }
 
 type Result =
-  | { kind: 'call'; outcome: CallOutcome; simulated: boolean }
+  | { kind: 'call'; outcome: CallOutcome; simulated: boolean; events?: SimulationEvents }
   | { kind: 'sent'; hash: Hex }
   | { kind: 'error'; message: string }
 
@@ -149,7 +152,15 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
       } else {
         if (!client) throw new Error(tr('No RPC for chain {id}.', { id: chainId }))
         const outcome = await callFunction(client as SimClient, address, fn, args, { from: sender, value: amount })
-        setResult({ kind: 'call', outcome, simulated: mode === 'simulate' })
+        // A simulation also lists the events its call would emit, as the Simulator does.
+        const events = mode === 'simulate'
+          ? await simulatedEvents(client as SimClient & SimulateRequestClient & ProxyClient, chainId, sender, {
+            to: address,
+            data: encodeFunctionData({ abi: [fn], functionName: fn.name, args } as Parameters<typeof encodeFunctionData>[0]),
+            value: amount === undefined ? undefined : toHex(amount),
+          })
+          : undefined
+        setResult({ kind: 'call', outcome, simulated: mode === 'simulate', events })
       }
     } catch (e) {
       setResult({ kind: 'error', message: messageOf(e) })
@@ -210,6 +221,7 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
       {mode === 'write' && <span className="subtle">{tr('Your wallet shows the transaction and asks you to approve it.')}</span>}
       {result?.kind === 'error' && <div className="field-error">{result.message}</div>}
       {result?.kind === 'call' && <CallResult outcome={result.outcome} simulated={result.simulated} explorer={explorer} />}
+      {result?.kind === 'call' && result.events && <SimulatedEvents events={result.events} explorer={explorer} />}
       {result?.kind === 'sent' && (
         <div className="notice notice-success">
           {tr('Sent.')} <a href={txHref(result.hash, chainId)} className="mono">{shortHex(result.hash, 10, 8)}</a>
