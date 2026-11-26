@@ -49,6 +49,14 @@ describe('isPersistable', () => {
     expect(isPersistable(q(['nested-signature', '0xa9059cbb'], new Map()), T0)).toBe(true)
   })
 
+  it('keeps a simulated transaction and its trace like a mined one', () => {
+    expect(isPersistable(q(['sim-tx', 8453, '{"block":"100"}', 'fp'], mined), T0)).toBe(true)
+    expect(isPersistable(q(['sim-tx', 8453, '{"block":"100"}', 'fp'], mined, { status: 'error' }), T0)).toBe(false)
+    expect(isPersistable(q(['sim-trace-raw', 8453, '{"block":"100"}', 'own'], { status: 'ok' }), T0)).toBe(true)
+    expect(isPersistable(q(['sim-trace-raw', 8453, '{"block":"100"}', 'own'], { status: 'error', message: 'x' }), T0)).toBe(false)
+    expect(isPersistable(q(['sim-trace', 8453, '{"block":"100"}', 'fp'], { status: 'ok' }), T0)).toBe(true)
+  })
+
   it('ignores live data, failed queries and anything past the cache time', () => {
     expect(isPersistable(q(['quote', 8453, 'x'], { amount: 1n }), T0)).toBe(false)
     expect(isPersistable(q(['tx', 8453, HASH, 'fp'], mined, { status: 'error' }), T0)).toBe(false)

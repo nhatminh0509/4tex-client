@@ -49,9 +49,13 @@ export function useSimulationDetails(chainId: number, sim: SimulationQuery | und
     retry: false,
   })
 
-  const traceOn = Boolean(client && sim) && traceFor === key
+  const rawTraceKey = ['sim-trace-raw', chainId, simKey, sim?.rpc ? 'own' : rpcId(chainId)]
+  // A trace already loaded (in this visit, or brought back from the page cache after a reload) is shown again.
+  const traceCached = queryClient.getQueryState(rawTraceKey)?.status === 'success'
+  const traceWanted = traceFor === key || traceCached
+  const traceOn = Boolean(client && sim) && traceWanted
   const rawTrace = useQuery({
-    queryKey: ['sim-trace-raw', chainId, simKey, sim?.rpc ? 'own' : rpcId(chainId)],
+    queryKey: rawTraceKey,
     enabled: traceOn,
     queryFn: async (): Promise<TraceResult> => {
       const request = traceCallOf(sim!)
@@ -109,7 +113,7 @@ export function useSimulationDetails(chainId: number, sim: SimulationQuery | und
     updatedAt: tx.dataUpdatedAt,
     isFetching: tx.isFetching || trace.isFetching,
     refresh,
-    traceRequested: traceFor === key,
+    traceRequested: traceWanted,
     traceUnsupported: traceUnsupportedReason(traceCallKey(ownRpc)),
     loadTrace: () => setTraceFor(key),
   }

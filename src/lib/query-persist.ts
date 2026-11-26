@@ -2,11 +2,14 @@ import { dehydrate, hydrate, type DehydratedState, type Query, type QueryClient 
 import { TX_CACHE_MS } from '../explorer/load-tx'
 import type { KV } from './idb-kv'
 
-// What the transaction page has loaded is kept in IndexedDB, so a reload within the cache time shows it at
-// once instead of asking the RPC and the explorers again. Only these query kinds are kept: the others
-// (quotes, pool state, wallet data) must always be live.
+// What the transaction page (and the simulated transaction page) has loaded is kept in IndexedDB, so a reload
+// within the cache time shows it at once instead of asking the RPC and the explorers again. Only these query
+// kinds are kept: the others (quotes, pool state, wallet data) must always be live.
 const RECORD_KEY = 'react-query'
-const PERSISTED_KINDS = new Set(['tx', 'trace-raw', 'trace', 'latest-block', 'nested-abi', 'nested-signature'])
+const PERSISTED_KINDS = new Set([
+  'tx', 'trace-raw', 'trace', 'latest-block', 'nested-abi', 'nested-signature',
+  'sim-tx', 'sim-trace-raw', 'sim-trace',
+])
 
 type StoredRecord = { buster: string; savedAt: number; state: DehydratedState }
 
@@ -23,9 +26,9 @@ export function isPersistable(query: Pick<Query, 'queryKey' | 'state'>, now = Da
   if (!kind || !PERSISTED_KINDS.has(kind) || query.state.status !== 'success') return false
   if (now - query.state.dataUpdatedAt > TX_CACHE_MS) return false
   const data = query.state.data as { loaded?: { kind?: string }; status?: string } | undefined
-  if (kind === 'tx') return data?.loaded?.kind === 'mined'
-  if (kind === 'trace-raw') return data?.status === 'ok' || data?.status === 'unsupported'
-  if (kind === 'trace') return data?.status === 'ok'
+  if (kind === 'tx' || kind === 'sim-tx') return data?.loaded?.kind === 'mined'
+  if (kind === 'trace-raw' || kind === 'sim-trace-raw') return data?.status === 'ok' || data?.status === 'unsupported'
+  if (kind === 'trace' || kind === 'sim-trace') return data?.status === 'ok'
   return true
 }
 
