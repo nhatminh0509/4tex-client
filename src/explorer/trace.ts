@@ -65,13 +65,13 @@ export function isUnsupportedTraceError(err: unknown): boolean {
 const shortMessage = (err: unknown) =>
   (err instanceof BaseError ? err.details || err.shortMessage : String((err as Error)?.message ?? err)).split('\n')[0]
 
-/** Asks the RPC for a call trace. `rpcKey` (chain id and RPC URL) remembers RPCs that do not support it. */
-export async function fetchCallTrace(client: TraceClient, hash: Hex, rpcKey: string): Promise<TraceResult> {
+/** Asks the RPC for a call trace with `method` and `params`. `rpcKey` (chain id and RPC URL) remembers RPCs that do not support it. */
+async function askTrace(client: TraceClient, method: string, params: unknown[], rpcKey: string, what: string): Promise<TraceResult> {
   const known = unsupported.get(rpcKey)
   if (known) return { status: 'unsupported', reason: known }
   try {
-    const root = await client.request({ method: 'debug_traceTransaction', params: [hash, { tracer: 'callTracer' }] }) as CallFrame | null
-    if (!root || typeof root !== 'object' || !isHex(root.input)) return { status: 'error', message: 'The RPC returned no call trace' }
+    const root = await client.request({ method, params }) as CallFrame | null
+    if (!root || typeof root !== 'object' || !isHex(root.input)) return { status: 'error', message: `The RPC returned no call trace${what}` }
     return { status: 'ok', root }
   } catch (err) {
     if (isUnsupportedTraceError(err)) {
@@ -82,6 +82,22 @@ export async function fetchCallTrace(client: TraceClient, hash: Hex, rpcKey: str
     return { status: 'error', message: shortMessage(err) }
   }
 }
+
+/** Asks the RPC for a call trace. `rpcKey` (chain id and RPC URL) remembers RPCs that do not support it. */
+export const fetchCallTrace = (client: TraceClient, hash: Hex, rpcKey: string): Promise<TraceResult> =>
+  askTrace(client, 'debug_traceTransaction', [hash, { tracer: 'callTracer' }], rpcKey, '')
+
+/** A call to trace without sending it: the call object, the block it runs on top of, and the state set before it runs. */
+export type TraceCall = { call: Record<string, Hex>; block: Hex | 'latest'; stateOverrides?: Record<string, unknown> }
+
+/** The key under which an RPC's support of debug_traceCall is remembered, apart from debug_traceTransaction. */
+export const traceCallKey = (rpcKey: string) => `${rpcKey}|debug_traceCall`
+
+/** Asks the RPC for the call trace of a call that is not sent (debug_traceCall, same callTracer output). */
+export const fetchTraceCall = (client: TraceClient, request: TraceCall, rpcKey: string): Promise<TraceResult> =>
+  askTrace(client, 'debug_traceCall', [
+    request.call, request.block, { tracer: 'callTracer', ...(request.stateOverrides ? { stateOverrides: request.stateOverrides } : {}) },
+  ], traceCallKey(rpcKey), ' for this call')
 
 export function clearTraceSupportCache() {
   unsupported.clear()
@@ -104,17 +120,25 @@ const hostOf = (url: string) => {
   }
 }
 
-/**
- * The call trace from the chain's default trace RPCs, tried in order; undefined when none has one (or the chain
- * has none). `clientFor` builds a client for one URL, so this stays testable.
- */
-export async function fetchDefaultTrace(chainId: number, hash: Hex, clientFor: (url: string) => TraceClient): Promise<{ root: CallFrame; source: string } | undefined> {
+/** The first trace one of the chain's default trace RPCs gives, with the host it came from. */
+async function fromDefaultRpcs(chainId: number, ask: (url: string) => Promise<TraceResult>): Promise<{ root: CallFrame; source: string } | undefined> {
   for (const url of DEFAULT_TRACE_RPCS[chainId] ?? []) {
-    const r = await fetchCallTrace(clientFor(url), hash, `${chainId}|default-trace|${url}`)
+    const r = await ask(url)
     if (r.status === 'ok') return { root: r.root, source: hostOf(url) }
   }
   return undefined
 }
+
+/**
+ * The call trace from the chain's default trace RPCs, tried in order; undefined when none has one (or the chain
+ * has none). `clientFor` builds a client for one URL, so this stays testable.
+ */
+export const fetchDefaultTrace = (chainId: number, hash: Hex, clientFor: (url: string) => TraceClient) =>
+  fromDefaultRpcs(chainId, (url) => fetchCallTrace(clientFor(url), hash, `${chainId}|default-trace|${url}`))
+
+/** The trace of a call that is not sent, from the chain's default trace RPCs; undefined when none gives one. */
+export const fetchDefaultTraceCall = (chainId: number, request: TraceCall, clientFor: (url: string) => TraceClient) =>
+  fromDefaultRpcs(chainId, (url) => fetchTraceCall(clientFor(url), request, `${chainId}|default-trace|${url}`))
 
 export type DecodedFrame = {
   id: string

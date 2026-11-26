@@ -9,7 +9,7 @@ import { castCommand } from '../explorer/cast'
 import type { SimClient } from '../bridge/simulate'
 import { simulatedEvents, type SimulateRequestClient, type SimulationEvents } from '../explorer/simulate-events'
 import type { ProxyClient } from '../explorer/proxy'
-import { txHref } from '../lib/hash-route'
+import { routeHref, txHref } from '../lib/hash-route'
 import { lowerAddress } from '../lib/address-case'
 import { defaultRpcUrls } from '../lib/rpc-config'
 import { useT } from '../lib/i18n'
@@ -27,7 +27,7 @@ export type FunctionMode = 'read' | 'write' | 'simulate'
 export type Prefill = { fn: AbiFunction; texts: string[]; nonce: number }
 
 type Result =
-  | { kind: 'call'; outcome: CallOutcome; simulated: boolean; events?: SimulationEvents }
+  | { kind: 'call'; outcome: CallOutcome; simulated: boolean; events?: SimulationEvents; link?: string }
   | { kind: 'sent'; hash: Hex }
   | { kind: 'error'; message: string }
 
@@ -151,16 +151,21 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
         setResult({ kind: 'sent', hash })
       } else {
         if (!client) throw new Error(tr('No RPC for chain {id}.', { id: chainId }))
-        const outcome = await callFunction(client as SimClient, address, fn, args, { from: sender, value: amount })
+        // A simulation runs on a fixed block, so the link to it shows the same result whenever it is opened.
+        const simulated = mode === 'simulate'
+        const block = simulated ? await client.getBlockNumber().catch(() => undefined) : undefined
+        const outcome = await callFunction(client as SimClient, address, fn, args, { from: sender, value: amount, blockNumber: block })
+        const data = encodeFunctionData({ abi: [fn], functionName: fn.name, args } as Parameters<typeof encodeFunctionData>[0])
         // A simulation also lists the events its call would emit, as the Simulator does.
-        const events = mode === 'simulate'
+        const events = simulated
           ? await simulatedEvents(client as SimClient & SimulateRequestClient & ProxyClient, chainId, sender, {
             to: address,
-            data: encodeFunctionData({ abi: [fn], functionName: fn.name, args } as Parameters<typeof encodeFunctionData>[0]),
+            data,
             value: amount === undefined ? undefined : toHex(amount),
-          })
+          }, block)
           : undefined
-        setResult({ kind: 'call', outcome, simulated: mode === 'simulate', events })
+        const link = simulated ? routeHref({ view: 'simulation', chainId, sim: { from: sender, to: address, data, value: amount, block } }) : undefined
+        setResult({ kind: 'call', outcome, simulated, events, link })
       }
     } catch (e) {
       setResult({ kind: 'error', message: messageOf(e) })
@@ -221,6 +226,11 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
       {mode === 'write' && <span className="subtle">{tr('Your wallet shows the transaction and asks you to approve it.')}</span>}
       {result?.kind === 'error' && <div className="field-error">{result.message}</div>}
       {result?.kind === 'call' && <CallResult outcome={result.outcome} simulated={result.simulated} explorer={explorer} />}
+      {result?.kind === 'call' && result.link && (
+        <div className="cluster">
+          <a className="btn btn-soft btn-sm" href={result.link} target="_blank" rel="noreferrer">{tr('View as transaction')}</a>
+        </div>
+      )}
       {result?.kind === 'call' && result.events && <SimulatedEvents events={result.events} explorer={explorer} />}
       {result?.kind === 'sent' && (
         <div className="notice notice-success">

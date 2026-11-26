@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseRoute, routeHref } from './hash-route'
+import type { SimulationQuery } from './simulation-query'
 
 const HASH = `0x${'ab'.repeat(32)}` as const
 
@@ -220,5 +221,36 @@ describe('signatures route', () => {
     expect(parseRoute(routeHref(route))).toEqual(route)
     expect(routeHref({ view: 'sign', tab: 'verify', query: { kind: '', sig: '0x12', addr: '' } })).toBe('#/sign?tab=verify&sig=0x12')
     expect(parseRoute('#/sign?msg=hi&hex=')).toEqual({ view: 'sign', tab: undefined, query: { msg: 'hi' } })
+  })
+})
+
+describe('simulation route', () => {
+  const sim: SimulationQuery = {
+    from: '0x1111111111111111111111111111111111111111',
+    to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+    data: '0xa9059cbb',
+    value: 5n,
+    gas: 100000n,
+    block: 123n,
+    overrides: [{ address: '0x2222222222222222222222222222222222222222', balance: 10n, nonce: 3, stateDiff: [{ slot: '0x01', value: '0x02' }] }],
+    rpc: 'http://127.0.0.1:8545',
+  }
+
+  it('carries the whole call in the query and round-trips it', () => {
+    const route = { view: 'simulation', chainId: 8453, sim, tab: 'logs' } as const
+    expect(parseRoute(routeHref(route))).toEqual(route)
+  })
+
+  it('leaves out what the call does not set, and the default tab', () => {
+    const href = routeHref({ view: 'simulation', chainId: 8453, sim: { to: sim.to, block: 1n }, tab: 'overview' })
+    expect(href).toBe('#/simulation?chain=8453&to=0x833589fcd6edb6e08f4c7c32d4f71b54bda02913&block=1')
+  })
+
+  it('names no call when the link has neither a target nor data, or bad values', () => {
+    expect(parseRoute('#/simulation?chain=8453')).toEqual({ view: 'simulation', sim: undefined, chainId: 8453, tab: undefined })
+    expect(parseRoute('#/simulation?to=0x12&value=abc&overrides=[1]').view).toBe('simulation')
+    expect(parseRoute('#/simulation?to=0x833589fcd6edb6e08f4c7c32d4f71b54bda02913&value=abc&overrides=nope')).toEqual({
+      view: 'simulation', sim: { to: sim.to }, chainId: undefined, tab: undefined,
+    })
   })
 })

@@ -6,7 +6,7 @@ import { confirmationsOf } from '../../explorer/load-tx'
 import type { RouterCommand } from '../../router/decode-commands'
 import type { ResolvedAbi } from '../../explorer/resolve-abi'
 import type { DecodedFrame } from '../../explorer/trace'
-import { useTxDetails, type TxDetails } from '../../hooks/use-tx-details'
+import { useTxDetails, type TxDetails, type TxDetailsState } from '../../hooks/use-tx-details'
 import { CopyButton, Icon, TokenAvatar, UsdValue, groupDigits, shortHex } from '../ui'
 import { AbiInput, AddAbiButton, AddAbiProvider } from './abi-input'
 import { CallTrace, InternalCalls, internalCalls } from './call-trace'
@@ -55,7 +55,18 @@ export function TxView({ chainId, hash, tab, onTabChange }: { chainId: number; h
   )
 }
 
-function TxBody({ chainId, hash, details, tab, onTabChange }: { chainId: number; hash: Hex; details: ReturnType<typeof useTxDetails>; tab: TxTab; onTabChange: (tab: TxTab) => void }) {
+/** A simulated call shown as a transaction: the block it ran on top of. */
+export type SimulationInfo = { baseBlock?: bigint }
+
+/** The sections of a transaction page. With `simulation`, the data is a simulated call's and the page says so. */
+export function TxBody({ chainId, hash, details, tab, onTabChange, simulation }: {
+  chainId: number
+  hash: Hex
+  details: TxDetailsState
+  tab: TxTab
+  onTabChange: (tab: TxTab) => void
+  simulation?: SimulationInfo
+}) {
   const tr = useT()
   // Labels chosen "this transaction only" last until this transaction is left, or another one is shown.
   useEffect(() => clearPageTags, [chainId, hash])
@@ -68,7 +79,9 @@ function TxBody({ chainId, hash, details, tab, onTabChange }: { chainId: number;
   if (tx.error) {
     return (
       <div className="notice notice-danger" role="alert">
-        {tr('Could not read the transaction from the RPC: {error}', { error: tx.error.message.split('\n')[0] })}{' '}
+        {simulation
+          ? tr('Could not simulate the call: {error}', { error: tx.error.message.split('\n')[0] })
+          : tr('Could not read the transaction from the RPC: {error}', { error: tx.error.message.split('\n')[0] })}{' '}
         <button className="link-btn" onClick={() => tx.refetch()}>{tr('Retry')}</button>
       </div>
     )
@@ -113,10 +126,10 @@ function TxBody({ chainId, hash, details, tab, onTabChange }: { chainId: number;
         {tx.isFetching && <span className="spinner" aria-label={tr('Refreshing')} style={{ marginLeft: 'auto' }} />}
       </nav>
       {data.decodeError && <div className="notice notice-warning" role="alert">{tr('Decoding failed: {error}. Check the ABIs you pasted in the Contracts & ABI tab.', { error: data.decodeError })}</div>}
-      {tab === 'overview' && <Overview chainId={chainId} data={data} explorer={explorer} nativeSymbol={nativeSymbol} latestBlock={details.latestBlock} traceRevert={traceRoot?.error ? traceRoot.revert : undefined} traceRoot={traceRoot} />}
+      {tab === 'overview' && <Overview chainId={chainId} data={data} explorer={explorer} nativeSymbol={nativeSymbol} latestBlock={details.latestBlock} traceRevert={traceRoot?.error ? traceRoot.revert : undefined} traceRoot={traceRoot} simulation={simulation} />}
       {tab === 'flow' && <MoneyFlow chainId={chainId} data={data} traceRoot={traceRoot} sender={getAddress(loaded.tx.from)} explorer={explorer} nativeSymbol={nativeSymbol} />}
       {tab === 'logs' && <LogsTab logs={logs} explorer={explorer} />}
-      {tab === 'trace' && <TraceTab details={details} explorer={explorer} nativeSymbol={nativeSymbol} />}
+      {tab === 'trace' && <TraceTab details={details} explorer={explorer} nativeSymbol={nativeSymbol} simulated={Boolean(simulation)} />}
       {tab === 'abi' && <ContractsTab chainId={chainId} contracts={contracts} explorer={explorer} />}
      </NestedDecodeProvider>
     </AddAbiProvider>
@@ -230,7 +243,7 @@ function TxAction({ chainId, data, nativeSymbol }: { chainId: number; data: TxDe
   )
 }
 
-function Overview({ chainId, data, explorer, nativeSymbol, traceRevert, traceRoot, latestBlock }: {
+function Overview({ chainId, data, explorer, nativeSymbol, traceRevert, traceRoot, latestBlock, simulation }: {
   chainId: number
   data: TxDetails
   /** The newest block when the page was loaded, for the confirmation count. */
@@ -241,6 +254,8 @@ function Overview({ chainId, data, explorer, nativeSymbol, traceRevert, traceRoo
   traceRevert?: RevertFrame[]
   /** The call tree, when loaded: its calls below the top level are the internal transactions. */
   traceRoot?: DecodedFrame
+  /** Set for a simulated call: there is no hash and no confirmation, and the fee is an estimate. */
+  simulation?: SimulationInfo
 }) {
   const tr = useT()
   const [more, setMore] = useState(false)
@@ -249,7 +264,9 @@ function Overview({ chainId, data, explorer, nativeSymbol, traceRevert, traceRoo
   const ok = receipt.status === 'success'
   const fee = receipt.gasUsed * receipt.effectiveGasPrice
   const baseFee = block?.baseFeePerGas ?? undefined
-  const confirmations = confirmationsOf(latestBlock, receipt.blockNumber)
+  const confirmations = simulation ? undefined : confirmationsOf(latestBlock, receipt.blockNumber)
+  // A simulated call runs in a block of its own on top of the block it was asked for: that block is shown.
+  const shownBlock = simulation ? simulation.baseBlock ?? receipt.blockNumber - 1n : receipt.blockNumber
   const ts = block ? Number(block.timestamp) : undefined
   const transfers = data.transfers ?? []
   const contracts = data.decoded?.contracts ?? {}
@@ -263,31 +280,42 @@ function Overview({ chainId, data, explorer, nativeSymbol, traceRevert, traceRoo
 
   return (
     <>
-      <p className="subtle" style={{ margin: 0 }}>{tr('Data from {source}.', { source: data.loaded.source === 'RPC' ? tr('the RPC') : data.loaded.source })}</p>
+      {simulation ? (
+        <div className="notice notice-info" role="note">
+          {tr('Simulated with {method} on top of block {block}. Nothing was sent: there is no transaction hash, and the fee is an estimate at that block\'s base fee.', { method: 'eth_simulateV1', block: shownBlock.toString() })}
+        </div>
+      ) : (
+        <p className="subtle" style={{ margin: 0 }}>{tr('Data from {source}.', { source: data.loaded.source === 'RPC' ? tr('the RPC') : data.loaded.source })}</p>
+      )}
       <section className="card ov-card">
-        <Row label={tr('Transaction Hash')} help={tr('A unique identifier generated whenever a transaction is executed.')}>
-          <span className="cluster"><span className="mono break">{tx.hash}</span><CopyButton value={tx.hash} label={tr('Copy transaction hash')} />
-            {explorer && <a className="btn btn-ghost btn-sm" href={`${explorer}/tx/${tx.hash}`} target="_blank" rel="noreferrer" aria-label={tr("Open in the chain's explorer")}><Icon.external /></a>}
-          </span>
-        </Row>
+        {!simulation && (
+          <Row label={tr('Transaction Hash')} help={tr('A unique identifier generated whenever a transaction is executed.')}>
+            <span className="cluster"><span className="mono break">{tx.hash}</span><CopyButton value={tx.hash} label={tr('Copy transaction hash')} />
+              {explorer && <a className="btn btn-ghost btn-sm" href={`${explorer}/tx/${tx.hash}`} target="_blank" rel="noreferrer" aria-label={tr("Open in the chain's explorer")}><Icon.external /></a>}
+            </span>
+          </Row>
+        )}
         <Row label={tr('Method')} help={tr('The function the transaction called, and the calls inside it.')}>
           <TxMethod chainId={chainId} hash={tx.hash} input={tx.input} to={tx.to ?? undefined} />
         </Row>
         <Row label={tr('Status')} help={tr('The status of the transaction.')}>
           <div className="stack" style={{ gap: 'var(--space-2)' }}>
             <span className={`status-pill ${ok ? 'is-ok' : 'is-fail'}`}>{ok ? <Icon.check /> : <Icon.fail />}{ok ? tr('Success') : tr('Fail')}</span>
-            {!ok && <RevertReason frames={traceRevert?.length ? traceRevert : data.revert} note={data.revertNote} fromTrace={Boolean(traceRevert?.length)} />}
+            {!ok && <RevertReason frames={traceRevert?.length ? traceRevert : data.revert} note={data.revertNote} fromTrace={Boolean(traceRevert?.length)} simulated={Boolean(simulation)} />}
           </div>
         </Row>
-        <Row label={tr('Block')} help={tr('Number of the block in which the transaction is recorded.')}>
+        <Row label={simulation ? tr('Simulated On Block') : tr('Block')} help={simulation ? tr('The block the call ran on top of: its state is the state the call saw.') : tr('Number of the block in which the transaction is recorded.')}>
           <span className="cluster">
-            {explorer ? <a className="num" href={`${explorer}/block/${receipt.blockNumber}`} target="_blank" rel="noreferrer">{receipt.blockNumber.toString()}</a> : <span className="num">{receipt.blockNumber.toString()}</span>}
+            {explorer ? <a className="num" href={`${explorer}/block/${shownBlock}`} target="_blank" rel="noreferrer">{shownBlock.toString()}</a> : <span className="num">{shownBlock.toString()}</span>}
             {confirmations !== undefined && <span className="tag num">{tr('{count} Block Confirmations', { count: confirmations.toLocaleString('en-US') })}</span>}
+            {simulation && <span className="tag">{tr('Simulated')}</span>}
           </span>
         </Row>
-        <Row label={tr('Timestamp')} help={tr('The date and time at which the transaction was produced.')}>
-          {ts !== undefined ? <span className="cluster" style={{ gap: 6 }}><Icon.clock /><span>{timeAgo(ts)} ({utc(ts)})</span></span> : <span className="muted">{tr('n/a')}</span>}
-        </Row>
+        {!simulation && (
+          <Row label={tr('Timestamp')} help={tr('The date and time at which the transaction was produced.')}>
+            {ts !== undefined ? <span className="cluster" style={{ gap: 6 }}><Icon.clock /><span>{timeAgo(ts)} ({utc(ts)})</span></span> : <span className="muted">{tr('n/a')}</span>}
+          </Row>
+        )}
 
         <div className="ov-sep" />
         <Row label={tr('Transaction Action')} help={tr('Highlighted events of the transaction.')}>
@@ -359,7 +387,7 @@ function Overview({ chainId, data, explorer, nativeSymbol, traceRevert, traceRoo
             {tx.value === 0n ? <span className="muted num">($0.00)</span> : <UsdValue chainId={chainId} token={zeroAddress} amount={formatEther(tx.value)} paren />}
           </span>
         </Row>
-        <Row label={tr('Transaction Fee')} help={tr('Amount paid to process this transaction in the native currency.')}>
+        <Row label={simulation ? tr('Estimated Fee') : tr('Transaction Fee')} help={simulation ? tr('Gas used times the base fee of the block the call ran on top of.') : tr('Amount paid to process this transaction in the native currency.')}>
           <span className="cluster" style={{ gap: 6 }}>
             <span className="num">{trimNum(formatEther(fee))} {nativeSymbol}</span>
             <UsdValue chainId={chainId} token={zeroAddress} amount={formatEther(fee)} paren />
@@ -411,7 +439,7 @@ function Overview({ chainId, data, explorer, nativeSymbol, traceRevert, traceRoo
   )
 }
 
-function RevertReason({ frames, note, fromTrace }: { frames?: (RevertFrame & { guessed?: boolean })[]; note?: string; fromTrace: boolean }) {
+function RevertReason({ frames, note, fromTrace, simulated = false }: { frames?: (RevertFrame & { guessed?: boolean })[]; note?: string; fromTrace: boolean; simulated?: boolean }) {
   const tr = useT()
   if (!frames?.length) return <span className="muted">{note ?? tr('Reverted with empty data.')}</span>
   const last = frames[frames.length - 1]
@@ -419,7 +447,7 @@ function RevertReason({ frames, note, fromTrace }: { frames?: (RevertFrame & { g
     <div className="revert-box">
       <div>{tr("Fail with error {error}", { error: `'${formatFrame(last)}'` })}{last.guessed && <span className="tag tag-warning" style={{ marginLeft: 8 }}>{tr('Guessed')}</span>}</div>
       {frames.length > 1 && <ol className="frames">{frames.map((f, i) => <li key={i}>{formatFrame(f)}</li>)}</ol>}
-      <div className="subtle" style={{ marginTop: 4 }}>{fromTrace ? tr('From the call trace.') : tr('From replaying the transaction on the state before its block.')}</div>
+      <div className="subtle" style={{ marginTop: 4 }}>{fromTrace ? tr('From the call trace.') : simulated ? tr('From the simulation.') : tr('From replaying the transaction on the state before its block.')}</div>
     </div>
   )
 }
@@ -530,7 +558,7 @@ export function RouterCommands({ commands, explorer, nested = false }: { command
   )
 }
 
-function TraceTab({ details, explorer, nativeSymbol }: { details: ReturnType<typeof useTxDetails>; explorer?: string; nativeSymbol: string }) {
+function TraceTab({ details, explorer, nativeSymbol, simulated }: { details: TxDetailsState; explorer?: string; nativeSymbol: string; simulated: boolean }) {
   const tr = useT()
   const { trace } = details
   return (
@@ -543,7 +571,9 @@ function TraceTab({ details, explorer, nativeSymbol }: { details: ReturnType<typ
         <p className="muted" style={{ margin: 0 }}>{tr('Call trace not available on this RPC ({reason}).', { reason: details.traceUnsupported })}</p>
       ) : !details.traceRequested ? (
         <div className="stack" style={{ alignItems: 'flex-start' }}>
-          <p className="muted" style={{ margin: 0 }}>{tr('Taken with the page from the block explorers (Blockscout) or a public trace RPC built into the app, when one has it. Otherwise it asks your RPCs (Settings) with {method}, only when you press the button: many public RPCs do not offer it, and it is heavy for the node.', { method: 'debug_traceTransaction' })}</p>
+          <p className="muted" style={{ margin: 0 }}>{simulated
+            ? tr('Asks your RPC with {method}, then the public trace RPC built into the app for this network, only when you press the button: many public RPCs do not offer it, and it is heavy for the node.', { method: 'debug_traceCall' })
+            : tr('Taken with the page from the block explorers (Blockscout) or a public trace RPC built into the app, when one has it. Otherwise it asks your RPCs (Settings) with {method}, only when you press the button: many public RPCs do not offer it, and it is heavy for the node.', { method: 'debug_traceTransaction' })}</p>
           <button className="btn btn-soft" onClick={details.loadTrace}>{tr('Load trace')}</button>
         </div>
       ) : trace.data?.status === 'ok' ? (

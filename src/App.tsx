@@ -12,6 +12,7 @@ import { TextComparePage } from './components/text-compare-page'
 import { SignaturesPage } from './components/signatures-page'
 import { EpochPage } from './components/epoch-page'
 import { PoolAddressPage } from './components/pool-address-page'
+import { SimulationView } from './components/tx-view/simulation-view'
 import { CalculatorPage } from './components/calculator-page'
 import { ConvertPage } from './components/convert-page'
 import { DecoderPage } from './components/decoder-page'
@@ -39,7 +40,7 @@ export function App() {
   // A tx, address or swap link carries its chain; start on it so the first read goes to the right network.
   const [chainId, setChainId] = useState(() => {
     const r = parseRoute(window.location.hash)
-    return (r.view === 'tx' || r.view === 'address' || r.view === 'nft' || r.view === 'swap') && r.chainId ? r.chainId : DEFAULT_CHAIN_ID
+    return (r.view === 'tx' || r.view === 'address' || r.view === 'nft' || r.view === 'swap' || r.view === 'simulation') && r.chainId ? r.chainId : DEFAULT_CHAIN_ID
   })
   const connect = useConnectModal()
   const route = useHashRoute()
@@ -59,13 +60,13 @@ export function App() {
   }, [route])
   // A tx, address or swap link carries its chain; follow it so it is read on the right network.
   useEffect(() => {
-    if ((route.view === 'tx' || route.view === 'address' || route.view === 'nft' || route.view === 'swap') && route.chainId && route.chainId !== chainId) {
+    if ((route.view === 'tx' || route.view === 'address' || route.view === 'nft' || route.view === 'swap' || route.view === 'simulation') && route.chainId && route.chainId !== chainId) {
       setChainId(route.chainId)
     }
   }, [route]) // eslint-disable-line react-hooks/exhaustive-deps
   const changeChain = (id: number) => {
     setChainId(id)
-    if (route.view === 'tx' || route.view === 'address' || route.view === 'nft') navigate({ ...route, chainId: id }, { replace: true })
+    if (route.view === 'tx' || route.view === 'address' || route.view === 'nft' || route.view === 'simulation') navigate({ ...route, chainId: id }, { replace: true })
     if (route.view === 'swap') navigate({ view: 'swap', chainId: id }, { replace: true })
   }
   return (
@@ -82,6 +83,7 @@ export function App() {
             : route.view === 'nft' ? <NftPage chainId={chainId} contract={route.contract} tokenId={route.tokenId} />
             : route.view === 'decode' ? <DecoderPage chainId={chainId} query={route.query} />
             : route.view === 'simulate' ? <SimulatorPage chainId={chainId} />
+            : route.view === 'simulation' ? <SimulationView chainId={chainId} sim={route.sim} tab={route.tab ?? 'overview'} onTabChange={(tab) => navigate({ ...route, tab }, { replace: true })} />
             : route.view === 'sign' ? <SignaturesPage chainId={chainId} onConnect={connect.show} tab={route.tab ?? 'message'} query={route.query} onTabChange={(tab) => navigate({ view: 'sign', tab }, { replace: true })} />
             : route.view === 'bridge' ? (
               <Suspense fallback={<div className="card muted cluster" role="status"><span className="spinner" aria-hidden /> {tr('Loading the bridge')}</div>}>

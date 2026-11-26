@@ -60,21 +60,21 @@ export type CallOutcome =
 
 /**
  * Calls `fn` on `address` with `args` as an eth_call: a read, or the simulation of a write from `from` with
- * `value`. The return data is decoded with the function's outputs.
+ * `value`, on the latest block or `blockNumber`. The return data is decoded with the function's outputs.
  */
 export async function callFunction(
   client: SimClient,
   address: Address,
   fn: AbiFunction,
   args: readonly unknown[],
-  opts: { from?: Address; value?: bigint } = {},
+  opts: { from?: Address; value?: bigint; blockNumber?: bigint } = {},
 ): Promise<CallOutcome> {
   const data = encodeFunctionData({ abi: [fn], functionName: fn.name, args } as Parameters<typeof encodeFunctionData>[0])
   const outcome = await simulateTransaction(client, opts.from, {
     to: address,
     data,
     value: opts.value ? toHex(opts.value) : undefined,
-  })
+  }, opts.blockNumber)
   if (outcome.status !== 'success') return outcome
   return { ...outcome, outputs: decodeOutput([fn], data, outcome.returnData) }
 }

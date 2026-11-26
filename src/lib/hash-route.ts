@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getAddress, isAddress, type Address, type Hex } from 'viem'
 import { V4_BY_ID } from '../v4/chains'
 import { parseTxHash } from '../explorer/load-tx'
+import { parseSimulationQuery, writeSimulationQuery, type SimulationQuery } from './simulation-query'
 
 /** The decoder's typed input: `mode=event` for an event log, and `data`, `topics`, `eventData` for its fields. Empty fields are left out of the URL. */
 /**
@@ -25,11 +26,12 @@ export type SignTab = (typeof SIGN_TABS)[number]
 /** The input of the signatures tool's open tab, as query parameters by name. Empty values are left out of the URL. */
 export type SignQuery = Readonly<Record<string, string>>
 
-/** `#/` is the home page with every tool; `#/swap?pool=<id>&chain=<id>` is the swap page on a pool, `#/swap?pools=<id>,<id>&chain=<id>` on a chain of pools in order (old `#/multihop` links open it too); `#/tx/<hash>?chain=<id>` opens a transaction; `#/address/<address>?chain=<id>` opens an address or contract; `#/nft/<contract>/<tokenId>?chain=<id>` opens one NFT; `#/decode?data=<hex>` is the decoder with its input; `#/bridge` is the Wallet Connect bridge; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings; `#/pool-address` sorts token addresses and computes Uniswap v3 pool addresses and v4 PoolIds. */
+/** `#/` is the home page with every tool; `#/swap?pool=<id>&chain=<id>` is the swap page on a pool, `#/swap?pools=<id>,<id>&chain=<id>` on a chain of pools in order (old `#/multihop` links open it too); `#/tx/<hash>?chain=<id>` opens a transaction; `#/address/<address>?chain=<id>` opens an address or contract; `#/nft/<contract>/<tokenId>?chain=<id>` opens one NFT; `#/decode?data=<hex>` is the decoder with its input; `#/bridge` is the Wallet Connect bridge; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings; `#/pool-address` sorts token addresses and computes Uniswap v3 pool addresses and v4 PoolIds; `#/simulation?chain=<id>&to=<address>&data=<hex>&block=<n>…` shows a simulated call as a transaction. */
 export type Route =
   | { view: 'home' } | { view: 'swap'; pools?: readonly string[]; chainId?: number } | { view: 'tx'; hash?: Hex; chainId?: number; tab?: TxTab } | { view: 'address'; address?: Address; chainId?: number; tab?: AddressTab; section?: AddressSection }
   | { view: 'nft'; contract?: Address; tokenId?: bigint; chainId?: number }
   | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert'; query?: ConvertQuery } | { view: 'simulate' } | { view: 'compare' } | { view: 'sign'; tab?: SignTab; query?: SignQuery } | { view: 'pool-address' }
+  | { view: 'simulation'; sim?: SimulationQuery; chainId?: number; tab?: TxTab }
 
 /** A configured chain id from the `chain` query parameter. */
 function chainParam(query: string): number | undefined {
@@ -99,6 +101,9 @@ export function parseRoute(hash: string): Route {
     return Object.keys(q).length ? { view: 'convert', query: q } : { view: 'convert' }
   }
   if (parts[0] === 'pool-address') return { view: 'pool-address' }
+  if (parts[0] === 'simulation') {
+    return { view: 'simulation', sim: parseSimulationQuery(new URLSearchParams(query)), chainId: chainParam(query), tab: tabParam(query, TX_TABS) }
+  }
   if (parts[0] === 'epoch') return { view: 'epoch', input: new URLSearchParams(query).get('input') || undefined }
   // The explorer: one address or transaction hash, read from the same route. A bare `#/explorer` is the explorer home.
   if (parts[0] === 'explorer') {
@@ -156,6 +161,14 @@ export function routeHref(route: Route): string {
     return `#/convert${qs ? `?${qs}` : ''}`
   }
   if (route.view === 'pool-address') return '#/pool-address'
+  if (route.view === 'simulation') {
+    const params = new URLSearchParams()
+    if (route.chainId) params.set('chain', String(route.chainId))
+    if (route.sim) writeSimulationQuery(params, route.sim)
+    if (route.tab && route.tab !== 'overview') params.set('tab', route.tab)
+    const text = params.toString()
+    return `#/simulation${text ? `?${text}` : ''}`
+  }
   if (route.view === 'epoch') return `#/epoch${route.input ? `?${new URLSearchParams({ input: route.input })}` : ''}`
   const params = new URLSearchParams()
   if (route.chainId) params.set('chain', String(route.chainId))

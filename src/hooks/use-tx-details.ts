@@ -9,7 +9,7 @@ import { forgetNames } from '../explorer/contract-names'
 import { clearAbiCache } from '../explorer/resolve-abi'
 import { clearSignatureCache } from '../explorer/signatures'
 import { decodeTx, type DecodeDeps, type DecodedTx } from '../explorer/decode'
-import { decodeRevertWithGuess, replayRevert } from '../explorer/revert'
+import { decodeRevertWithGuess, replayRevert, type ReplayResult } from '../explorer/revert'
 import { erc20Transfers, nftTransfers, wrapTransfers, tokenMetadata, type NftTransfer, type TokenMeta, type TokenTransfer } from '../explorer/transfers'
 import { decodeTrace, fetchCallTrace, fetchDefaultTrace, traceUnsupportedReason, type DecodedFrame, type TraceClient, type TraceResult } from '../explorer/trace'
 import type { ResolvedAbi } from '../explorer/resolve-abi'
@@ -41,10 +41,10 @@ export type TraceDetails =
   | { status: 'error'; message: string }
 
 // What an RPC could not do (such as `debug_traceTransaction`) is remembered per list of RPCs, so a changed list is asked again.
-const rpcKey = (chainId: number) => `${chainId}|${effectiveRpcUrls(chainId).join(' ')}`
+export const rpcKey = (chainId: number) => `${chainId}|${effectiveRpcUrls(chainId).join(' ')}`
 // Part of the trace query key, so a trace answered by one RPC (say "not offered") is not reused after the RPC changes.
 // A hash rather than the URLs, which can carry an API key, and the cache is kept in the browser.
-const rpcId = (chainId: number) => keccak256(toHex(rpcKey(chainId))).slice(0, 18)
+export const rpcId = (chainId: number) => keccak256(toHex(rpcKey(chainId))).slice(0, 18)
 
 /** Name, symbol and decimals of each token: the explorers first, the RPC for the tokens none of them answered. */
 async function tokenInfo(client: PublicClient, chainId: number, tokens: Address[], signal: AbortSignal): Promise<Record<Address, TokenMeta>> {
@@ -58,6 +58,21 @@ async function tokenInfo(client: PublicClient, chainId: number, tokens: Address[
 async function details(client: PublicClient, chainId: number, hash: Hex, signal: AbortSignal): Promise<TxDetails> {
   const loaded = await loadTx(client, chainId, hash, signal)
   if (loaded.kind !== 'mined') return { loaded }
+  return detailsOfMined(client, chainId, loaded, signal, () => replayRevert(client, loaded.tx))
+}
+
+/**
+ * Decodes a mined (or simulated) transaction's input and logs, and finds its transfers, the tokens that moved and,
+ * when it reverted, the reason. `replay` gives the revert data: a mined transaction is replayed on the state before
+ * its block, a simulated one already has it.
+ */
+export async function detailsOfMined(
+  client: PublicClient,
+  chainId: number,
+  loaded: Extract<LoadedTx, { kind: 'mined' }>,
+  signal: AbortSignal,
+  replay: () => Promise<ReplayResult>,
+): Promise<TxDetails> {
   const { tx, receipt } = loaded
   const deps: DecodeDeps = { client, signal }
   const transfers = erc20Transfers(receipt.logs)
@@ -75,10 +90,10 @@ async function details(client: PublicClient, chainId: number, hash: Hex, signal:
   }
   const tokens = await tokensP
   if (receipt.status !== 'reverted' || !tx.to) return { loaded, decoded, transfers, wraps, nfts, tokens, decodeError }
-  const replay = await replayRevert(client, tx)
-  if (replay.kind !== 'reverted') return { loaded, decoded, transfers, wraps, nfts, tokens, decodeError, revertNote: replay.note }
+  const replayed = await replay()
+  if (replayed.kind !== 'reverted') return { loaded, decoded, transfers, wraps, nfts, tokens, decodeError, revertNote: replayed.note }
   const abis = Object.values(decoded?.contracts ?? {}).flatMap((c) => (c.abi ? [c.abi] : []))
-  const revert = await decodeRevertWithGuess(replay.data, abis, { signal })
+  const revert = await decodeRevertWithGuess(replayed.data, abis, { signal })
   return { loaded, decoded, transfers, wraps, nfts, tokens, decodeError, revert }
 }
 
@@ -212,3 +227,6 @@ export function useTxDetails(chainId: number, hash: Hex | undefined) {
 
 /** Every fungible token movement of a transaction: its Transfer logs, and wrapping or unwrapping of the native token. */
 export const tokenMoves = (data: TxDetails): TokenTransfer[] => [...(data.transfers ?? []), ...(data.wraps ?? [])]
+
+/** What the transaction view reads: the transaction's data and trace, and how to refresh them. A simulation gives the same. */
+export type TxDetailsState = ReturnType<typeof useTxDetails>

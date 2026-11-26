@@ -28,13 +28,39 @@ const shortMessage = (e: unknown) => {
   return text.split('\n')[0]
 }
 
-/** The state overrides in eth_simulateV1's form: per address, a balance, a nonce and a storage diff. */
-function stateOverridesOf(overrides: AccountOverride[]) {
+/** The state overrides in the form eth_simulateV1 and debug_traceCall take: per address, a balance, a nonce and a storage diff. */
+export function stateOverridesOf(overrides: AccountOverride[]) {
   return Object.fromEntries(overrides.map((o) => [o.address, {
     ...(o.balance !== undefined ? { balance: toHex(o.balance) } : {}),
     ...(o.nonce !== undefined ? { nonce: toHex(o.nonce) } : {}),
     ...(o.stateDiff?.length ? { stateDiff: Object.fromEntries(o.stateDiff.map((s) => [s.slot, s.value])) } : {}),
   }]))
+}
+
+/** A transaction as a JSON-RPC call object: only the fields that are well-formed hex, the sender when there is one. */
+export function callObjectOf(from: Address | undefined, tx: DappTransaction): Record<string, Hex> {
+  const to = typeof tx.to === 'string' && isAddress(tx.to) ? tx.to : undefined
+  const rawData = typeof tx.data === 'string' ? tx.data : tx.input
+  const data = typeof rawData === 'string' && isHex(rawData) ? rawData : undefined
+  return {
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+    ...(data ? { data } : {}),
+    ...(typeof tx.value === 'string' && isHex(tx.value) ? { value: tx.value } : {}),
+    ...(typeof tx.gas === 'string' && isHex(tx.gas) ? { gas: tx.gas } : {}),
+  }
+}
+
+/** The block tag a call runs on: a block number, or the latest block. */
+export const blockTagOf = (blockNumber: bigint | undefined) => (blockNumber === undefined ? 'latest' : toHex(blockNumber))
+
+/** The parameters of eth_simulateV1 for one call on top of a block. `full` asks for the simulated transaction itself, not only its hash. */
+export function simulateV1Params(from: Address | undefined, tx: DappTransaction, blockNumber: bigint | undefined, overrides: AccountOverride[] = [], full = false): unknown[] {
+  const blockStateCall = {
+    ...(overrides.length ? { stateOverrides: stateOverridesOf(overrides) } : {}),
+    calls: [callObjectOf(from, tx)],
+  }
+  return [{ blockStateCalls: [blockStateCall], validation: false, ...(full ? { returnFullTransactions: true } : {}) }, blockTagOf(blockNumber)]
 }
 
 /**
@@ -48,27 +74,10 @@ export async function simulateEvents(
   blockNumber: bigint | undefined,
   overrides: AccountOverride[] = [],
 ): Promise<SimulationEvents> {
-  const to = typeof tx.to === 'string' && isAddress(tx.to) ? tx.to : undefined
-  const rawData = typeof tx.data === 'string' ? tx.data : tx.input
-  const data = typeof rawData === 'string' && isHex(rawData) ? rawData : undefined
-  const call = {
-    ...(from ? { from } : {}),
-    ...(to ? { to } : {}),
-    ...(data ? { data } : {}),
-    ...(typeof tx.value === 'string' && isHex(tx.value) ? { value: tx.value } : {}),
-    ...(typeof tx.gas === 'string' && isHex(tx.gas) ? { gas: tx.gas } : {}),
-  }
-  const blockStateCall = {
-    ...(overrides.length ? { stateOverrides: stateOverridesOf(overrides) } : {}),
-    calls: [call],
-  }
   let blocks: unknown
   try {
     const request = client.request as unknown as (args: { method: string; params: unknown[] }) => Promise<unknown>
-    blocks = await request({
-      method: 'eth_simulateV1',
-      params: [{ blockStateCalls: [blockStateCall], validation: false }, blockNumber === undefined ? 'latest' : toHex(blockNumber)],
-    })
+    blocks = await request({ method: 'eth_simulateV1', params: simulateV1Params(from, tx, blockNumber, overrides) })
   } catch (e) {
     return { status: 'unavailable', reason: shortMessage(e) }
   }

@@ -69,7 +69,8 @@ export const TOOLS: readonly Tool[] = [
     href: () => routeHref({ view: 'bridge' }), roles: ['developer'],
   },
   {
-    view: 'simulate', label: 'Simulator', title: 'Simulate a call or transaction',
+    view: 'simulate', views: ['simulation'], label: 'Simulator', title: 'Simulate a call or transaction',
+    pageTitles: { simulation: 'Simulated transaction' },
     description: 'Paste a cast command, a transaction JSON or a viem error log and run it as an eth_call: see whether it succeeds or reverts, and why. Nothing is sent.',
     href: () => routeHref({ view: 'simulate' }), roles: ['developer'],
   },

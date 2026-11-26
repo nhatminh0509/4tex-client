@@ -1,8 +1,11 @@
 import { useId, useMemo, useState } from 'react'
 import { createPublicClient, http, type AbiFunction, type Address, type Hex } from 'viem'
 import { useAccount, usePublicClient } from 'wagmi'
-import type { SimulationOutcome } from '../bridge/simulate'
-import { abiFunctions, callOf, encodeCall, formOf, parseAbiList, parseFormInput, parseSimulationInput, senderOf, signatureOf, simulateInput, simulateInputEvents, type CallArgs, type FormFields, type OverrideRow, type ParsedInput, type TokenRow, type SimulationInput } from '../explorer/simulate-input'
+import { simulateTransaction, type SimulationOutcome } from '../bridge/simulate'
+import { simulatedEvents } from '../explorer/simulate-events'
+import { routeHref } from '../lib/hash-route'
+import type { SimulationQuery } from '../lib/simulation-query'
+import { abiFunctions, callOf, encodeCall, formOf, parseAbiList, parseFormInput, parseSimulationInput, senderOf, signatureOf, prepareSimulation, type CallArgs, type FormFields, type OverrideRow, type ParsedInput, type TokenRow, type SimulationInput } from '../explorer/simulate-input'
 import { useT } from '../lib/i18n'
 import type { SimulationEvents } from '../explorer/simulate-events'
 import { SimulatedEvents } from './tx-view/event-list'
@@ -12,7 +15,8 @@ import { CopyButton, ValueRow } from './ui'
 
 const SOURCE_NAMES: Record<SimulationInput['source'], string> = { cast: 'cast command', tx: 'transaction JSON', viem: 'viem error log', form: 'the form' }
 
-type Run = { input: SimulationInput; sender?: Address; outcome: SimulationOutcome; events: SimulationEvents }
+/** A finished run: its result and events, and the simulation as a link opens it (`sim`, when the call could be prepared). */
+type Run = { input: SimulationInput; sender?: Address; outcome: SimulationOutcome; events: SimulationEvents; sim?: SimulationQuery }
 
 const EMPTY_FORM: FormFields = { from: '', to: '', value: '', unit: 'ether', gas: '', block: '', data: '', rpc: '', overrides: [], tokens: [] }
 
@@ -64,11 +68,19 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
     if (!runner) return
     setRunning(true)
     try {
+      // The call runs on a fixed block, so the link to it shows the same result whenever it is opened.
+      const block = input.blockNumber ?? await runner.getBlockNumber().catch(() => undefined)
+      const call = await prepareSimulation(runner, input, connected)
+      if (!call.ok) {
+        setRun({ input, sender: senderOf(input, connected), outcome: { status: 'failed', reason: call.error }, events: { status: 'unavailable', reason: call.error } })
+        return
+      }
       const [outcome, events] = await Promise.all([
-        simulateInput(runner, input, connected, abi.abis),
-        simulateInputEvents(runner, input, connected, chainId, abi.abis),
+        simulateTransaction(runner, call.from, call.tx, block, abi.abis, call.overrides),
+        simulatedEvents(runner, chainId, call.from, call.tx, block, call.overrides, abi.abis),
       ])
-      setRun({ input, sender: senderOf(input, connected), outcome, events })
+      const sim: SimulationQuery = { from: call.from, to: input.to, data: input.data, value: input.value, gas: input.gas, block, overrides: call.overrides, rpc: input.rpcUrl }
+      setRun({ input, sender: senderOf(input, connected), outcome, events, sim })
     } finally {
       setRunning(false)
     }
@@ -111,6 +123,12 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
           idPrefix={uid}
       />
       {run && <Result run={run} />}
+      {run?.sim && (
+        <div className="cluster">
+          <a className="btn btn-soft btn-sm" href={routeHref({ view: 'simulation', chainId, sim: run.sim })} target="_blank" rel="noreferrer">{tr('View as transaction')}</a>
+          <span className="subtle">{tr('Opens the call as a transaction page, with its trace and money flow, on block {block}.', { block: run.sim.block?.toString() ?? tr('latest') })}</span>
+        </div>
+      )}
       {run && <SimulatedEvents events={run.events} explorer={V4_BY_ID.get(chainId)?.chain.blockExplorers?.default.url} />}
     </>
   )
