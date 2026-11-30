@@ -35,6 +35,9 @@ export type V4Chain = { chain: Chain } & V4Contracts
 
 const entry = (chain: Chain, contracts: V4Contracts): V4Chain => ({ chain, ...contracts })
 
+/** Robinhood's explorer links go to Etherscan rather than viem's Blockscout; ABIs still come from Blockscout (abi-sources.ts). */
+const robinhoodChain: Chain = { ...robinhood, blockExplorers: { default: { name: 'Etherscan', url: 'https://robin.etherscan.io' } } }
+
 export const V4_CHAINS: readonly V4Chain[] = [
   entry(mainnet, {
     poolManager: '0x000000000004444c5dc75cB358380D2e3dE08A90',
@@ -235,7 +238,7 @@ export const V4_CHAINS: readonly V4Chain[] = [
     wrappedNative: '0xBbBcC62853a5fA27b93d6Bab3E6F7ce841E25Df2',
     nativeWrap: false, // native currency is USD, not a wrappable coin
   }),
-  entry(robinhood, {
+  entry(robinhoodChain, {
     poolManager: '0x8366a39CC670B4001A1121B8F6A443A643e40951',
     positionManager: '0x58daec3116aae6D93017bAAea7749052E8a04fA7',
     stateView: '0xF3334192D15450CdD385c8B70e03f9A6bD9E673b',
