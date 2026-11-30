@@ -46,6 +46,12 @@ export async function createForkAccount(rpcUrl: string) {
     .extend(publicActions)
     .extend(walletActions)
   await client.setBalance({ address: account.address, value: parseEther('100000') })
+  // anvil otherwise stamps blocks with the wall clock, so several blocks can share one second and the next
+  // block may or may not start a new one. Uniswap v2 pairs and v3 pools only write their price oracle when
+  // block.timestamp moved since their last swap, so a gas estimate made in the old second can miss those
+  // writes and the mined transaction runs out of gas. A fixed one-second step makes every block's timestamp
+  // known in advance, so estimates and mined blocks see the same timestamp.
+  await client.setBlockTimestampInterval({ interval: 1 })
   return { client, account }
 }
 

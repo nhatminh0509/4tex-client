@@ -139,8 +139,10 @@ describe('fork: native currency at both ends (ETH → v2 USDC → v3 → ETH)', 
     const amount = parseEther('0.3')
     const r = await swapRoute([v2, v3], WETH, { mode: 'exactIn', amount, payNative: true, receiveNative: true })
     expect(r.approvals).toBe(0)
-    // Paid and received are both ETH, so the wallet sees one net change: the round trip's fees and price impact.
-    expect(r.deltaIn).toBeLessThan(0n)
+    // Paid and received are both ETH, so the wallet sees one net change: what the route returned minus what it
+    // took. Its sign is up to the market: the fork follows live Base, where the v2 and v3 prices can drift far
+    // enough apart that the round trip earns, so the check is that the net is exactly the quoted one.
+    expect(r.deltaIn).toBe(r.amounts[2] - amount)
     expect(r.deltaIn).toBeGreaterThan(-amount)
     expect(r.deltaIn).toBeGreaterThanOrEqual(r.limit - amount)
     expect(await routerHoldings()).toEqual(EMPTY)
@@ -150,9 +152,10 @@ describe('fork: native currency at both ends (ETH → v2 USDC → v3 → ETH)', 
     const want = parseEther('0.1')
     const r = await swapRoute([v2, v3], WETH, { mode: 'exactOut', amount: want, payNative: true, receiveNative: true })
     expect(r.approvals).toBe(0)
-    // Net ETH change = received (want) - paid, and paid never exceeds the maximum in.
+    // Net ETH change = received (want) - paid. Paying exactly the quoted input, not the maximum sent along,
+    // shows the unspent ETH came back; paid never exceeds the maximum in.
+    expect(r.deltaIn).toBe(want - r.amounts[0])
     expect(r.deltaIn).toBeGreaterThanOrEqual(want - r.limit)
-    expect(r.deltaIn).toBeLessThan(0n)
     expect(await routerHoldings()).toEqual(EMPTY)
   })
 })
