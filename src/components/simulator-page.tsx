@@ -4,14 +4,14 @@ import { useAccount, usePublicClient } from 'wagmi'
 import { simulateTransaction, type SimulationOutcome } from '../bridge/simulate'
 import { simulatedEvents } from '../explorer/simulate-events'
 import { routeHref } from '../lib/hash-route'
-import type { SimulationQuery } from '../lib/simulation-query'
+import { tenderlySimulationUrl, type SimulationQuery } from '../lib/simulation-query'
 import { abiFunctions, callOf, encodeCall, formOf, parseAbiList, parseFormInput, parseSimulationInput, senderOf, signatureOf, prepareSimulation, type CallArgs, type FormFields, type OverrideRow, type ParsedInput, type TokenRow, type SimulationInput } from '../explorer/simulate-input'
 import { useT } from '../lib/i18n'
 import type { SimulationEvents } from '../explorer/simulate-events'
 import { SimulatedEvents } from './tx-view/event-list'
 import { V4_BY_ID } from '../v4/chains'
 import { listAbis, useAbiStoreVersion } from '../lib/abi-store'
-import { CopyButton, ValueRow } from './ui'
+import { CopyButton, Icon, ValueRow } from './ui'
 
 const SOURCE_NAMES: Record<SimulationInput['source'], string> = { cast: 'cast command', tx: 'transaction JSON', viem: 'viem error log', form: 'the form' }
 
@@ -86,6 +86,7 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
     }
   }
 
+  const tenderly = run?.sim && tenderlySimulationUrl(chainId, run.sim)
   return (
     <>
       <div className="intro">
@@ -126,6 +127,7 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
       {run?.sim && (
         <div className="cluster">
           <a className="btn btn-soft btn-sm" href={routeHref({ view: 'simulation', chainId, sim: run.sim })} target="_blank" rel="noreferrer">{tr('View as transaction')}</a>
+          {tenderly && <a className="btn btn-ghost btn-sm" href={tenderly} target="_blank" rel="noreferrer" title={tr('Opens the same call in Tenderly. State overrides and your RPC are not carried over.')}>{tr('Open in Tenderly')} <Icon.external /></a>}
           <span className="subtle">{tr('Opens the call as a transaction page, with its trace and money flow, on block {block}.', { block: run.sim.block?.toString() ?? tr('latest') })}</span>
         </div>
       )}

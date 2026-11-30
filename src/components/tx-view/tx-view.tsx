@@ -56,7 +56,8 @@ export function TxView({ chainId, hash, tab, onTabChange }: { chainId: number; h
 }
 
 /** A simulated call shown as a transaction: the block it ran on top of. */
-export type SimulationInfo = { baseBlock?: bigint }
+/** `tenderlyUrl` opens the same call in Tenderly's simulator. */
+export type SimulationInfo = { baseBlock?: bigint; tenderlyUrl?: string }
 
 /** The sections of a transaction page. With `simulation`, the data is a simulated call's and the page says so. */
 export function TxBody({ chainId, hash, details, tab, onTabChange, simulation }: {
@@ -283,6 +284,7 @@ function Overview({ chainId, data, explorer, nativeSymbol, traceRevert, traceRoo
       {simulation ? (
         <div className="notice notice-info" role="note">
           {tr('Simulated with {method} on top of block {block}. Nothing was sent: there is no transaction hash, and the fee is an estimate at that block\'s base fee.', { method: 'eth_simulateV1', block: shownBlock.toString() })}
+          {simulation.tenderlyUrl && <>{' '}<a href={simulation.tenderlyUrl} target="_blank" rel="noreferrer" title={tr('Opens the same call in Tenderly. State overrides and your RPC are not carried over.')}>{tr('Open in Tenderly')} <Icon.external /></a></>}
         </div>
       ) : (
         <p className="subtle" style={{ margin: 0 }}>{tr('Data from {source}.', { source: data.loaded.source === 'RPC' ? tr('the RPC') : data.loaded.source })}</p>

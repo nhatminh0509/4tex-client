@@ -1059,6 +1059,8 @@ export const VI: Record<string, string> = {
   'Simulate again': 'Mô phỏng lại',
   'This link names no call to simulate. Run a call in the Simulator, or in the Simulate tab of a contract, then open it as a transaction.': 'Link này không chứa lời gọi nào để mô phỏng. Hãy chạy một lời gọi trong Simulator hoặc tab Simulate của contract, rồi mở nó dưới dạng transaction.',
   'View as transaction': 'Xem như transaction',
+  'Open in Tenderly': 'Mở trên Tenderly',
+  'Opens the same call in Tenderly. State overrides and your RPC are not carried over.': 'Mở cùng lời gọi này trên Tenderly. State override và RPC của bạn không được chuyển sang.',
   'Opens the call as a transaction page, with its trace and money flow, on block {block}.': 'Mở lời gọi thành trang transaction, có trace và money flow, trên block {block}.',
   // @@more
 }

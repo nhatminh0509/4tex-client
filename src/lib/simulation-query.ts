@@ -83,3 +83,21 @@ export function writeSimulationQuery(params: URLSearchParams, sim: SimulationQue
   }
   if (sim.rpc) params.set('rpc', sim.rpc)
 }
+
+/**
+ * A link that opens the same call in Tenderly's simulator, prefilled through its query parameters. Tenderly reads
+ * only the call itself from it: state overrides and a custom RPC are not carried, and Tenderly asks you to sign in.
+ */
+export function tenderlySimulationUrl(chainId: number, sim: SimulationQuery): string | undefined {
+  if (!sim.to) return undefined
+  const params = new URLSearchParams({ network: String(chainId), contractAddress: sim.to })
+  if (sim.data && sim.data !== '0x') params.set('rawFunctionInput', sim.data)
+  if (sim.from) params.set('from', sim.from)
+  if (sim.value) params.set('value', sim.value.toString())
+  if (sim.gas !== undefined) params.set('gas', sim.gas.toString())
+  if (sim.block !== undefined) {
+    params.set('block', sim.block.toString())
+    params.set('blockIndex', '0')
+  }
+  return `https://dashboard.tenderly.co/simulator/new?${params}`
+}
