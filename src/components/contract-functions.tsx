@@ -11,6 +11,7 @@ import { simulatedEvents, type SimulateRequestClient, type SimulationEvents } fr
 import type { ProxyClient } from '../explorer/proxy'
 import { routeHref, txHref } from '../lib/hash-route'
 import { lowerAddress } from '../lib/address-case'
+import { inputsKey, loadFunctionInputs, saveFunctionInputs } from '../lib/function-inputs'
 import { defaultRpcUrls } from '../lib/rpc-config'
 import { useT } from '../lib/i18n'
 import { getV4Chain } from '../v4/chains'
@@ -85,12 +86,21 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
   const client = usePublicClient({ chainId })
   const { address: account, chainId: walletChainId, isConnected } = useAccount()
   const { switchChainAsync } = useSwitchChain()
-  const [texts, setTexts] = useState<string[]>(() => initialTexts ?? fn.inputs.map(() => ''))
-  const [value, setValue] = useState('')
+  // The form comes back with what was last typed for this function of this contract; a prefill from parsed calldata wins.
+  const storageKey = inputsKey(chainId, address, functionSignature(fn))
+  const [saved] = useState(() => loadFunctionInputs(storageKey, fn.inputs.length))
+  const [texts, setTexts] = useState<string[]>(() => initialTexts ?? saved?.texts ?? fn.inputs.map(() => ''))
+  const [value, setValue] = useState(() => saved?.value ?? '')
   const [from, setFrom] = useState(() => {
+    if (saved?.from) return saved.from
     const start = defaultFrom ?? account
     return start ? lowerAddress(start) : ''
   })
+  // `from` is saved only once it differs from the address it starts with, so a wallet's address is not pinned.
+  const [startFrom] = useState(from)
+  useEffect(() => {
+    saveFunctionInputs(storageKey, { texts, value, from: from === startFrom && !saved?.from ? '' : from })
+  }, [storageKey, texts, value, from, startFrom, saved])
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const [result, setResult] = useState<Result>()
