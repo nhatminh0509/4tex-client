@@ -1,7 +1,7 @@
 ---
 name: ak-interview-docs
-description: "Turn a user's vision and decisions into durable docs (README, ADR, strategy, principles) through a guided interview."
-when_to_use: "Use when the user's answers, not AI proposals, should be the document."
+description: "Biến tầm nhìn và quyết định của người dùng thành tài liệu lâu dài (README, ADR, chiến lược, nguyên tắc) qua một buổi phỏng vấn có hướng dẫn."
+when_to_use: "Dùng khi câu trả lời của người dùng, không phải đề xuất của AI, phải trở thành tài liệu."
 category: workflow
 keywords: [interview, documentation, adr, strategy, vision]
 license: Proprietary; includes MIT-licensed third-party material, see LICENSE.txt

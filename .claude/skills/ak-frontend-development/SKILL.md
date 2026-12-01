@@ -1,7 +1,7 @@
 ---
 name: ak-frontend-development
-description: "Build React/TypeScript frontends with Suspense, lazy loading, useSuspenseQuery, MUI v7 and TanStack Router."
-when_to_use: "Invoke for frontend components or performance work."
+description: "Xây dựng frontend React/TypeScript với Suspense, lazy loading, useSuspenseQuery, MUI v7 và TanStack Router."
+when_to_use: "Dùng cho component frontend hoặc tối ưu hiệu năng."
 category: engineering
 keywords: [react, typescript, components, mui]
 argument-hint: "[component or feature]"

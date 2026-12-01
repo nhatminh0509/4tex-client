@@ -1,7 +1,7 @@
 ---
 name: ak-scenario
-description: "Generate edge cases and test scenarios by decomposing a feature across 12 dimensions."
-when_to_use: "Invoke for risk discovery, QA planning or regression design."
+description: "Tạo edge case và kịch bản kiểm thử bằng cách phân rã một tính năng theo 12 chiều."
+when_to_use: "Dùng để phát hiện rủi ro, lập kế hoạch QA hoặc thiết kế regression."
 category: workflow
 keywords: [edge-cases, test-scenarios, dimensions, saturation, iterations]
 argument-hint: "<file path or feature description> [--iterations N] [--saturation]"

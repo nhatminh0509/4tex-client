@@ -1,7 +1,7 @@
 ---
 name: ak-remotion
-description: "Build programmatic video with Remotion in React, including animated sequences and data-driven renders."
-when_to_use: "Invoke for React-based video generation."
+description: "Tạo video bằng code với Remotion trong React, gồm chuỗi hoạt ảnh và render theo dữ liệu."
+when_to_use: "Dùng để tạo video dựa trên React."
 category: media
 keywords: [video, react, remotion, rendering]
 metadata:

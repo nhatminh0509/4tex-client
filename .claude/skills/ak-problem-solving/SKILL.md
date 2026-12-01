@@ -1,7 +1,7 @@
 ---
 name: ak-problem-solving
-description: "Apply systematic techniques when stuck: complexity spirals, innovation blocks, recurring patterns, assumptions, simplification or scale."
-when_to_use: "Invoke for structured reframing of a blocked problem."
+description: "Áp dụng kỹ thuật có hệ thống khi bế tắc: độ phức tạp leo thang, tắc ý tưởng, mẫu lặp lại, giả định, đơn giản hóa hoặc quy mô."
+when_to_use: "Dùng để nhìn lại một vấn đề đang bế tắc theo cách có cấu trúc."
 category: reasoning
 keywords: [problem-solving, stuck, patterns, simplify]
 argument-hint: "[problem description] [--ultra]"

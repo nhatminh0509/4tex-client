@@ -1,7 +1,7 @@
 ---
 name: ak-predict
-description: "Have 5 expert personas debate a change to catch architecture, security, performance and UX issues early."
-when_to_use: "Invoke before major features or risky changes."
+description: "Cho 5 persona chuyên gia tranh luận về một thay đổi để sớm phát hiện vấn đề kiến trúc, bảo mật, hiệu năng và UX."
+when_to_use: "Dùng trước các tính năng lớn hoặc thay đổi rủi ro."
 category: reasoning
 keywords: [prediction, debate, review, risk]
 argument-hint: "<feature description or change proposal> [--files <glob>] [--chain reason|probe]"

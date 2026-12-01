@@ -1,7 +1,7 @@
 ---
 name: ak-vibe
-description: "Run the vibe pipeline to PR readiness: worktree, plan, cook/fix, code-review, ship, review-pr; --both ships beta then stable, --ultra verifies, --advice uses kongming."
-when_to_use: "Invoke to take a GitHub issue or request through shipping, merge and CI convergence."
+description: "Chạy pipeline vibe tới khi PR sẵn sàng: worktree, plan, cook/fix, code-review, ship, review-pr; --both ship bản beta rồi stable, --ultra để xác minh, --advice dùng kongming."
+when_to_use: "Dùng để đưa một GitHub issue hoặc yêu cầu đi hết tới ship, merge và CI ổn định."
 category: workflow
 keywords: [vibe, pipeline, autonomous, ship, worktree, plan, cook, fix, review-pr, ci, advice, kongming, ultra, debug, research, test, docs]
 argument-hint: "[--ship] [--beta] [--both] [--advice] [--ultra] <github-issue-url | feature request>"

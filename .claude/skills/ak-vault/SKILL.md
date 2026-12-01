@@ -1,7 +1,7 @@
 ---
 name: ak-vault
-description: "Store, find, sync, rotate, and use secrets (API keys, tokens, .env values) through AgentKit's `ak secrets` vault without ever printing a value, while honoring a user's recorded choice of .env files or another secret manager. Use when a task touches a credential, a .env.* file, or a deploy or API call that needs a key."
-when_to_use: "Invoke when a task stores, finds, rotates, syncs, imports, or uses a credential, or meets .env.* files. It reads the recorded secret store choice first and asks at most once."
+description: "Lưu, tìm, đồng bộ, xoay vòng và sử dụng secret (API key, token, giá trị .env) qua vault `ak secrets` của AgentKit mà không bao giờ in ra giá trị, đồng thời tôn trọng lựa chọn đã ghi của người dùng về file .env hoặc trình quản lý secret khác. Dùng khi tác vụ đụng tới credential, file .env.*, hoặc lệnh deploy hay gọi API cần key."
+when_to_use: "Dùng khi tác vụ lưu, tìm, xoay vòng, đồng bộ, nhập hoặc sử dụng credential, hoặc gặp file .env.*. Skill đọc lựa chọn kho secret đã ghi trước và chỉ hỏi tối đa một lần."
 category: workflow
 keywords: [secrets, vault, credentials, api-key, token, dotenv, env-file, ak-secrets, sync, rotate, import-env]
 argument-hint: "[store|find|sync|use|rotate|import] [ref or .env path]"

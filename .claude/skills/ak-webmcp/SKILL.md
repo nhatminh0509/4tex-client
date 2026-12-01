@@ -1,7 +1,7 @@
 ---
 name: ak-webmcp
-description: "Build agent-ready websites with browser WebMCP tools, schemas, safety annotations and evals; server MCP belongs to ak-mcp-builder."
-when_to_use: "Invoke to expose page actions to in-browser AI agents via document.modelContext."
+description: "Xây dựng website sẵn sàng cho agent với công cụ WebMCP trên trình duyệt, schema, chú thích an toàn và eval; MCP phía server thuộc ak-mcp-builder."
+when_to_use: "Dùng để cung cấp thao tác trên trang cho AI agent trong trình duyệt qua document.modelContext."
 category: engineering
 keywords: [webmcp, model-context, browser-agents, document-modelcontext, agentic-web]
 argument-hint: "[page, form, or feature to expose as a tool]"

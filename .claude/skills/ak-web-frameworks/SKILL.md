@@ -1,7 +1,7 @@
 ---
 name: ak-web-frameworks
-description: "Build Next.js (App Router, RSC, SSR, ISR) React apps, Turborepo monorepos and SEO/GEO surfaces: sitemap, robots, llms.txt, .md pages, social cards, JSON-LD."
-when_to_use: "Invoke for server rendering, build caching, shared dependencies or open-in-AI actions."
+description: "Xây dựng app React Next.js (App Router, RSC, SSR, ISR), monorepo Turborepo và các bề mặt SEO/GEO: sitemap, robots, llms.txt, trang .md, social card, JSON-LD."
+when_to_use: "Dùng cho server rendering, cache build, dependency dùng chung hoặc thao tác open-in-AI."
 category: engineering
 keywords: [nextjs, turborepo, ssr, isr, rsc, seo, llms-txt, open-graph]
 license: Proprietary

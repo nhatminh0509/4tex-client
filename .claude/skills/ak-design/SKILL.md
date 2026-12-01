@@ -1,7 +1,7 @@
 ---
 name: ak-design
-description: "Design brand identity, logos, banners, posters, design tokens and visual campaign assets."
-when_to_use: "Invoke for brand systems or corporate identity; not for UI code patterns."
+description: "Thiết kế nhận diện thương hiệu, logo, banner, poster, design token và tài sản hình ảnh cho chiến dịch."
+when_to_use: "Dùng cho hệ thống thương hiệu hoặc nhận diện doanh nghiệp; không dùng cho mẫu code UI."
 category: design
 keywords: [brand, logo, CIP, banners, posters, identity]
 argument-hint: "[design-type] [context]"

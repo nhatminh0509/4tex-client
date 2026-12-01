@@ -1,7 +1,7 @@
 ---
 name: ak-databases
-description: "Design schemas and SQL/NoSQL queries for MongoDB and PostgreSQL: aggregation, indexes, migrations, replication, performance, psql CLI."
-when_to_use: "Invoke when database design, not app code, is the main work."
+description: "Thiết kế schema và truy vấn SQL/NoSQL cho MongoDB và PostgreSQL: aggregation, index, migration, replication, hiệu năng, psql CLI."
+when_to_use: "Dùng khi việc chính là thiết kế cơ sở dữ liệu, không phải code ứng dụng."
 category: engineering
 keywords: [mongodb, postgresql, sql, schemas, queries]
 license: Proprietary

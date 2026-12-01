@@ -1,7 +1,7 @@
 ---
 name: ak-test
-description: "Run unit, integration, e2e and UI tests with coverage analysis, build verification, visual regression and QA reports."
-when_to_use: "Invoke for running or designing validation suites."
+description: "Chạy test unit, integration, e2e và UI với phân tích coverage, xác minh build, visual regression và báo cáo QA."
+when_to_use: "Dùng để chạy hoặc thiết kế bộ kiểm tra."
 category: workflow
 keywords: [test, unit, integration, e2e, coverage]
 argument-hint: "[context] OR ui [url] OR create|optimize|audit [scope] [--advice] [--ultra] [--interview]"

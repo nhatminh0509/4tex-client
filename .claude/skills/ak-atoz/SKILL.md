@@ -1,7 +1,7 @@
 ---
 name: ak-atoz
-description: "Take a request A to Z: lock scope via ak-advise, collect all prerequisites first, then run parallel sub-sessions on a GitHub issue until each Done-means item is verified."
-when_to_use: "Invoke for one upfront confirmation, no check-ins; advice or preflight only goes to ak-advise or ak-goal-warmup."
+description: "Thực hiện yêu cầu từ A đến Z: chốt phạm vi qua ak-advise, thu thập đủ điều kiện tiên quyết trước, rồi chạy các sub-session song song trên một GitHub issue cho đến khi từng mục Done-means được xác minh."
+when_to_use: "Dùng khi chỉ muốn xác nhận một lần từ đầu, không hỏi lại giữa chừng; chỉ cần lời khuyên hoặc preflight thì dùng ak-advise hoặc ak-goal-warmup."
 category: workflow
 keywords: [autonomous, end-to-end, scope-lock, prerequisites, orchestration, delivery]
 argument-hint: "\"<request or URL>\" [--yagni]"

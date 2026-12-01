@@ -1,7 +1,7 @@
 ---
 name: ak-repomix
-description: "Pack repositories into AI-friendly XML, Markdown or plain-text files with Repomix."
-when_to_use: "Invoke for onboarding, LLM context, security audits or library analysis."
+description: "Đóng gói repository thành file XML, Markdown hoặc văn bản thuần thân thiện với AI bằng Repomix."
+when_to_use: "Dùng cho onboarding, context cho LLM, audit bảo mật hoặc phân tích thư viện."
 category: engineering
 keywords: [codebase, pack, snapshot, llm-context]
 argument-hint: "[path] [--style xml|markdown|plain|json]"

@@ -1,7 +1,7 @@
 ---
 name: ak-goal-warmup
-description: "Prepare a long /goal or autonomous run: lock a user-approved Outcome Contract, plan without drift, preflight, hand off Ready/Blocked/Decision; never auto-starts /goal."
-when_to_use: "Invoke before expensive multi-phase work when blockers must surface first."
+description: "Chuẩn bị cho một lần chạy /goal dài hoặc tự động: chốt Outcome Contract được người dùng duyệt, lập plan không lệch hướng, preflight, bàn giao Ready/Blocked/Decision; không bao giờ tự khởi động /goal."
+when_to_use: "Dùng trước công việc nhiều phase tốn kém khi cần phát hiện vướng mắc từ trước."
 category: workflow
 keywords: [goal, warmup, preflight, outcome-contract, readiness, codex-goal, long-running]
 argument-hint: "\"<goal>\" [--fast]"

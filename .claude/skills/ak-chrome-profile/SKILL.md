@@ -1,7 +1,7 @@
 ---
 name: ak-chrome-profile
-description: "Drive a real Google Chrome profile via Chrome DevTools MCP with the chrome-profile CLI, deterministic profile discovery and URL-anchor tab selection."
-when_to_use: "Invoke when automation needs the user's own cookies or account."
+description: "Điều khiển một profile Google Chrome thật qua Chrome DevTools MCP với chrome-profile CLI, tìm profile một cách xác định và chọn tab theo URL-anchor."
+when_to_use: "Dùng khi tự động hóa cần cookie hoặc tài khoản của chính người dùng."
 category: engineering
 keywords: [chrome, browser, profile, mcp, devtools, automation, cookies]
 license: Proprietary; includes MIT-licensed third-party material, see LICENSE

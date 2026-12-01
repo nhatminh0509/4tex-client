@@ -1,7 +1,7 @@
 ---
 name: ak-debug
-description: "Debug failing or misbehaving code by proving the root cause before any fix; diagnose why something fails, gives wrong output or is flaky in CI."
-when_to_use: "Invoke before editing code for any error, stack trace or failing test; writing new tests is ak-test."
+description: "Debug code lỗi hoặc chạy sai bằng cách chứng minh nguyên nhân gốc trước khi sửa; chẩn đoán vì sao thứ gì đó lỗi, cho kết quả sai hoặc chập chờn trên CI."
+when_to_use: "Dùng trước khi sửa code cho mọi lỗi, stack trace hoặc test lỗi; viết test mới thì dùng ak-test."
 category: workflow
 keywords: [debug, root-cause, bugs, test-failures]
 languages: all

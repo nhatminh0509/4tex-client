@@ -1,7 +1,7 @@
 ---
 name: ak-ai-multimodal
-description: "Analyze and generate image, audio, video and document content, falling back from native vision to the Multix CLI and live provider catalogs."
-when_to_use: "Invoke for media generation, transcription or OCR the model cannot do."
+description: "Phân tích và tạo nội dung hình ảnh, âm thanh, video và tài liệu, chuyển từ khả năng thị giác gốc sang Multix CLI và danh mục provider trực tiếp khi cần."
+when_to_use: "Dùng để tạo media, chép lời hoặc OCR mà model không tự làm được."
 category: media
 keywords: [vision, image, video, audio, Gemini]
 license: Proprietary

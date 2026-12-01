@@ -1,7 +1,7 @@
 ---
 name: ak-cti-expert
-description: "Analyze threat intel and OSINT: domain and tenant recon, breach checks, username/email/phone lookups, image forensics, blockchain tracing, darknet checks."
-when_to_use: "Invoke for exposure reviews, CVE lookup, threat models or reports."
+description: "Phân tích threat intel và OSINT: trinh sát domain và tenant, kiểm tra rò rỉ dữ liệu, tra cứu username/email/số điện thoại, giám định hình ảnh, truy vết blockchain, kiểm tra darknet."
+when_to_use: "Dùng cho đánh giá mức độ phơi nhiễm, tra cứu CVE, mô hình mối đe dọa hoặc báo cáo."
 category: engineering
 keywords: [osint, cti, threat-intelligence, recon, investigation, darknet, breach, forensics]
 argument-hint: "[target] [--yolo] [--case|--sweep|--query|--flow] [--format html|md] [--no-antv|--no-diagram-design|--no-editorial-visuals]"

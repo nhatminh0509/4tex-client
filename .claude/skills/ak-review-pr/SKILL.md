@@ -1,7 +1,7 @@
 ---
 name: ak-review-pr
-description: "Review GitHub PRs for correctness, regressions and security; fix, reply and merge modes authorize those steps."
-when_to_use: "Invoke for PR numbers or URLs, to fix findings, post the review back to GitHub or merge when ready and watch CI."
+description: "Review GitHub PR về tính đúng đắn, regression và bảo mật; các chế độ fix, reply và merge cho phép thực hiện những bước đó."
+when_to_use: "Dùng cho số hoặc URL của PR, để sửa các phát hiện, đăng review lên GitHub hoặc merge khi sẵn sàng và theo dõi CI."
 category: workflow
 keywords: [pr, pull request, review, github, gh, fix, reply, merge, ci, anti-slop, ai-slop, multi-pr, graphql, rest, cloud-environment]
 argument-hint: "<PR number or URL> [<PR number or URL> ...] [--fix] [--reply] [--merge] [--advice] [--ultra]"

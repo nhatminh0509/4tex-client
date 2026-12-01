@@ -1,7 +1,7 @@
 ---
 name: ak-retro
-description: "Generate data-driven sprint retrospectives from any solo or team git history."
-when_to_use: "Invoke for sprint or quarterly reviews, code health or team velocity."
+description: "Tạo retrospective sprint dựa trên dữ liệu từ lịch sử git của cá nhân hoặc nhóm."
+when_to_use: "Dùng cho review sprint hoặc quý, sức khỏe code hoặc tốc độ của nhóm."
 category: workflow
 keywords: [retrospective, sprint, metrics, review]
 license: Proprietary

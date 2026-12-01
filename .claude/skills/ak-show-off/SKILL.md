@@ -1,7 +1,7 @@
 ---
 name: ak-show-off
-description: "Create preference-aware self-contained HTML pages that showcase work."
-when_to_use: "Invoke for demos, visual presentations or interactive showcases."
+description: "Tạo trang HTML độc lập, theo sở thích người dùng, để trình bày thành quả công việc."
+when_to_use: "Dùng cho demo, bài trình bày trực quan hoặc trang trưng bày tương tác."
 category: media
 keywords: [HTML, showcase, demo, presentation]
 argument-hint: "[markdown-or-prompt] [--no-antv|--no-diagram-design|--no-editorial-visuals]"

@@ -1,7 +1,7 @@
 ---
 name: ak-research
-description: "Research technical solutions, analyze architectures and gather requirements."
-when_to_use: "Invoke before implementation to evaluate technology or best practices."
+description: "Nghiên cứu giải pháp kỹ thuật, phân tích kiến trúc và thu thập yêu cầu."
+when_to_use: "Dùng trước khi triển khai để đánh giá công nghệ hoặc best practice."
 category: workflow
 keywords: [research, evaluation, analysis, solutions]
 license: Proprietary

@@ -1,7 +1,7 @@
 ---
 name: ak-skill-creator
-description: "Create, update, audit, validate and package agent skills and their SKILL.md resources, or diagnose skill routing; not for implementing CLI or MCP servers."
-when_to_use: "Use when diagnosing skill routing, activation or outputs."
+description: "Tạo, cập nhật, audit, kiểm tra và đóng gói agent skill cùng tài nguyên SKILL.md, hoặc chẩn đoán định tuyến skill; không dùng để viết CLI hay MCP server."
+when_to_use: "Dùng khi chẩn đoán định tuyến, kích hoạt hoặc kết quả đầu ra của skill."
 category: meta
 keywords: [skills, authoring, audit, routing, evaluation]
 license: Proprietary; includes Apache-2.0 and MIT material, see LICENSE.txt, LICENSE-MIT.txt and NOTICE.txt

@@ -1,7 +1,7 @@
 ---
 name: ak-explain
-description: "Explain concepts, code, systems, errors and documents with grounded evidence; --eli5 adds analogies and --html visuals."
-when_to_use: "Invoke when the user wants an explanation, walkthrough or mental model."
+description: "Giải thích khái niệm, code, hệ thống, lỗi và tài liệu dựa trên bằng chứng; --eli5 thêm phép so sánh dễ hiểu và --html thêm hình minh họa."
+when_to_use: "Dùng khi người dùng muốn được giải thích, hướng dẫn từng bước hoặc xây dựng mô hình tư duy."
 category: reasoning
 keywords: [explain, walkthrough, mental-model, eli5, visual, html, code, concept, architecture]
 argument-hint: "[subject|path|URL] [--html] [--ak-render] [--eli5]"

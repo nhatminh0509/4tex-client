@@ -1,7 +1,7 @@
 ---
 name: ak-codex-goal
-description: "Guide long-running Codex /goal work to a verifiable stop condition, not generic iteration loops or multi-CLI orchestration."
-when_to_use: "Use for goal mode, durable objectives or autonomous multi-turn runs."
+description: "Dẫn dắt công việc Codex /goal chạy dài tới điều kiện dừng có thể xác minh, không phải vòng lặp chung chung hay điều phối nhiều CLI."
+when_to_use: "Dùng cho goal mode, mục tiêu lâu dài hoặc các lần chạy tự động nhiều lượt."
 category: runtime
 keywords: [codex, goal, autonomous, validation, long-running]
 license: Proprietary; includes MIT-licensed third-party material, see LICENSE.txt

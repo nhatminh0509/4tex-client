@@ -1,7 +1,7 @@
 ---
 name: ak-orchestrate
-description: "Run staged or parallel jobs as resumable sessions of this runtime, or opted-in live-verified runtimes and Pi, with worktrees, fallback, safety gates, a final arbiter."
-when_to_use: "Invoke to route split work by capability, risk and quota, or to onboard Pi."
+description: "Chạy các job theo giai đoạn hoặc song song dưới dạng session có thể tiếp tục của runtime này, hoặc các runtime đã bật và xác minh trực tiếp cùng Pi, với worktree, fallback, cổng an toàn và trọng tài cuối."
+when_to_use: "Dùng để phân chia công việc theo khả năng, rủi ro và hạn mức, hoặc để onboard Pi."
 category: workflow
 keywords: [orchestrate, headless, multi-agent, sessions, session-first, cross-runtime, quota, fallback, pi, pi-sessions, onboarding, live-routing, model-routing, capability, risk, worktree, resume, parallel, arbiter]
 argument-hint: "<job-spec.yaml | task description | --resume <run-dir>> [--yes] [--cross-runtime] [--internal (deprecated)]"

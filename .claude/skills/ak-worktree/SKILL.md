@@ -1,7 +1,7 @@
 ---
 name: ak-worktree
-description: "Create, inspect and clean isolated git worktrees, including monorepo and submodule workflows."
-when_to_use: "Invoke for feature isolation, health audits or stale cleanup."
+description: "Tạo, kiểm tra và dọn dẹp git worktree tách biệt, bao gồm workflow cho monorepo và submodule."
+when_to_use: "Dùng để tách biệt tính năng, kiểm tra sức khỏe hoặc dọn dẹp worktree cũ."
 category: workflow
 keywords: [worktree, parallel, monorepo, isolation]
 argument-hint: "[feature-description] OR [project] [feature]"

@@ -1,7 +1,7 @@
 ---
 name: ak-stitch
-description: "Generate AI UI designs from text prompts with Google Stitch and export Tailwind, HTML or DESIGN.md for design-to-code."
-when_to_use: "Invoke for rapid prototyping or design exploration."
+description: "Tạo thiết kế UI bằng AI từ prompt văn bản với Google Stitch và xuất Tailwind, HTML hoặc DESIGN.md cho design-to-code."
+when_to_use: "Dùng để làm prototype nhanh hoặc khám phá thiết kế."
 category: design
 keywords: [Stitch, UI-generation, prototyping, Tailwind]
 license: Proprietary

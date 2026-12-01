@@ -1,7 +1,7 @@
 ---
 name: ak-journal
-description: "Write chronological technical journals that preserve work history without replacing current docs or ADRs."
-when_to_use: "Invoke for session reflection or change analysis."
+description: "Viết nhật ký kỹ thuật theo thời gian để lưu lịch sử công việc mà không thay thế tài liệu hiện hành hay ADR."
+when_to_use: "Dùng để nhìn lại session hoặc phân tích thay đổi."
 category: workflow
 keywords: [journal, reflection, changes, session]
 argument-hint: "[topic or reflection]"

@@ -1,7 +1,7 @@
 ---
 name: ak-sumup
-description: "Summarize completed implementation: failures, workarounds, decisions, behavior, architecture, usage and follow-ups."
-when_to_use: "Invoke after implementation or for a technical recap of what changed, how it works or what remains."
+description: "Tóm tắt phần triển khai đã hoàn thành: lỗi, cách xử lý tạm, quyết định, hành vi, kiến trúc, cách dùng và việc cần làm tiếp."
+when_to_use: "Dùng sau khi triển khai hoặc để tóm tắt kỹ thuật những gì đã thay đổi, cách hoạt động hoặc việc còn lại."
 category: workflow
 keywords: [summary, implementation, recap, architecture, user-flow, decisions, follow-ups]
 argument-hint: "[task|PR|branch|recent]"

@@ -1,7 +1,7 @@
 ---
 name: ak-watzup
-description: "Write short handoff reports from Git branches, remote refs, worktrees, unfinished plans and roadmap docs with ranked next steps."
-when_to_use: "Invoke for what's in flight, detached worktrees or end-of-session status."
+description: "Viết báo cáo bàn giao ngắn từ nhánh Git, remote ref, worktree, plan dang dở và tài liệu roadmap, kèm các bước tiếp theo được xếp hạng."
+when_to_use: "Dùng để xem việc đang dở, worktree tách rời hoặc trạng thái cuối session."
 category: workflow
 keywords: [session, wrap-up, changes, review, worktree, branches, plans, roadmap, priority, next-steps]
 argument-hint: "[branch|worktree|status]"

@@ -1,7 +1,7 @@
 ---
 name: ak-security
-description: "Audit code and dependencies for vulnerabilities, OWASP issues, leaked secrets and vulnerable packages, with optional STRIDE and auto-fix."
-when_to_use: "Invoke for a security review, CVE dependency check or leaked-credential removal."
+description: "Audit code và dependency để tìm lỗ hổng, vấn đề OWASP, secret bị lộ và package có lỗ hổng, với STRIDE và tự động sửa tùy chọn."
+when_to_use: "Dùng cho review bảo mật, kiểm tra CVE của dependency hoặc xóa credential bị lộ."
 category: workflow
 keywords: [security, secrets, vulnerabilities, dependencies, STRIDE, OWASP, audit, red-team, penetration-testing, vulnerability-discovery]
 argument-hint: "[scope] [--secrets-only] [--deps-only] [--fix] [--red-team] [--iterations N]"

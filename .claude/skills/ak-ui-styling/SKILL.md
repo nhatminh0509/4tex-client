@@ -1,7 +1,7 @@
 ---
 name: ak-ui-styling
-description: "Style UIs with shadcn/ui (Radix UI + Tailwind CSS): accessible components, themes, dark mode, responsive layouts, design systems."
-when_to_use: "Invoke for component styling or color customization."
+description: "Tạo kiểu UI với shadcn/ui (Radix UI + Tailwind CSS): component dễ tiếp cận, theme, dark mode, layout responsive, design system."
+when_to_use: "Dùng để tạo kiểu component hoặc tùy chỉnh màu sắc."
 category: design
 keywords: [shadcn, radix, tailwind, themes]
 license: Proprietary; includes Apache-2.0 material from anthropics/skills, see LICENSE.txt and NOTICE.txt

@@ -1,7 +1,7 @@
 ---
 name: ak-tech-graph
-description: "Generate publish-grade SVG+PNG technical diagrams such as architecture, data flow, flowchart, sequence or concept maps in 7 visual styles."
-when_to_use: "Invoke for illustrated diagrams; use /ak-preview --diagram to self-review, /ak-mermaidjs-v11 for inline docs."
+description: "Tạo sơ đồ kỹ thuật SVG+PNG chất lượng xuất bản như kiến trúc, luồng dữ liệu, flowchart, sequence hoặc bản đồ khái niệm với 7 phong cách hình ảnh."
+when_to_use: "Dùng cho sơ đồ minh họa; dùng /ak-preview --diagram để tự review, /ak-mermaidjs-v11 cho tài liệu nội tuyến."
 category: engineering
 keywords: [diagrams, architecture, flowchart, sequence, svg, png, agent, memory, visualization]
 license: Proprietary; includes MIT-licensed third-party material, see LICENSE

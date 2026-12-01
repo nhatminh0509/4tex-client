@@ -1,7 +1,7 @@
 ---
 name: ak-docx
-description: "Create, edit and analyze .docx Word files: tracked changes, comments, preserved formatting, text extraction, templates."
-when_to_use: "Invoke when the file is a Word document."
+description: "Tạo, chỉnh sửa và phân tích file Word .docx: tracked changes, bình luận, giữ nguyên định dạng, trích xuất văn bản, template."
+when_to_use: "Dùng khi file là tài liệu Word."
 category: multimedia
 keywords: [docx, word, document, office]
 license: Proprietary. LICENSE.txt has complete terms

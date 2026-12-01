@@ -1,7 +1,7 @@
 ---
 name: ak-pdf
-description: "Extract text and tables, create, merge and split PDFs, and fill PDF forms programmatically."
-when_to_use: "Invoke for PDF generation, document analysis or batch operations."
+description: "Trích xuất văn bản và bảng, tạo, gộp và tách PDF, và điền form PDF bằng code."
+when_to_use: "Dùng để tạo PDF, phân tích tài liệu hoặc xử lý hàng loạt."
 category: multimedia
 keywords: [pdf, extract, text, pages]
 license: Proprietary. LICENSE.txt has complete terms

@@ -1,7 +1,7 @@
 ---
 name: ak-handoff
-description: "Write a redacted Markdown continuation contract for a fresh coding agent; --dispatch --agent hands it to a chosen runtime via orchestrate."
-when_to_use: "Use when switching sessions, models or runtimes; ak-watzup writes human status reports."
+description: "Viết hợp đồng tiếp nối dạng Markdown đã ẩn thông tin nhạy cảm cho một coding agent mới; --dispatch --agent giao nó cho runtime được chọn qua orchestrate."
+when_to_use: "Dùng khi chuyển session, model hoặc runtime; ak-watzup viết báo cáo trạng thái cho người đọc."
 category: workflow
 keywords: [handoff, handover, dispatch, session, continuation, decisions, blockers, redaction]
 license: Proprietary; includes MIT-licensed third-party material, see LICENSE.txt

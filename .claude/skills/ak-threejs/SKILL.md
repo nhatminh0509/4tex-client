@@ -1,7 +1,7 @@
 ---
 name: ak-threejs
-description: "Build 3D web experiences with Three.js: WebGL/WebGPU scenes, GLTF models, animations, physics and VR/XR."
-when_to_use: "Invoke when a page needs real-time 3D."
+description: "Xây dựng trải nghiệm web 3D với Three.js: scene WebGL/WebGPU, model GLTF, hoạt ảnh, vật lý và VR/XR."
+when_to_use: "Dùng khi trang cần 3D thời gian thực."
 category: engineering
 keywords: [threejs, 3d, webgl, webgpu, gltf]
 license: Proprietary

@@ -1,7 +1,7 @@
 ---
 name: ak-ask
-description: "Answer technical and architecture questions on design decisions, best practices or solution comparisons."
-when_to_use: "Invoke for analysis-only answers before changing code."
+description: "Trả lời câu hỏi kỹ thuật và kiến trúc về quyết định thiết kế, best practice hoặc so sánh giải pháp."
+when_to_use: "Dùng khi chỉ cần câu trả lời phân tích trước khi sửa code."
 category: reasoning
 keywords: [questions, consultation, architecture]
 argument-hint: "[technical-question] [--yagni]"

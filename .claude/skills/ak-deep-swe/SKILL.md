@@ -1,7 +1,7 @@
 ---
 name: ak-deep-swe
-description: "Benchmark a coding model on DeepSWE through Pier and OpenRouter."
-when_to_use: "Invoke for a costed external run, not repository-local optimization."
+description: "Benchmark một model lập trình trên DeepSWE qua Pier và OpenRouter."
+when_to_use: "Dùng cho một lần chạy bên ngoài có tính phí, không phải tối ưu trong repository."
 category: workflow
 keywords: [benchmark, deepswe, pier, openrouter, evaluation]
 license: Proprietary; includes MIT-licensed third-party material, see LICENSE.txt

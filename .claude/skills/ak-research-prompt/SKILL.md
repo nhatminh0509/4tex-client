@@ -1,7 +1,7 @@
 ---
 name: ak-research-prompt
-description: "Draft a self-contained research brief for a human or AI researcher."
-when_to_use: "Use when asked for a research prompt to hand off, not the research."
+description: "Soạn một brief nghiên cứu độc lập cho người hoặc AI nghiên cứu."
+when_to_use: "Dùng khi được yêu cầu soạn prompt nghiên cứu để giao lại, không phải tự nghiên cứu."
 category: workflow
 keywords: [research, brief, prompt, sources, evidence]
 license: Proprietary; includes MIT-licensed third-party material, see LICENSE.txt

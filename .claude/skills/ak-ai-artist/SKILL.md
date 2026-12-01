@@ -1,7 +1,7 @@
 ---
 name: ak-ai-artist
-description: "Generate mockups, brand visuals and concept art via Nano Banana in search, creative or wild mode, with styles like Ukiyo-e and Bento grid."
-when_to_use: "Invoke for visual assets or prompt search."
+description: "Tạo mockup, hình ảnh thương hiệu và concept art qua Nano Banana ở chế độ search, creative hoặc wild, với các phong cách như Ukiyo-e và Bento grid."
+when_to_use: "Dùng để tạo tài sản hình ảnh hoặc tìm prompt."
 category: media
 keywords: [image, generation, prompts, styles]
 license: Proprietary; includes CC BY 4.0 third-party material, see NOTICE.txt

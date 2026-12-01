@@ -1,7 +1,7 @@
 ---
 name: ak-plan
-description: "Create, validate or review implementation plans with acceptance criteria and executable phases; cook implements them."
-when_to_use: "Invoke when work needs phases, architecture or a roadmap."
+description: "Tạo, kiểm tra hoặc review plan triển khai với tiêu chí nghiệm thu và các phase có thể thực thi; cook sẽ triển khai chúng."
+when_to_use: "Dùng khi công việc cần chia phase, kiến trúc hoặc roadmap."
 category: workflow
 keywords: [planning, architecture, phases, roadmap, html, github, wiki, agentwiki, publish]
 argument-hint: "[task] [--fast|--hard|--deep|--parallel|--two|--debate|--ultra] [--tdd|--no-tasks] [--html] [--ak-render] [--github] [--wiki] [--advice] [--yagni] [--skip-journal] [--no-antv|--no-diagram-design|--no-editorial-visuals] OR [archive|red-team|validate]"

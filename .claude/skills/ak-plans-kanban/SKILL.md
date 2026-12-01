@@ -1,7 +1,7 @@
 ---
 name: ak-plans-kanban
-description: "Open the AgentKit plans dashboard in the CLI config UI."
-when_to_use: "Invoke for plan kanban, progress, timelines or jumping into plan files."
+description: "Mở dashboard plan của AgentKit trong giao diện cấu hình CLI."
+when_to_use: "Dùng để xem kanban plan, tiến độ, timeline hoặc nhảy tới file plan."
 category: meta
 keywords: [plans, dashboard, kanban, progress, timeline]
 argument-hint: "[deprecated flags are accepted with warnings]"

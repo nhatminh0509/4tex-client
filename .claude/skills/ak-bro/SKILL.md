@@ -1,7 +1,7 @@
 ---
 name: ak-bro
-description: "Restate the assistant's last message in simpler, shorter, jargon-free language."
-when_to_use: "Use when the user says ak-bro, simplify that, or say it plainly."
+description: "Diễn đạt lại tin nhắn gần nhất của assistant cho đơn giản, ngắn gọn, không thuật ngữ."
+when_to_use: "Dùng khi người dùng nói ak-bro, nói đơn giản lại, hoặc nói dễ hiểu thôi."
 category: reasoning
 keywords: [restate, simplify, plain-language, concise, jargon-free]
 argument-hint: "[last message]"

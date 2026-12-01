@@ -1,7 +1,7 @@
 ---
 name: ak-xlsx
-description: "Create, edit and analyze .xlsx, .csv or .tsv spreadsheets: Excel formulas, pivot tables, charts, formatting, recalculation."
-when_to_use: "Invoke for spreadsheet data analysis or visualization."
+description: "Tạo, chỉnh sửa và phân tích bảng tính .xlsx, .csv hoặc .tsv: công thức Excel, pivot table, biểu đồ, định dạng, tính lại."
+when_to_use: "Dùng để phân tích hoặc trực quan hóa dữ liệu bảng tính."
 category: multimedia
 keywords: [xlsx, excel, spreadsheet, data]
 license: Proprietary. LICENSE.txt has complete terms

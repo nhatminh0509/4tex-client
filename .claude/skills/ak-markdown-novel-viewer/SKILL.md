@@ -1,7 +1,7 @@
 ---
 name: ak-markdown-novel-viewer
-description: "View markdown in a calm, book-like reader served over HTTP."
-when_to_use: "Invoke to read long RFCs, runbooks, specs or novels distraction-free."
+description: "Xem markdown trong trình đọc yên tĩnh như đọc sách, phục vụ qua HTTP."
+when_to_use: "Dùng để đọc RFC, runbook, spec hoặc tiểu thuyết dài mà không bị phân tâm."
 category: media
 keywords: [markdown, viewer, reading, preview]
 argument-hint: "[file-or-directory]"

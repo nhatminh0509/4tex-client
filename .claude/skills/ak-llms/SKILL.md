@@ -1,7 +1,7 @@
 ---
 name: ak-llms
-description: "Generate llms.txt, llms-full.txt and per-page .md variants from docs or a codebase scan per the llmstxt.org spec."
-when_to_use: "Invoke for LLM-friendly site indexes or Markdown mirrors."
+description: "Tạo llms.txt, llms-full.txt và bản .md cho từng trang từ tài liệu hoặc từ việc quét codebase theo đặc tả llmstxt.org."
+when_to_use: "Dùng cho mục lục site thân thiện với LLM hoặc bản sao Markdown."
 category: engineering
 keywords: [llms-txt, llms-full-txt, markdown-mirror, documentation, AI-context]
 argument-hint: "[path|url] [--full] [--md-links] [--output path]"

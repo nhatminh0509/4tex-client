@@ -1,7 +1,7 @@
 ---
 name: ak-issue-to-plan
-description: "Turn a GitHub issue into a validated plan: scout, pass a hard brainstorm gate, plan with --html --wiki, validate, red-team, push a plan branch."
-when_to_use: "Invoke to plan from an issue in one command, stopping before implementation."
+description: "Biến một GitHub issue thành plan đã được kiểm tra: scout, vượt cổng brainstorm bắt buộc, lập plan với --html --wiki, validate, red-team, push nhánh plan."
+when_to_use: "Dùng để lập plan từ một issue bằng một lệnh, dừng trước bước triển khai."
 category: workflow
 keywords: [issue-to-plan, plan, scout, brainstorm, audit, gate, worktree, agentwiki, red-team, validate]
 argument-hint: "<github-issue-url | issue-number> [--repo owner/name] [--plan-ready-label <name>] [--decision-label <name>]"

@@ -1,7 +1,7 @@
 ---
 name: ak-document-skills
-description: "Read, create and edit Word (docx), PDF, PowerPoint (pptx) and Excel (xlsx) files: tables, forms, slide decks, spreadsheets, workbook formulas."
-when_to_use: "Invoke for any Office file; it routes to the nested skill."
+description: "Đọc, tạo và chỉnh sửa file Word (docx), PDF, PowerPoint (pptx) và Excel (xlsx): bảng, form, slide, bảng tính, công thức workbook."
+when_to_use: "Dùng cho mọi file Office; skill này chuyển tới skill con phù hợp."
 category: media
 keywords: [docx, pdf, pptx, xlsx, office, word, powerpoint, excel]
 argument-hint: "<docx|pdf|pptx|xlsx> [path] [action]"

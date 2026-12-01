@@ -1,7 +1,7 @@
 ---
 name: ak-project-management
-description: "Track progress and plan statuses, coordinate runtime work, report, and keep cross-session continuity."
-when_to_use: "Invoke when work spans sessions or needs a handoff."
+description: "Theo dõi tiến độ và trạng thái plan, điều phối công việc runtime, báo cáo và giữ tính liên tục giữa các session."
+when_to_use: "Dùng khi công việc kéo dài qua nhiều session hoặc cần bàn giao."
 category: workflow
 keywords: [project, progress, status, reports]
 argument-hint: "[task: status, hydrate, sync, report]"

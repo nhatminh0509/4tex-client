@@ -1,7 +1,7 @@
 ---
 name: ak-folder-context
-description: "Create a compact subfolder CLAUDE.md and linked AGENTS.md for durable local conventions."
-when_to_use: "Use when a folder needs its own agent context, not root or general docs."
+description: "Tạo CLAUDE.md gọn cho thư mục con cùng AGENTS.md liên kết để ghi các quy ước cục bộ lâu dài."
+when_to_use: "Dùng khi một thư mục cần context agent riêng, không phải tài liệu gốc hay tài liệu chung."
 category: workflow
 keywords: [claude-md, agents-md, context, folder, conventions]
 license: Proprietary; includes MIT-licensed third-party material, see LICENSE.txt

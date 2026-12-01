@@ -1,7 +1,7 @@
 ---
 name: ak-docs
-description: "Create, refresh, summarize or audit project docs and root CLAUDE.md/AGENTS.md, mining DO/DON'T rules from git/CI and --source markers."
-when_to_use: "Invoke for docs upkeep; --preset classic fixes the layout and philosophy interviews need explicit opt-in."
+description: "Tạo, cập nhật, tóm tắt hoặc audit tài liệu dự án và CLAUDE.md/AGENTS.md ở gốc, rút ra quy tắc DO/DON'T từ git/CI và các marker --source."
+when_to_use: "Dùng để duy trì tài liệu; --preset classic cố định bố cục, còn phỏng vấn triết lý cần người dùng chủ động bật."
 category: workflow
 keywords: [documentation, init, update, summarize, audit, agent-context, claude-md, agents-md, agents, rules, git-history, ci-failures, source-mining, scout, preset, classic-layout, philosophy, product-principles]
 argument-hint: "init|update|summarize|agent-context|agents|llms|philosophy"

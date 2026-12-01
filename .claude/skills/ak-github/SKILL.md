@@ -1,7 +1,7 @@
 ---
 name: ak-github
-description: "Operate GitHub via gh CLI: deduped issues, labels, PRs (create, review, rebase, auto-merge), Projects, Actions CI/CD, org/repo/env/secret admin."
-when_to_use: "Invoke to file or triage issues, manage a PR or inspect CI runs."
+description: "Vận hành GitHub qua gh CLI: issue đã loại trùng, label, PR (tạo, review, rebase, auto-merge), Projects, Actions CI/CD, quản trị org/repo/env/secret."
+when_to_use: "Dùng để tạo hoặc phân loại issue, quản lý PR hoặc xem các lần chạy CI."
 category: workflow
 keywords: [github, gh, issue, label, pr, pull request, projects, actions, ci, cd, workflow, org, repo, environment, secrets, auto-merge, rebase, triage]
 argument-hint: "<task description or issue/PR ref> [--interactive] [--advice]"

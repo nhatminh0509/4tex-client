@@ -1,7 +1,7 @@
 ---
 name: ak-find-skills
-description: "Discover or install agent skills, preferring the live installed catalog before external search."
-when_to_use: "Invoke when the user seeks a capability or a verified gap blocks the task."
+description: "Tìm hoặc cài đặt agent skill, ưu tiên danh mục đã cài trước khi tìm kiếm bên ngoài."
+when_to_use: "Dùng khi người dùng tìm một khả năng hoặc một khoảng trống đã xác minh đang chặn tác vụ."
 category: meta
 keywords: [discover, install, skills, search]
 argument-hint: "[capability or task description]"

@@ -1,7 +1,7 @@
 ---
 name: ak-tanstack
-description: "Build with TanStack Start (full-stack React), TanStack Form (headless forms) and TanStack AI (streaming chat)."
-when_to_use: "Invoke for TanStack Router routes, server functions or form validation."
+description: "Xây dựng với TanStack Start (React full-stack), TanStack Form (form headless) và TanStack AI (chat streaming)."
+when_to_use: "Dùng cho route TanStack Router, server function hoặc validate form."
 category: engineering
 keywords: [tanstack, start, form, ai, router]
 argument-hint: "[framework] [feature]"

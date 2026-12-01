@@ -1,7 +1,7 @@
 ---
 name: ak-payment-integration
-description: "Integrate SePay and PayFS (Vietnamese bank transfers, VietQR), Polar, Stripe, Creem, Dodo Payments, Lemon Squeezy, Paddle or PayPal."
-when_to_use: "Invoke for checkout, webhooks, subscriptions, usage billing or license keys."
+description: "Tích hợp SePay và PayFS (chuyển khoản ngân hàng Việt Nam, VietQR), Polar, Stripe, Creem, Dodo Payments, Lemon Squeezy, Paddle hoặc PayPal."
+when_to_use: "Dùng cho checkout, webhook, subscription, tính phí theo sử dụng hoặc license key."
 category: engineering
 keywords: [payments, stripe, polar, creem, dodo-payments, lemonsqueezy, paddle, paypal, sepay, payfs, webhooks, qr]
 license: Proprietary

@@ -1,7 +1,7 @@
 ---
 name: ak-autoresearch
-description: "Route bounded, goal-directed iteration to the AgentKit skill that owns the desired outcome."
-when_to_use: "Invoke when repeated, verified iterations should improve a measurable result."
+description: "Chuyển vòng lặp có giới hạn, hướng mục tiêu tới skill AgentKit phụ trách kết quả mong muốn."
+when_to_use: "Dùng khi các vòng lặp lặp lại, có xác minh, cần cải thiện một kết quả đo được."
 category: workflow
 keywords: [autoresearch, autonomous, iteration, framework, router]
 related: [ak-loop, ak-predict, ak-scenario, ak-security]

@@ -1,7 +1,7 @@
 ---
 name: ak-team
-description: "Orchestrate Agent Teams of independent teammates for parallel multi-session work."
-when_to_use: "Invoke for research, build, review or debug work split across teammates."
+description: "Điều phối Agent Team gồm các thành viên độc lập cho công việc song song nhiều session."
+when_to_use: "Dùng cho công việc nghiên cứu, xây dựng, review hoặc debug được chia cho nhiều thành viên."
 category: workflow
 keywords: [agents, parallel, multi-session, collaboration]
 argument-hint: "<template> <context> [--devs|--researchers|--reviewers N] [--delegate]"

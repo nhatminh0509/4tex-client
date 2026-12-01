@@ -1,7 +1,7 @@
 ---
 name: ak-web-testing
-description: "Test web apps with Playwright, Vitest and k6: E2E, unit, integration, load, security, visual and a11y."
-when_to_use: "Invoke for flakiness, Core Web Vitals, mobile gestures or cross-browser runs."
+description: "Kiểm thử web app với Playwright, Vitest và k6: E2E, unit, integration, tải, bảo mật, giao diện và a11y."
+when_to_use: "Dùng cho test chập chờn, Core Web Vitals, cử chỉ trên mobile hoặc chạy trên nhiều trình duyệt."
 category: engineering
 keywords: [Playwright, Vitest, k6, e2e, load-testing]
 license: Proprietary

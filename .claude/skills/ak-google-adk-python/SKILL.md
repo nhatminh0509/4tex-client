@@ -1,7 +1,7 @@
 ---
 name: ak-google-adk-python
-description: "Build AI agents with Google ADK Python: multi-agent workflows, A2A, MCP tools, state, callbacks and Vertex AI deployment."
-when_to_use: "Invoke for ADK agent plugins, memory or evaluation."
+description: "Xây dựng AI agent với Google ADK Python: workflow đa agent, A2A, công cụ MCP, state, callback và deploy lên Vertex AI."
+when_to_use: "Dùng cho plugin, memory hoặc đánh giá agent ADK."
 category: engineering
 keywords: [google-adk, agents, a2a, mcp, vertex-ai]
 license: Proprietary

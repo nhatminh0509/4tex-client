@@ -1,7 +1,7 @@
 ---
 name: ak-docs-seeker
-description: "Search library and framework documentation through llms.txt (context7.com), including GitHub repository analysis."
-when_to_use: "Invoke when current API docs or the latest library features are needed."
+description: "Tìm tài liệu thư viện và framework qua llms.txt (context7.com), bao gồm phân tích repository GitHub."
+when_to_use: "Dùng khi cần tài liệu API hiện hành hoặc tính năng mới nhất của thư viện."
 category: engineering
 keywords: [docs, llms-txt, api, library, context7]
 argument-hint: "[library-name] [topic]"

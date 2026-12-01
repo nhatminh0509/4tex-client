@@ -1,7 +1,7 @@
 ---
 name: ak-coding-level
-description: "Set the user's coding experience level to tune explanation depth, code complexity and response format; only on an explicit user request."
-when_to_use: "Invoke only when the user explicitly asks to set or change their coding level; never infer one."
+description: "Đặt trình độ lập trình của người dùng để điều chỉnh độ sâu giải thích, độ phức tạp của code và định dạng phản hồi; chỉ khi người dùng yêu cầu rõ ràng."
+when_to_use: "Chỉ dùng khi người dùng yêu cầu rõ ràng việc đặt hoặc đổi trình độ lập trình; không bao giờ tự suy đoán."
 category: meta
 keywords: [experience, level, explanation, format]
 argument-hint: "[0-5]"

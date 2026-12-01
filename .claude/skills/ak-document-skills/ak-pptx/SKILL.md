@@ -1,7 +1,7 @@
 ---
 name: ak-pptx
-description: "Create, edit and analyze .pptx PowerPoint decks: layouts, speaker notes, templates, extraction, slide generation."
-when_to_use: "Invoke for presentation work."
+description: "Tạo, chỉnh sửa và phân tích bộ slide PowerPoint .pptx: layout, ghi chú người thuyết trình, template, trích xuất, tạo slide."
+when_to_use: "Dùng cho công việc với bài trình bày."
 category: multimedia
 keywords: [pptx, powerpoint, slides, office]
 license: Proprietary. LICENSE.txt has complete terms

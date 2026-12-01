@@ -1,7 +1,7 @@
 ---
 name: ak-deploy
-description: "Deploy to Vercel, Netlify, Cloudflare, Railway, Fly.io, Render, Heroku, TOSE, Github Pages, AWS, GCP, Digital Ocean, Vultr, Coolify or Dokploy."
-when_to_use: "Invoke to deploy, publish, go live or push to production; auto-detects the target and updates the existing deployment guide."
+description: "Deploy lên Vercel, Netlify, Cloudflare, Railway, Fly.io, Render, Heroku, TOSE, Github Pages, AWS, GCP, Digital Ocean, Vultr, Coolify hoặc Dokploy."
+when_to_use: "Dùng để deploy, publish, go live hoặc đẩy lên production; tự phát hiện nền tảng đích và cập nhật hướng dẫn deploy hiện có."
 category: engineering
 keywords: [deploy, hosting, Vercel, Netlify, Cloudflare]
 license: Proprietary

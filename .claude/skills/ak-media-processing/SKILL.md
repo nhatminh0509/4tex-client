@@ -1,7 +1,7 @@
 ---
 name: ak-media-processing
-description: "Process media with FFmpeg (video/audio), ImageMagick (images) and RMBG (AI background removal)."
-when_to_use: "Invoke for encoding, conversion, thumbnails, HLS/DASH streaming, or to compress and audit web video."
+description: "Xử lý media với FFmpeg (video/âm thanh), ImageMagick (hình ảnh) và RMBG (xóa nền bằng AI)."
+when_to_use: "Dùng để encode, chuyển đổi, tạo thumbnail, streaming HLS/DASH, hoặc nén và audit video web."
 category: media
 keywords: [ffmpeg, imagemagick, video, audio, images]
 license: Proprietary

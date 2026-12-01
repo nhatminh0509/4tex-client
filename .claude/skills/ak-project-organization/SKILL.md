@@ -1,7 +1,7 @@
 ---
 name: ak-project-organization
-description: "Organize files, directories and content structure in any project."
-when_to_use: "Invoke when explicitly reorganizing layout or assets; not for ordinary file creation."
+description: "Sắp xếp file, thư mục và cấu trúc nội dung trong bất kỳ dự án nào."
+when_to_use: "Dùng khi chủ động sắp xếp lại bố cục hoặc tài sản; không dùng cho việc tạo file thông thường."
 category: workflow
 keywords: [files, directories, structure, layout]
 argument-hint: "[directories or files to organize]"

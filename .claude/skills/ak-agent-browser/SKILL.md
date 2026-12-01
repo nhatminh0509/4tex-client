@@ -1,7 +1,7 @@
 ---
 name: ak-agent-browser
-description: "Automate tool-managed browsers with agent-browser for snapshots, clicks, forms and browser testing."
-when_to_use: "Invoke for browser automation; real Chrome account state needs chrome-profile."
+description: "Tự động hóa trình duyệt do công cụ quản lý bằng agent-browser để chụp snapshot, click, điền form và kiểm thử trình duyệt."
+when_to_use: "Dùng để tự động hóa trình duyệt; cần trạng thái tài khoản Chrome thật thì dùng chrome-profile."
 category: engineering
 keywords: [browser, automation, playwright, testing, e2e, browserbase, autonomous, headless, electron, slack, dogfood, agentcore, vercel-sandbox]
 license: Proprietary; includes Apache-2.0 material from vercel-labs/agent-browser, see LICENSE.txt and NOTICE.txt

@@ -1,7 +1,7 @@
 ---
 name: ak-diagram
-description: "Compile typed JSON IR into validated interactive maps and HTML readers of architecture, workflows, sequences, dataflow or lifecycles."
-when_to_use: "Invoke for grounded graph queries; whiteboards use ak-excalidraw, static charts ak-tech-graph, inline markdown ak-mermaidjs-v11."
+description: "Biên dịch JSON IR có kiểu thành bản đồ tương tác đã được kiểm tra và trang đọc HTML về kiến trúc, workflow, sequence, dataflow hoặc vòng đời."
+when_to_use: "Dùng cho truy vấn đồ thị có căn cứ; bảng trắng dùng ak-excalidraw, biểu đồ tĩnh dùng ak-tech-graph, markdown nội tuyến dùng ak-mermaidjs-v11."
 category: engineering
 keywords: [diagram, archify, architecture, workflow, sequence, dataflow, lifecycle, interactive-map, system-map, visual-map, reader-runtime]
 argument-hint: "[input-file] [--format <svg|fragment|html>] [--preset <classic|signal-flow|blueprint|editorial>] [--theme <light|dark>] [--out <path>]"

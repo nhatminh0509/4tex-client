@@ -1,7 +1,7 @@
 ---
 name: ak-bootstrap
-description: "Bootstrap web, mobile, CLI, API, MCP, WebMCP or library projects via ak-cook, ak-code-review, ak-enhance-ux-ax --auto and optional verified release; no planning."
-when_to_use: "Invoke to start from scratch in auto, full, fast or parallel mode; --ask locks scope via ak-advise."
+description: "Khởi tạo dự án web, mobile, CLI, API, MCP, WebMCP hoặc thư viện qua ak-cook, ak-code-review, ak-enhance-ux-ax --auto và tùy chọn release đã xác minh; không lập plan."
+when_to_use: "Dùng để bắt đầu từ đầu ở chế độ auto, full, fast hoặc parallel; --ask chốt phạm vi qua ak-advise."
 category: workflow
 keywords: [scaffold, project, setup, boilerplate]
 license: Proprietary

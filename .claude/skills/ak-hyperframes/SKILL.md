@@ -1,7 +1,7 @@
 ---
 name: ak-hyperframes
-description: "Wrap the HeyGen HyperFrames CLI to render short social videos, launch clips and motion graphics from HTML compositions."
-when_to_use: "Invoke for HTML-first video; remotion is the React-based alternative."
+description: "Bọc HeyGen HyperFrames CLI để render video mạng xã hội ngắn, clip ra mắt và motion graphics từ bố cục HTML."
+when_to_use: "Dùng cho video dựng từ HTML; remotion là lựa chọn thay thế dựa trên React."
 category: media
 keywords: [video, hyperframes, heygen, html, vertical, social, motion-graphics]
 license: Proprietary

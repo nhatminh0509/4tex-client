@@ -1,7 +1,7 @@
 ---
 name: ak-ui-ux-pro-max
-description: "Guide web and mobile UI/UX design systems across React, Next.js, Vue, Svelte, SwiftUI, React Native, Flutter, Tailwind, shadcn/ui and HTML/CSS."
-when_to_use: "Invoke for color, typography, accessibility or UI guideline reviews."
+description: "Hướng dẫn design system UI/UX cho web và mobile trên React, Next.js, Vue, Svelte, SwiftUI, React Native, Flutter, Tailwind, shadcn/ui và HTML/CSS."
+when_to_use: "Dùng để review màu sắc, typography, khả năng tiếp cận hoặc hướng dẫn UI."
 category: design
 keywords: [ui-ux, styles, palettes, fonts, ui-review, accessibility, ux-audit]
 license: Proprietary; includes MIT-licensed third-party material, see LICENSE.txt

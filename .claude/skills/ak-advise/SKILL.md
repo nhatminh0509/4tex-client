@@ -1,7 +1,7 @@
 ---
 name: ak-advise
-description: "Interview until user and agent share the outcome picture, preview it, then give evidence-backed advice."
-when_to_use: "Invoke for second opinions or plan pressure-tests before planning; implementation goes to a delivery workflow."
+description: "Phỏng vấn cho đến khi người dùng và agent cùng hình dung rõ kết quả, xem trước kết quả đó, rồi đưa lời khuyên có bằng chứng."
+when_to_use: "Dùng khi cần ý kiến thứ hai hoặc thử thách độ vững của plan trước khi lập plan; phần triển khai thuộc về workflow delivery."
 category: workflow
 keywords: [advice, interview, requirements, reframing, alignment, preview, tradeoffs, second-opinion, github, wiki, html, report]
 argument-hint: "[prompt-or-url] [--html] [--md] [--wiki] [--github] [--agent] [--ultra] [--yagni] [--no-antv|--no-diagram-design|--no-editorial-visuals]"

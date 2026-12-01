@@ -1,7 +1,7 @@
 ---
 name: ak-mobile-development
-description: "Build iOS/Android apps in React Native, Flutter, Swift/SwiftUI or Kotlin/Jetpack Compose: UX, offline-first, app store deployment."
-when_to_use: "Invoke when the target is a phone or tablet app."
+description: "Xây dựng app iOS/Android bằng React Native, Flutter, Swift/SwiftUI hoặc Kotlin/Jetpack Compose: UX, offline-first, phát hành lên app store."
+when_to_use: "Dùng khi đích là app điện thoại hoặc máy tính bảng."
 category: engineering
 keywords: [react-native, flutter, swift, kotlin, ios]
 license: Proprietary

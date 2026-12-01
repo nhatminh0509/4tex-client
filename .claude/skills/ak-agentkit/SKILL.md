@@ -1,7 +1,7 @@
 ---
 name: ak-agentkit
-description: "Route AgentKit work by classifying the task, chaining installed skills and spawning subagents at trigger points; also operate the ak CLI."
-when_to_use: "Invoke at the start of multi-step work, when the right skill is unclear, or when the next action is an ak subcommand."
+description: "Điều phối công việc AgentKit bằng cách phân loại tác vụ, nối chuỗi các skill đã cài và tạo subagent tại các điểm kích hoạt; đồng thời vận hành ak CLI."
+when_to_use: "Dùng khi bắt đầu công việc nhiều bước, khi chưa rõ nên dùng skill nào, hoặc khi bước tiếp theo là một lệnh con của ak."
 category: meta
 keywords: [routing, dispatch, skills, chaining, subagents, workflow, ak, cli, lifecycle, install, doctor, recover]
 argument-hint: "[task to route | ak goal or subcommand]"

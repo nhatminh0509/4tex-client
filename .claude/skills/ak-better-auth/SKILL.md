@@ -1,7 +1,7 @@
 ---
 name: ak-better-auth
-description: "Add Better Auth (TypeScript): email/password, OAuth (Google, GitHub), 2FA/MFA, passkeys/WebAuthn, sessions, RBAC, rate limiting."
-when_to_use: "Invoke when setting up or extending an app's authentication."
+description: "Thêm Better Auth (TypeScript): email/password, OAuth (Google, GitHub), 2FA/MFA, passkey/WebAuthn, session, RBAC, rate limiting."
+when_to_use: "Dùng khi thiết lập hoặc mở rộng phần xác thực của app."
 category: engineering
 keywords: [auth, oauth, 2fa, passkeys, sessions]
 license: Proprietary

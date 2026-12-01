@@ -1,7 +1,7 @@
 ---
 name: ak-agentize
-description: "Expose existing code or APIs as an agent-friendly CLI, MCP server, or both."
-when_to_use: "Invoke to ship code as a tool for Claude, ChatGPT, Cursor or skills.sh."
+description: "Đưa code hoặc API sẵn có ra thành CLI thân thiện với agent, MCP server, hoặc cả hai."
+when_to_use: "Dùng để đưa code ra thành công cụ cho Claude, ChatGPT, Cursor hoặc skills.sh."
 category: engineering
 keywords: [agentize, mcp, cli, monorepo, npm, cloudflare, oauth, openapi, discovery, marketplace, skills-sh]
 argument-hint: "[feature-or-module] [--both|--mcp|--cli] [--auto|--ask] [--ultra] [--advice] [--yagni]"

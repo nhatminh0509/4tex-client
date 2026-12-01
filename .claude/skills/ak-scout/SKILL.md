@@ -1,7 +1,7 @@
 ---
 name: ak-scout
-description: "Scout a codebase fast with native search, optional Explore agents and user-permitted OpenCode probes."
-when_to_use: "Invoke for file discovery, task context or scoped searches."
+description: "Scout codebase nhanh bằng tìm kiếm gốc, Explore agent tùy chọn và các probe OpenCode được người dùng cho phép."
+when_to_use: "Dùng để tìm file, lấy context cho tác vụ hoặc tìm kiếm trong phạm vi hẹp."
 category: workflow
 keywords: [codebase, scouting, file-discovery, search]
 argument-hint: "[search-target] [ext] [--ultra]"

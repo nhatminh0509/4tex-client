@@ -1,7 +1,7 @@
 ---
 name: ak-code-review
-description: "Review code for bugs, regressions, maintainability, reliability and verification gaps with evidence."
-when_to_use: "Invoke for pending changes, a PR number, a commit hash or a codebase scan."
+description: "Review code để tìm bug, regression, vấn đề về khả năng bảo trì, độ tin cậy và lỗ hổng xác minh, kèm bằng chứng."
+when_to_use: "Dùng cho thay đổi đang chờ, số PR, mã commit hoặc quét toàn bộ codebase."
 category: workflow
 keywords: [review, quality, verification, reliability]
 argument-hint: "[#PR | COMMIT | --pending | codebase [parallel]] [--ultra] [--advice] [--yagni]"

@@ -1,7 +1,7 @@
 ---
 name: ak-copywriting
-description: "Write conversion copy with headline templates, email patterns, landing page structures, CTA optimization, a CRO checklist and style extraction. Not for long-form website articles; those belong to the Marketing kit's SEO skill."
-when_to_use: "Invoke for high-converting copy or a style from assets/writing-styles/."
+description: "Viết copy chuyển đổi với mẫu tiêu đề, mẫu email, cấu trúc landing page, tối ưu CTA, checklist CRO và trích xuất văn phong. Không dùng cho bài viết website dài; việc đó thuộc skill SEO của Marketing kit."
+when_to_use: "Dùng để viết copy chuyển đổi cao hoặc theo một văn phong trong assets/writing-styles/."
 category: marketing
 keywords: [copy, headlines, email, landing-page]
 license: Proprietary

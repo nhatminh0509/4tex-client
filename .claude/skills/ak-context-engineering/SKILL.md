@@ -1,7 +1,7 @@
 ---
 name: ak-context-engineering
-description: "Manage context, task budgets, compaction and model choice from outcome evidence, plus memory and agent systems."
-when_to_use: "Invoke for token waste, context left, usage limits, long tasks, forgetful sessions or benchmark cost."
+description: "Quản lý context, ngân sách tác vụ, compaction và lựa chọn model dựa trên bằng chứng kết quả, cùng với hệ thống memory và agent."
+when_to_use: "Dùng khi lãng phí token, sắp hết context, chạm giới hạn sử dụng, tác vụ dài, session hay quên hoặc chi phí benchmark."
 category: engineering
 keywords: [context, tokens, limits, memory, optimization, compaction, budget, benchmarks]
 argument-hint: "[topic or question]"

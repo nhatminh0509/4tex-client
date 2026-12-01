@@ -1,7 +1,7 @@
 ---
 name: ak-gkg
-description: "Navigate code semantically with GitLab Knowledge Graph in Ruby, Java, Kotlin, Python and TypeScript/JavaScript."
-when_to_use: "Invoke for go-to-definition, find-usages, impact or architecture views."
+description: "Điều hướng code theo ngữ nghĩa với GitLab Knowledge Graph cho Ruby, Java, Kotlin, Python và TypeScript/JavaScript."
+when_to_use: "Dùng cho go-to-definition, find-usages, phân tích ảnh hưởng hoặc xem kiến trúc."
 category: engineering
 keywords: [code-analysis, knowledge-graph, gitlab]
 argument-hint: "[symbol or query]"

@@ -1,7 +1,7 @@
 ---
 name: ak-graphify
-description: "Build queryable knowledge graphs from code, docs, papers and images."
-when_to_use: "Invoke when repeated relationship queries justify a reusable graph over native search."
+description: "Xây dựng knowledge graph có thể truy vấn từ code, tài liệu, bài báo và hình ảnh."
+when_to_use: "Dùng khi truy vấn quan hệ lặp lại đủ nhiều để một đồ thị tái sử dụng đáng giá hơn tìm kiếm gốc."
 category: engineering
 keywords: [knowledge-graph, code-analysis, tree-sitter, codebase-understanding, ast]
 argument-hint: "[path] [--mcp|--report|--watch]"

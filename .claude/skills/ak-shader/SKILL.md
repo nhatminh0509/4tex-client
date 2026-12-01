@@ -1,7 +1,7 @@
 ---
 name: ak-shader
-description: "Write GLSL fragment shaders: SDF shapes, Perlin/simplex/cellular noise, fBm, HSB/RGB color, matrices, gradients, motion."
-when_to_use: "Invoke for procedural art, textures, WebGL or Three.js shader effects."
+description: "Viết GLSL fragment shader: hình SDF, nhiễu Perlin/simplex/cellular, fBm, màu HSB/RGB, ma trận, gradient, chuyển động."
+when_to_use: "Dùng cho nghệ thuật thủ tục, texture, WebGL hoặc hiệu ứng shader Three.js."
 category: engineering
 keywords: [glsl, shaders, procedural, webgl]
 argument-hint: "[effect or pattern]"

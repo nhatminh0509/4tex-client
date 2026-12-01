@@ -1,7 +1,7 @@
 ---
 name: ak-mintlify
-description: "Build and maintain Mintlify docs sites: docs.json, MDX components, navigation, frontmatter, theming, OpenAPI/AsyncAPI, llms.txt, skill.md and deployment."
-when_to_use: "Invoke for site structure work or local validation CLI checks."
+description: "Xây dựng và bảo trì site tài liệu Mintlify: docs.json, component MDX, điều hướng, frontmatter, theme, OpenAPI/AsyncAPI, llms.txt, skill.md và deploy."
+when_to_use: "Dùng cho công việc cấu trúc site hoặc kiểm tra cục bộ bằng CLI."
 category: engineering
 keywords: [docs-site, API-docs, MDX, Mintlify]
 license: Proprietary

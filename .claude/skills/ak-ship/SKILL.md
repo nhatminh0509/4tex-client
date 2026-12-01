@@ -1,7 +1,7 @@
 ---
 name: ak-ship
-description: "Ship a completed branch via tests, review, commit, push and PR, with official/beta aliases, Kongming advice and reviewed merge plus CI convergence."
-when_to_use: "Invoke when work is done and needs a PR."
+description: "Ship một nhánh đã hoàn thành qua test, review, commit, push và PR, với alias official/beta, lời khuyên Kongming và merge đã review cùng việc chờ CI ổn định."
+when_to_use: "Dùng khi công việc đã xong và cần PR."
 category: workflow
 keywords: [ship, PR, merge, push, release, advice, kongming, review-pr]
 argument-hint: "[official|stable|main|beta|dev|next] [--both] [--advice] [--merge] [--skip-tests] [--skip-review] [--skip-journal] [--skip-docs] [--social] [--yes-post] [--yes-post-private] [--dry-run]"

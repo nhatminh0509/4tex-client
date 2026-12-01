@@ -1,7 +1,7 @@
 ---
 name: ak-dogfood
-description: "Review this session for the skills it used, learn from its mistakes and slow paths, and improve those skills with concrete proposals; dry-run by default, --apply applies, --ask decides each proposal with the user. One skill's usage history is ak-skill-creator's; a git-history review is ak-retro's."
-when_to_use: "Invoke at the end of a session, or when the user says dogfood, to turn what went wrong or slowly in this session into improvements of the skills it used."
+description: "Rà soát phiên làm việc này với các skill đã dùng, rút kinh nghiệm từ lỗi và các bước chậm, rồi cải thiện các skill đó bằng đề xuất cụ thể; mặc định dry-run, --apply để áp dụng, --ask để quyết định từng đề xuất cùng người dùng. Lịch sử sử dụng của một skill thuộc ak-skill-creator; review lịch sử git thuộc ak-retro."
+when_to_use: "Dùng ở cuối session, hoặc khi người dùng nói dogfood, để biến những chỗ sai hoặc chậm trong session này thành cải tiến cho các skill đã dùng."
 category: meta
 keywords: [dogfood, session, mistakes, improve, lessons, skills]
 license: Proprietary

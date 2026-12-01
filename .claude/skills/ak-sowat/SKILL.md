@@ -1,7 +1,7 @@
 ---
 name: ak-sowat
-description: "Analyze recent work and related issues like a product owner to pick high-impact next steps and challenge weak priorities."
-when_to_use: "Invoke after implementation or when asked what matters most."
+description: "Phân tích công việc gần đây và các issue liên quan như một product owner để chọn bước tiếp theo có tác động cao và phản biện các ưu tiên yếu."
+when_to_use: "Dùng sau khi triển khai hoặc khi được hỏi điều gì quan trọng nhất."
 category: workflow
 keywords: [product, impact, priorities, next-steps, issues, strategy, outcome]
 argument-hint: "[recent-changes|issue|PR]"

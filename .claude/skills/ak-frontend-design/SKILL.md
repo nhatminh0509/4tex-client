@@ -1,7 +1,7 @@
 ---
 name: ak-frontend-design
-description: "Build polished frontend UI with art direction from a brief, design, screenshot or video, and audit live apps for UX polish."
-when_to_use: "Invoke for landing pages, dashboards, 3D UI or UX audits."
+description: "Xây dựng giao diện frontend chỉn chu với định hướng nghệ thuật từ brief, bản thiết kế, ảnh chụp màn hình hoặc video, và audit app đang chạy về độ hoàn thiện UX."
+when_to_use: "Dùng cho landing page, dashboard, UI 3D hoặc audit UX."
 category: design
 keywords: [ui, ux, design, art-direction, screenshots, ux-audit]
 license: Proprietary

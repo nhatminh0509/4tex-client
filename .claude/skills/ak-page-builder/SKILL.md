@@ -1,7 +1,7 @@
 ---
 name: ak-page-builder
-description: "Build, extend or operate an agent-operated page builder from project components: resizable widgets, touch editors, previews, publishing."
-when_to_use: "Invoke when no operator skill exists yet; not for one-off page design or a generic API wrapper."
+description: "Xây dựng, mở rộng hoặc vận hành page builder do agent điều khiển từ component của dự án: widget co giãn, trình chỉnh sửa cảm ứng, xem trước, xuất bản."
+when_to_use: "Dùng khi chưa có operator skill; không dùng cho thiết kế trang một lần hay wrapper API chung chung."
 category: engineering
 keywords: [page-builder, blocks, editor, responsive, mcp, publishing]
 argument-hint: "[setup|update|operate] [project-path] [request]"

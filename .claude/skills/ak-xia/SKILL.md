@@ -1,7 +1,7 @@
 ---
 name: ak-xia
-description: "Extract, compare, port or adapt a feature from a GitHub or local repository into the current project."
-when_to_use: "Invoke to port another repo's feature; triggers: 'port from', 'clone feature from', 'like how X does it', 'xia'."
+description: "Trích xuất, so sánh, chuyển hoặc điều chỉnh một tính năng từ repository GitHub hoặc local vào dự án hiện tại."
+when_to_use: "Dùng để chuyển tính năng từ repo khác; từ khóa kích hoạt: 'port from', 'clone feature from', 'like how X does it', 'xia', 'lấy tính năng từ', 'làm giống như X'."
 category: workflow
 keywords: [port, extract, compare, feature, repo]
 argument-hint: "<github-url-or-owner/repo|local-path> [feature] [--compare|--copy|--improve|--port] [--auto|--fast]"

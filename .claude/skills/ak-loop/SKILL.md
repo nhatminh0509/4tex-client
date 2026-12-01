@@ -1,7 +1,7 @@
 ---
 name: ak-loop
-description: "Run N autonomous iterations against a mechanical metric, learning from git history and keeping or discarding changes; only on an explicit user request."
-when_to_use: "Invoke only when the user explicitly asks to start an optimization loop on an objective metric; never self-start."
+description: "Chạy N vòng lặp tự động theo một chỉ số đo được, học từ lịch sử git và giữ hoặc bỏ các thay đổi; chỉ khi người dùng yêu cầu rõ ràng."
+when_to_use: "Chỉ dùng khi người dùng yêu cầu rõ ràng việc bắt đầu vòng lặp tối ưu theo một chỉ số khách quan; không bao giờ tự khởi chạy."
 category: workflow
 keywords: [optimization, iteration, metrics, loop]
 argument-hint: "[Goal/Metric description] or inline config block"

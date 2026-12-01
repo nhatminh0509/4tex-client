@@ -1,7 +1,7 @@
 ---
 name: ak-mermaidjs-v11
-description: "Create Mermaid.js v11 flowcharts and sequence, class, ER, Gantt, state, architecture, timeline or user-journey diagrams."
-when_to_use: "Invoke when diagrams belong inline in Markdown."
+description: "Tạo sơ đồ Mermaid.js v11: flowchart, sequence, class, ER, Gantt, state, architecture, timeline hoặc user-journey."
+when_to_use: "Dùng khi sơ đồ cần nằm ngay trong Markdown."
 category: engineering
 keywords: [mermaid, diagrams, flowcharts, charts]
 argument-hint: "[diagram-type or description]"

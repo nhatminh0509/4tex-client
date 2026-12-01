@@ -1,7 +1,7 @@
 ---
 name: ak-preview
-description: "View files or generate visual explanations, slides and diagrams such as code walkthroughs or HTML/Markdown presentations."
-when_to_use: "Invoke for file previews or architecture visualization."
+description: "Xem file hoặc tạo phần giải thích trực quan, slide và sơ đồ như walkthrough code hay bài trình bày HTML/Markdown."
+when_to_use: "Dùng để xem trước file hoặc trực quan hóa kiến trúc."
 category: media
 keywords: [preview, visual, slides, diagrams, HTML]
 argument-hint: "[path] OR [--html] --explain|--slides|--diagram|--ascii [topic] OR --html --diff|--plan-review|--recap [--ak-render] [--no-antv|--no-diagram-design|--no-editorial-visuals]"

@@ -1,7 +1,7 @@
 ---
 name: ak-devops
-description: "Deploy to Cloudflare (Workers, R2, D1), Docker, GCP (Cloud Run, GKE) and Kubernetes (kubectl, Helm)."
-when_to_use: "Invoke for serverless, containers, CI/CD, GitOps or security audits."
+description: "Deploy lên Cloudflare (Workers, R2, D1), Docker, GCP (Cloud Run, GKE) và Kubernetes (kubectl, Helm)."
+when_to_use: "Dùng cho serverless, container, CI/CD, GitOps hoặc audit bảo mật."
 category: engineering
 keywords: [cloudflare, docker, gcp, kubernetes, cicd]
 license: Proprietary

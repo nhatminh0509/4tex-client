@@ -1,7 +1,7 @@
 ---
 name: ak-fix
-description: "Fix bugs, test failures, type and lint errors, log errors, UI defects and CI/CD failures with intelligent routing."
-when_to_use: "Invoke when there is a concrete bug, error, or CI failure."
+description: "Sửa bug, test lỗi, lỗi type và lint, lỗi trong log, lỗi giao diện và lỗi CI/CD với cơ chế định tuyến thông minh."
+when_to_use: "Dùng khi có bug, lỗi hoặc CI lỗi cụ thể."
 category: workflow
 keywords: [bugfix, error, test-failure, CI, lint]
 argument-hint: "[issue] --auto|--review|--quick|--parallel [--ultra] [--advice] [--skip-journal]"

@@ -1,7 +1,7 @@
 ---
 name: ak-react-best-practices
-description: "Apply Vercel Engineering's React and Next.js performance patterns."
-when_to_use: "Invoke for component optimization, rendering performance or bundle analysis."
+description: "Áp dụng các mẫu tối ưu hiệu năng React và Next.js của Vercel Engineering."
+when_to_use: "Dùng để tối ưu component, hiệu năng render hoặc phân tích bundle."
 category: engineering
 keywords: [react, nextjs, performance, vercel]
 license: Proprietary; includes MIT-licensed third-party material, see LICENSE.txt

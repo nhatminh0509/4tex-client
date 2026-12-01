@@ -1,7 +1,7 @@
 ---
 name: ak-git
-description: "Run Git staging, commits, pushes and merges with conventional commits, auto-split by type/scope, and secret scanning."
-when_to_use: "Invoke for merges, PRs, stacked PRs, branch hygiene or release steps."
+description: "Thực hiện staging, commit, push và merge Git với conventional commit, tự tách theo type/scope và quét secret."
+when_to_use: "Dùng cho merge, PR, stacked PR, dọn dẹp nhánh hoặc các bước release."
 category: workflow
 keywords: [git, commits, staging, PR, merge, merge-pr, stack, stacked-prs, ci]
 argument-hint: "cm|cp|pr|merge|merge-pr|stack [args]"

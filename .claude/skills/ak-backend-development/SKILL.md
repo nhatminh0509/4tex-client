@@ -1,7 +1,7 @@
 ---
 name: ak-backend-development
-description: "Implement server code in Node.js, Python or Go (Express, NestJS, FastAPI, Django): endpoints, services, data access, auth, tests."
-when_to_use: "Invoke for handlers, slow endpoints or N+1 queries; schema-only design is ak-databases."
+description: "Viết code phía server bằng Node.js, Python hoặc Go (Express, NestJS, FastAPI, Django): endpoint, service, truy cập dữ liệu, auth, test."
+when_to_use: "Dùng cho handler, endpoint chậm hoặc truy vấn N+1; chỉ thiết kế schema thì dùng ak-databases."
 category: engineering
 keywords: [nodejs, python, go, api, rest, graphql]
 license: Proprietary

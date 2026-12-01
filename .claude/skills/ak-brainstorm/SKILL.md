@@ -1,7 +1,7 @@
 ---
 name: ak-brainstorm
-description: "Turn unclear intent into an accepted outcome and compare viable approaches before delivery."
-when_to_use: "Use when opening multi-step delivery or picking between viable fixes."
+description: "Biến ý định chưa rõ thành kết quả được chấp thuận và so sánh các hướng khả thi trước khi triển khai."
+when_to_use: "Dùng khi mở đầu một đợt delivery nhiều bước hoặc chọn giữa các cách sửa khả thi."
 category: workflow
 keywords: [ideation, tradeoffs, decisions, intent, acceptance]
 license: Proprietary

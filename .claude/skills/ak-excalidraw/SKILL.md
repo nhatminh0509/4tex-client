@@ -1,7 +1,7 @@
 ---
 name: ak-excalidraw
-description: "Create Excalidraw diagrams of architecture, data flow and workflows on a live MCP canvas or as .excalidraw JSON rendered by Playwright to PNG/SVG."
-when_to_use: "Invoke for editable canvases or zero-config maps like \"diagram this repo\"."
+description: "Tạo sơ đồ Excalidraw về kiến trúc, luồng dữ liệu và workflow trên canvas MCP trực tiếp hoặc dưới dạng JSON .excalidraw được Playwright render ra PNG/SVG."
+when_to_use: "Dùng cho canvas có thể chỉnh sửa hoặc bản đồ không cần cấu hình như \"diagram this repo\"."
 category: engineering
 keywords: [diagrams, architecture, flowcharts, whiteboard, SVG]
 argument-hint: "[diagram description|path] [--export <png|svg>] [--live]"

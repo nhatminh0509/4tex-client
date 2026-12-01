@@ -1,7 +1,7 @@
 ---
 name: ak-shopify
-description: "Build Shopify apps, extensions and themes with Shopify CLI, GraphQL/REST APIs, Polaris UI and Liquid."
-when_to_use: "Invoke for checkout customization, webhooks or billing integration."
+description: "Xây dựng app, extension và theme Shopify với Shopify CLI, GraphQL/REST API, Polaris UI và Liquid."
+when_to_use: "Dùng để tùy biến checkout, webhook hoặc tích hợp thanh toán."
 category: engineering
 keywords: [shopify, polaris, liquid, checkout]
 argument-hint: "[extension-type] [feature]"

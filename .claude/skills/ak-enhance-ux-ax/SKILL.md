@@ -1,7 +1,7 @@
 ---
 name: ak-enhance-ux-ax
-description: "Review a site or app for UX and AI-experience (AX), from brand recall to SEO/GEO surfaces like llms.txt, with ranked proposals and a DONE contract."
-when_to_use: "Invoke to apply via --auto or iterate via --loop [N]; UI-only polish is ak-frontend-design, SEO/GEO-only audits or keyword research are ak-seo."
+description: "Review site hoặc app về UX và trải nghiệm AI (AX), từ độ nhận diện thương hiệu tới các bề mặt SEO/GEO như llms.txt, kèm đề xuất được xếp hạng và một hợp đồng DONE."
+when_to_use: "Dùng để áp dụng qua --auto hoặc lặp qua --loop [N]; chỉ đánh bóng UI thì dùng ak-frontend-design, chỉ audit SEO/GEO hoặc nghiên cứu từ khóa thì dùng ak-seo."
 category: design
 keywords: [ux, ai-experience, geo, seo, llms-txt, brand, responsive]
 argument-hint: "[url|path|focus] [--auto] [--loop [N]]"

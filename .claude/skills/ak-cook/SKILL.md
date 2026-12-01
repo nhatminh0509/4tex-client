@@ -1,7 +1,7 @@
 ---
 name: ak-cook
-description: "Implement features, plans and fixes through a structured workflow."
-when_to_use: "Invoke to implement known scope after requirements are clear."
+description: "Triển khai tính năng, plan và bản sửa lỗi theo một quy trình có cấu trúc."
+when_to_use: "Dùng để triển khai phạm vi đã biết sau khi yêu cầu đã rõ."
 category: workflow
 keywords: [implementation, workflow, feature, pipeline]
 argument-hint: "[task|plan-path] [--interactive|--fast|--parallel|--auto|--no-test] [--tdd] [--advice] [--yagni] [--skip-journal]"

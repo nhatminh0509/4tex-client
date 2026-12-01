@@ -1,7 +1,7 @@
 ---
 name: ak-mcp-builder
-description: "Build, upgrade, test and publish MCP servers (spec 2026-07-28, TypeScript SDK v2, Python mcp v2 MCPServer), OAuth, evals, MCP Registry."
-when_to_use: "Invoke for MCP server or tool design; not for configuring clients or calling existing servers."
+description: "Xây dựng, nâng cấp, kiểm thử và phát hành MCP server (spec 2026-07-28, TypeScript SDK v2, Python mcp v2 MCPServer), OAuth, eval, MCP Registry."
+when_to_use: "Dùng để thiết kế MCP server hoặc công cụ; không dùng để cấu hình client hay gọi server có sẵn."
 category: engineering
 keywords: [MCP, server, tools, integration, TypeScript SDK, Python SDK, OAuth, MCP Registry]
 license: Proprietary; includes Apache-2.0 material from anthropics/skills, see LICENSE.txt and NOTICE.txt
