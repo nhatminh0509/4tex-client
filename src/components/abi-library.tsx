@@ -13,6 +13,9 @@ import { AbiAssignForm } from './abi-assign'
 import { NamedAddress } from './tx-view/value-view'
 import { shortHex } from './ui'
 import { lowerAddress } from '../lib/address-case'
+import { getAddressTag, useAddressBookVersion } from '../lib/address-book'
+import { nameLabel, readName, useNamesVersion } from '../explorer/contract-names'
+import { builtinName } from '../explorer/builtin-abis'
 
 const chainName = (id: number) => V4_BY_ID.get(id)?.chain.name ?? t('Chain {id}', { id })
 
@@ -125,6 +128,10 @@ export function AbiLibrary({ chainId }: { chainId: number }) {
   const [query, setQuery] = useState('')
   const syncError = useSheetError()
   const [scope, setScope] = useState<'all' | 'chain'>('all')
+  const [contractQuery, setContractQuery] = useState('')
+  // Re-filter the contracts when a label or a learned contract name changes.
+  useAddressBookVersion()
+  useNamesVersion()
   const [editingId, setEditingId] = useState<string>()
   const [name, setName] = useState('')
   const [text, setText] = useState('')
@@ -145,8 +152,21 @@ export function AbiLibrary({ chainId }: { chainId: number }) {
   const shownBindings = bindings.filter((b) => {
     if (scope === 'chain' && b.chainId !== chainId) return false
     const abi = abis.find((r) => r.id === b.abiId)
+    if (!matchesContract(b, abi)) return false
     return matchesQuery(query, b.address, summaries.get(b.abiId)) || Boolean(abi && matchesAbi(abi))
   })
+
+  // The contracts search matches what each row shows: its label or known name, address, network and ABI name.
+  function matchesContract(b: Binding, abi: AbiRecord | undefined) {
+    const q = contractQuery.trim().toLowerCase()
+    if (!q) return true
+    const texts = [
+      b.address, chainName(b.chainId), abi?.name,
+      getAddressTag(b.address, b.chainId)?.label,
+      builtinName(b.chainId, b.address), nameLabel(readName(b.chainId, b.address)),
+    ]
+    return texts.some((s) => s?.toLowerCase().includes(q))
+  }
 
   const reset = () => { setEditingId(undefined); setName(''); setText(''); setStorage('local') }
   const save = async (ev: React.FormEvent) => {
@@ -244,6 +264,10 @@ export function AbiLibrary({ chainId }: { chainId: number }) {
             <button aria-pressed={scope === 'all'} onClick={() => setScope('all')}>{tr('All networks')}</button>
             <button aria-pressed={scope === 'chain'} onClick={() => setScope('chain')}>{chainName(chainId)}</button>
           </div>
+        </div>
+        <div className="field" style={{ marginBottom: 'var(--space-3)' }}>
+          <label className="sr-only" htmlFor="contract-search">{tr('Search contracts')}</label>
+          <input id="contract-search" className="input" type="search" placeholder={tr('Search by contract name, address, network or ABI name')} value={contractQuery} onChange={(e) => setContractQuery(e.target.value)} />
         </div>
         {list(
           shownBindings.map((b) => <AliasRow key={`${b.chainId}:${b.address}`} binding={b} abis={abis} />),
