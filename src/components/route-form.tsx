@@ -33,7 +33,26 @@ const hookOf = (hop?: RouteHop): Address | undefined =>
  * The swap card for a route of several pools: the same panels, settings, details and result as the one-pool
  * card, with one Universal Router call through every pool.
  */
-export function RouteForm({ chainId, hops, disabled, hookData, onHookData, onFlip, onSwapped, onConnect }: {
+/** The typed amount and which side it is on, when the page around the card keeps them. */
+export type ControlledAmount = { text: string; mode: SwapMode; onChange: (text: string, mode: SwapMode) => void }
+
+/** The typed amount and mode: kept by the card, or by the page when it passes `amount`. */
+function useAmountState(controlled?: ControlledAmount) {
+  const [ownMode, setOwnMode] = useState<SwapMode>('exactIn')
+  const [ownText, setOwnText] = useState('')
+  const mode = controlled ? controlled.mode : ownMode
+  const amountText = controlled ? controlled.text : ownText
+  const set = (text: string, nextMode: SwapMode) => {
+    if (controlled) controlled.onChange(text, nextMode)
+    else {
+      setOwnText(text)
+      setOwnMode(nextMode)
+    }
+  }
+  return { mode, amountText, set }
+}
+
+export function RouteForm({ chainId, hops, disabled, hookData, onHookData, onFlip, onSwapped, onConnect, amount: controlledAmount, initialNative = true, tokenPickers }: {
   chainId: number
   hops: RouteHop[]
   /** A pool of the route cannot be swapped (empty v2 pair, uninitialized v3/v4 pool). */
@@ -45,6 +64,12 @@ export function RouteForm({ chainId, hops, disabled, hookData, onHookData, onFli
   onFlip: () => void
   onSwapped: () => void
   onConnect: () => void
+  /** The typed amount and mode, when the page keeps them (to rank routes before one is chosen). */
+  amount?: ControlledAmount
+  /** Whether a wrapped-native end starts as native currency. */
+  initialNative?: boolean
+  /** Token pickers shown in place of each panel's token, when the page chooses the tokens (native or wrapped included). */
+  tokenPickers?: { pay: ReactNode; receive: ReactNode }
 }) {
   const tr = useT()
   const v4 = getV4Chain(chainId)
@@ -56,10 +81,9 @@ export function RouteForm({ chainId, hops, disabled, hookData, onHookData, onFli
   const { slippagePct, slippageBps, slippageValid, deadlineMin, deadlineValid, gasLimit, gasValid } = settings
   const [detailsOpen, setDetailsOpen] = useState(false)
 
-  const [mode, setMode] = useState<SwapMode>('exactIn')
-  const [amountText, setAmountText] = useState('')
+  const { mode, amountText, set: setAmount } = useAmountState(controlledAmount)
   const [manualLimitText, setManualLimitText] = useState('')
-  const [useNative, setUseNative] = useState(true)
+  const [useNative, setUseNative] = useState(initialNative)
   const [busy, setBusy] = useState('')
   const [outcome, setOutcome] = useState<TxOutcome>()
   const n = hops.length
@@ -213,13 +237,12 @@ export function RouteForm({ chainId, hops, disabled, hookData, onHookData, onFli
   const edit = (side: SwapMode) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const text = e.target.value.replace(',', '.')
     if (text !== '' && !/^\d*\.?\d*$/.test(text)) return
-    setMode(side)
-    setAmountText(text)
+    setAmount(text, side)
   }
   const flip = () => {
     setOutcome(undefined)
     onFlip()
-    setMode(mode === 'exactIn' ? 'exactOut' : 'exactIn')
+    setAmount(amountText, mode === 'exactIn' ? 'exactOut' : 'exactIn')
   }
 
   const fmt = (v: bigint, t: TokenInfo) => trimZeros(formatUnits(v, t.decimals), 6)
@@ -289,11 +312,11 @@ export function RouteForm({ chainId, hops, disabled, hookData, onHookData, onFli
               id="route-pay" className={`amount-input${mode === 'exactOut' ? ' is-quoted' : ''}`}
               inputMode="decimal" autoComplete="off" placeholder="0" value={payValue} onChange={edit('exactIn')}
             />
-            <span className="token-pill"><TokenAvatar chainId={chainId} symbol={tokIn.symbol} address={tokIn.address} />{tokIn.symbol}</span>
+            {tokenPickers?.pay ?? <span className="token-pill"><TokenAvatar chainId={chainId} symbol={tokIn.symbol} address={tokIn.address} />{tokIn.symbol}</span>}
           </div>
           <div className="swap-panel-foot">
             <span className="cluster">
-              {canNative(hops[0].tokenIn) && nativeToggle(hops[0].tokenIn.symbol, tr('Pay as'))}
+              {!tokenPickers && canNative(hops[0].tokenIn) && nativeToggle(hops[0].tokenIn.symbol, tr('Pay as'))}
               <UsdValue chainId={chainId} token={tokIn.address} amount={payValue} />
               {mode === 'exactOut' && quoting ? tr('Fetching quote…') : ''}
             </span>
@@ -301,7 +324,7 @@ export function RouteForm({ chainId, hops, disabled, hookData, onHookData, onFli
               <span className="cluster num">
                 {tr('Balance')} {fmt(balance.data, tokIn)}
                 {balance.data > 0n && tokIn.address !== zeroAddress && (
-                  <button className="link-btn" onClick={() => { setMode('exactIn'); setAmountText(formatUnits(balance.data!, tokIn.decimals)) }}>{tr('Max')}</button>
+                  <button className="link-btn" onClick={() => setAmount(formatUnits(balance.data!, tokIn.decimals), 'exactIn')}>{tr('Max')}</button>
                 )}
               </span>
             )}
@@ -319,11 +342,11 @@ export function RouteForm({ chainId, hops, disabled, hookData, onHookData, onFli
               id="route-receive" className={`amount-input${mode === 'exactIn' ? ' is-quoted' : ''}`}
               inputMode="decimal" autoComplete="off" placeholder="0" value={receiveValue} onChange={edit('exactOut')}
             />
-            <span className="token-pill"><TokenAvatar chainId={chainId} symbol={tokOut.symbol} address={tokOut.address} />{tokOut.symbol}</span>
+            {tokenPickers?.receive ?? <span className="token-pill"><TokenAvatar chainId={chainId} symbol={tokOut.symbol} address={tokOut.address} />{tokOut.symbol}</span>}
           </div>
           <div className="swap-panel-foot">
             <span className="cluster">
-              {canNative(hops[n - 1].tokenOut) && nativeToggle(hops[n - 1].tokenOut.symbol, tr('Receive as'))}
+              {!tokenPickers && canNative(hops[n - 1].tokenOut) && nativeToggle(hops[n - 1].tokenOut.symbol, tr('Receive as'))}
               <UsdValue chainId={chainId} token={tokOut.address} amount={receiveValue} />
               {mode === 'exactIn' && quoting ? tr('Fetching quote…') : ''}
             </span>

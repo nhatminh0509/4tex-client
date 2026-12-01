@@ -29,6 +29,21 @@ describe('parseRoute', () => {
   })
 })
 
+describe('smart swap route', () => {
+  const WETH = '0x4200000000000000000000000000000000000006'
+  const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+  it('carries the chain and the two tokens, and round-trips them', () => {
+    const r = { view: 'smart-swap', chainId: 8453, tokenIn: WETH, tokenOut: USDC } as const
+    expect(routeHref(r)).toBe(`#/smart-swap?chain=8453&in=${WETH}&out=${USDC}`)
+    expect(parseRoute(routeHref(r))).toEqual(r)
+    expect(routeHref({ view: 'smart-swap' })).toBe('#/smart-swap')
+  })
+
+  it('checksums the tokens and drops a token that is not an address', () => {
+    expect(parseRoute(`#/smart-swap?in=${USDC.toLowerCase()}&out=0x12`)).toEqual({ view: 'smart-swap', chainId: undefined, tokenIn: USDC, tokenOut: undefined })
+  })
+})
+
 describe('swap route', () => {
   it('carries one pool and its chain in the query and round-trips them', () => {
     const r = { view: 'swap', pools: [`0x${'ab'.repeat(32)}`], chainId: 8453 } as const
@@ -252,5 +267,19 @@ describe('simulation route', () => {
     expect(parseRoute('#/simulation?to=0x833589fcd6edb6e08f4c7c32d4f71b54bda02913&value=abc&overrides=nope')).toEqual({
       view: 'simulation', sim: { to: sim.to }, chainId: undefined, tab: undefined,
     })
+  })
+})
+
+describe('utility tool routes', () => {
+  it('keeps the input as query parameters, leaving empty values out', () => {
+    expect(routeHref({ view: 'hash' })).toBe('#/hash')
+    expect(routeHref({ view: 'hash', query: { input: 'abc', as: '' } })).toBe('#/hash?input=abc')
+    expect(parseRoute('#/hash?input=abc&as=')).toEqual({ view: 'hash', query: { input: 'abc' } })
+    expect(parseRoute('#/ens')).toEqual({ view: 'ens', query: undefined })
+  })
+
+  it('reads back what it writes', () => {
+    const route = { view: 'abi-encode', query: { types: 'uint256, address', values: '1\n0x01' } } as const
+    expect(parseRoute(routeHref(route))).toEqual(route)
   })
 })

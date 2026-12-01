@@ -25,13 +25,38 @@ export const SIGN_TABS = ['message', 'typed', 'verify', 'recover', 'split'] as c
 export type SignTab = (typeof SIGN_TABS)[number]
 /** The input of the signatures tool's open tab, as query parameters by name. Empty values are left out of the URL. */
 export type SignQuery = Readonly<Record<string, string>>
+/** The utility tools whose input is kept in the URL as plain query parameters: `#/<view>?<name>=<value>…`. */
+export const INPUT_TOOL_VIEWS = ['hash', 'abi-encode', 'hex', 'raw-tx', 'create-address', 'storage-slot', 'merkle', 'ens', 'gas'] as const
+export type InputToolView = (typeof INPUT_TOOL_VIEWS)[number]
+/** The input of a utility tool, by parameter name. Empty values are left out of the URL. */
+export type ToolQuery = Readonly<Record<string, string>>
 
-/** `#/` is the home page with every tool; `#/swap?pool=<id>&chain=<id>` is the swap page on a pool, `#/swap?pools=<id>,<id>&chain=<id>` on a chain of pools in order (old `#/multihop` links open it too); `#/tx/<hash>?chain=<id>` opens a transaction; `#/address/<address>?chain=<id>` opens an address or contract; `#/nft/<contract>/<tokenId>?chain=<id>` opens one NFT; `#/decode?data=<hex>` is the decoder with its input; `#/bridge` is the Wallet Connect bridge; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings; `#/pool-address` sorts token addresses and computes Uniswap v3 pool addresses and v4 PoolIds; `#/simulation?chain=<id>&to=<address>&data=<hex>&block=<n>…` shows a simulated call as a transaction. */
+/** `#/` is the home page with every tool; `#/swap?pool=<id>&chain=<id>` is the swap page on a pool, `#/swap?pools=<id>,<id>&chain=<id>` on a chain of pools in order (old `#/multihop` links open it too); `#/smart-swap?chain=<id>&in=<token>&out=<token>` routes between two tokens through the pool whitelist; `#/tx/<hash>?chain=<id>` opens a transaction; `#/address/<address>?chain=<id>` opens an address or contract; `#/nft/<contract>/<tokenId>?chain=<id>` opens one NFT; `#/decode?data=<hex>` is the decoder with its input; `#/bridge` is the Wallet Connect bridge; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings; `#/pool-address` sorts token addresses and computes Uniswap v3 pool addresses and v4 PoolIds; `#/simulation?chain=<id>&to=<address>&data=<hex>&block=<n>…` shows a simulated call as a transaction. */
 export type Route =
-  | { view: 'home' } | { view: 'swap'; pools?: readonly string[]; chainId?: number } | { view: 'tx'; hash?: Hex; chainId?: number; tab?: TxTab } | { view: 'address'; address?: Address; chainId?: number; tab?: AddressTab; section?: AddressSection }
+  | { view: 'home' } | { view: 'swap'; pools?: readonly string[]; chainId?: number } | { view: 'smart-swap'; chainId?: number; tokenIn?: Address; tokenOut?: Address } | { view: 'tx'; hash?: Hex; chainId?: number; tab?: TxTab } | { view: 'address'; address?: Address; chainId?: number; tab?: AddressTab; section?: AddressSection }
   | { view: 'nft'; contract?: Address; tokenId?: bigint; chainId?: number }
   | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert'; query?: ConvertQuery } | { view: 'simulate' } | { view: 'compare' } | { view: 'sign'; tab?: SignTab; query?: SignQuery } | { view: 'pool-address' }
   | { view: 'simulation'; sim?: SimulationQuery; chainId?: number; tab?: TxTab }
+  | { [V in InputToolView]: { view: V; query?: ToolQuery } }[InputToolView]
+
+const isInputToolView = (view: string): view is InputToolView => (INPUT_TOOL_VIEWS as readonly string[]).includes(view)
+/** A route that opens one of the utility tools in `INPUT_TOOL_VIEWS`. */
+export type InputToolRoute = Extract<Route, { view: InputToolView }>
+export const isInputToolRoute = (route: Route): route is InputToolRoute => isInputToolView(route.view)
+
+/** A utility tool's input from its query string; undefined when every value is empty. */
+export function toolQuery(query: string): ToolQuery | undefined {
+  const input = Object.fromEntries([...new URLSearchParams(query)].filter(([, v]) => v))
+  return Object.keys(input).length ? input : undefined
+}
+
+/** The query string of a utility tool's input, without empty values; empty when there is none. */
+export function toolQueryString(query?: ToolQuery): string {
+  const params = new URLSearchParams()
+  for (const [k, v] of Object.entries(query ?? {})) if (v) params.set(k, v)
+  const text = params.toString()
+  return text ? `?${text}` : ''
+}
 
 /** A configured chain id from the `chain` query parameter. */
 function chainParam(query: string): number | undefined {
@@ -77,6 +102,14 @@ export function parseRoute(hash: string): Route {
     const pools = (params.get('pools') ?? params.get('pool') ?? '').split(',').map((p) => p.trim()).filter(Boolean)
     return { view: 'swap', pools: pools.length ? pools : undefined, chainId: chainParam(query) }
   }
+  if (parts[0] === 'smart-swap') {
+    const params = new URLSearchParams(query)
+    const token = (key: string) => {
+      const v = params.get(key)?.trim()
+      return v && isAddress(v, { strict: false }) ? getAddress(v) : undefined
+    }
+    return { view: 'smart-swap', chainId: chainParam(query), tokenIn: token('in'), tokenOut: token('out') }
+  }
   if (parts[0] === 'decode') return { view: 'decode', query: decodeParams(query) }
   if (parts[0] === 'bridge') return { view: 'bridge' }
   if (parts[0] === 'abis') return { view: 'abis' }
@@ -101,6 +134,7 @@ export function parseRoute(hash: string): Route {
     return Object.keys(q).length ? { view: 'convert', query: q } : { view: 'convert' }
   }
   if (parts[0] === 'pool-address') return { view: 'pool-address' }
+  if (isInputToolView(parts[0])) return { view: parts[0], query: toolQuery(query) }
   if (parts[0] === 'simulation') {
     return { view: 'simulation', sim: parseSimulationQuery(new URLSearchParams(query)), chainId: chainParam(query), tab: tabParam(query, TX_TABS) }
   }
@@ -138,6 +172,14 @@ export function routeHref(route: Route): string {
     const text = params.toString().replace(/%2C/g, ',')
     return `#/swap${text ? `?${text}` : ''}`
   }
+  if (route.view === 'smart-swap') {
+    const params = new URLSearchParams()
+    if (route.chainId) params.set('chain', String(route.chainId))
+    if (route.tokenIn) params.set('in', route.tokenIn)
+    if (route.tokenOut) params.set('out', route.tokenOut)
+    const text = params.toString()
+    return `#/smart-swap${text ? `?${text}` : ''}`
+  }
   if (route.view === 'decode') return `#/decode${decodeQueryString(route.query)}`
   if (route.view === 'bridge') return '#/bridge'
   if (route.view === 'abis') return '#/abis'
@@ -161,6 +203,7 @@ export function routeHref(route: Route): string {
     return `#/convert${qs ? `?${qs}` : ''}`
   }
   if (route.view === 'pool-address') return '#/pool-address'
+  if (isInputToolRoute(route)) return `#/${route.view}${toolQueryString(route.query)}`
   if (route.view === 'simulation') {
     const params = new URLSearchParams()
     if (route.chainId) params.set('chain', String(route.chainId))

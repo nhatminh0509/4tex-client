@@ -6,6 +6,7 @@ Small web utilities for testing Uniswap, in one app. The header shows the projec
 |---|---|---|
 | Home | Logo (`#/`) | Every tool, plus the tools you opened recently and most often (counted in this browser only). |
 | Swap | `Swap` (`#/swap?pool=<id>`, `#/swap?pools=<id>,<id>`) | Paste one exact pool and swap into it, or add pools to swap through up to four of them in one transaction (below). |
+| Smart swap | `Smart swap` (`#/smart-swap?in=<token>&out=<token>`) | Keep a whitelist of pools; pick two tokens and the app finds, quotes and ranks every route through them, then swaps the best one (below). |
 | Explorer | `Explorer` (`#/tx/<hash>`, `#/address/<address>`) | One search box for a transaction hash or an address. A transaction reads like a block explorer, with ABIs you choose (see "Transaction view"); an address shows what it is and, for a contract, its functions to read, write and simulate (see "Address view"). |
 | Wallet Connect Bridge | `Bridge` (`#/bridge`) | Act as a WalletConnect wallet for another dapp: paste its `wc:` link, approve the session, and every request is forwarded to the wallet connected here, which asks you to approve it. Or impersonate any address on the network selected in the header, like impersonator.xyz: the dapp sees that address, its transactions are simulated with `eth_call` (outcome, gas and decoded revert shown on the page) and never sent, and signature requests are shown and refused. Holds no key. Needs `VITE_WALLETKIT_PROJECT_ID`. |
 | ABI library | `ABIs` (`#/abis`) | The ABIs saved in this browser and the contracts that use them (see "ABI library"). |
@@ -28,6 +29,23 @@ One `execute` call carries one command per pool ([src/pools/route.ts](src/pools/
 - **Exact input**: the first pool spends your amount; each next pool spends everything the router holds of its input (`CONTRACT_BALANCE`); only the last pool checks the minimum received.
 - **Exact output**: quoted backward from the last pool. Each intermediate amount is raised by your slippage before the pool that produces it is quoted, so a pool can need a little more than quoted without reverting. Each pool buys exactly its amount, and the router `SWEEP`s what is left of every intermediate token back to you.
 - **v4 pools** run as their own `V4_SWAP` with `SETTLE`, `SWAP_EXACT_IN_SINGLE`/`SWAP_EXACT_OUT_SINGLE` and `TAKE` (whole open delta), so they can sit between v2/v3 steps.
+
+## Smart swap
+
+Smart swap routes only through a whitelist of pools you keep, one list per network ([src/pools/auto-route.ts](src/pools/auto-route.ts)). Paste v4 PoolIds or v2/v3 pool addresses (many at once, one per line); each is checked with the same lookup as the Swap page. A pool is kept in this browser, or in the shared Google Sheet so the whole team sees it (needs `VITE_ADDRESS_BOOK_SHEET_URL`; changing a shared pool asks for the sheet token). Each v4 pool keeps a default hookData.
+
+Pick the token you pay and the token you receive, and type an amount on the swap card:
+
+- Every route of 1 to 4 whitelisted pools is listed, each pool used once. Native ETH and WETH count as one token at both ends and between pools: the router wraps or unwraps.
+- When there are more than 50 routes, the 50 with the best spot price are quoted (routes through empty pools are dropped); the page says how many were quoted.
+- Quotes share the pools routes have in common, so a shared pool is quoted once. Routes rank by amount out (exact input) or amount in (exact output); gas is not counted.
+- The best route is chosen; click another to swap it instead. Before the swap card opens, the pools of the route are looked up on-chain again, and a pool that no longer matches the whitelist blocks the swap. hookData changed on the swap card applies to that swap only.
+
+The swap itself is the one the Swap page sends for a chain of pools (see "Several pools").
+
+## Shared sheet
+
+The address book, the ABI library and the Smart swap pool whitelist can be shared through one Google Sheet, read and written by the Apps Script in [scripts/address-book-sheet.gs](scripts/address-book-sheet.gs) (setup steps at the top of that file; the app finds it through `VITE_ADDRESS_BOOK_SHEET_URL`). The script is a generic store: each tab is a table whose first row names its columns, and the app sends rows to add or replace by key columns, or to delete by matching columns. What each tab holds (`address_book`, `abi_library`, `abi_bindings`, `pool_whitelist`) and every rule about it, such as one highlight color per address or removing an ABI's aliases with it, is in [src/lib/address-book-sheet.ts](src/lib/address-book-sheet.ts), so a new kind of shared data needs no change to the script. Reads are open to anyone with the URL; every write needs the token kept in the script's properties, typed by the user for each change.
 
 ## Setup
 
@@ -100,7 +118,7 @@ Open **Explorer** in the menu and search a transaction hash, or go to `#/tx/<has
 - A v4 PoolId is found only when a position was minted in the pool through PositionManager; otherwise its PoolKey has to be entered by hand.
 - The NFT page's item activity comes from Blockscout only, so it is missing on networks without a Blockscout explorer or while it does not answer. A contract's creator comes from Sourcify (verified contracts) or Blockscout.
 - v2 exact output can deliver slightly more than requested: the router's v2 module recomputes the output from what reached the pair after rounding the input up.
-- Fee-on-transfer tokens, forked DEX factories (PancakeSwap, Sushi, custom) and multi-hop routes are not supported.
+- Fee-on-transfer tokens and forked DEX factories (PancakeSwap, Sushi, custom) are not supported. Smart swap sends the whole amount through one route; it does not split an order across routes.
 - `npm run test:fork` passes the fork RPC URL to anvil on the command line (anvil has no environment-variable form), so it is visible to local `ps` while the tests run.
 - Native ETH balance change is computed from the balance across the transaction's block, so it is exact only if you sent nothing else in that block.
 

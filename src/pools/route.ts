@@ -33,7 +33,7 @@ export class RouteError extends Error {
 const same = (a: Address, b: Address) => a.toLowerCase() === b.toLowerCase()
 
 /** True when the router can turn one token into the other by wrapping or unwrapping. */
-const bridgeable = (v4: V4Chain, a: Address, b: Address) =>
+export const bridgeable = (v4: V4Chain, a: Address, b: Address) =>
   v4.nativeWrap !== false && ((same(a, ETH) && same(b, v4.wrappedNative)) || (same(a, v4.wrappedNative) && same(b, ETH)))
 
 /**
@@ -79,6 +79,11 @@ export type RouteQuoteArgs = {
   hookData: readonly Hex[]
   /** exactOut: how much extra of each intermediate token to buy, so the next hop's input can move a little. */
   padBps: number
+  /**
+   * Shares hop quotes between routes quoted with the same inputs: two routes with the same first hops (exactIn) or
+   * last hops (exactOut) quote those hops once. Keyed by pool, direction, mode, amount and hookData.
+   */
+  cache?: Map<string, Promise<bigint>>
 }
 
 /**
@@ -91,7 +96,13 @@ export async function quoteRoute(client: PublicClient, v4: V4Chain, hops: readon
   const quote = async (i: number, mode: SwapMode, amount: bigint) => {
     try {
       const h = hops[i]
-      return (await quotePool(client, v4, h.ref, { zeroForOne: h.zeroForOne, mode, amount, hookData: args.hookData[i] ?? '0x' })).amount
+      const hookData = args.hookData[i] ?? '0x'
+      const run = async () => (await quotePool(client, v4, h.ref, { zeroForOne: h.zeroForOne, mode, amount, hookData })).amount
+      if (!args.cache) return await run()
+      const key = `${h.ref.version}:${h.ref.id.toLowerCase()}:${h.zeroForOne}:${mode}:${amount}:${hookData.toLowerCase()}`
+      let hit = args.cache.get(key)
+      if (!hit) args.cache.set(key, (hit = run()))
+      return await hit
     } catch (e) {
       throw new RouteQuoteError(i, e)
     }

@@ -39,7 +39,19 @@ export type Tool = {
   roles?: readonly Role[]
   /** Pages of the viewer's own saved data: kept out of search results. */
   noindex?: boolean
+  /** The header menu the entry sits in; a tool without one is a link of its own in the header. */
+  group?: ToolGroup
 }
+
+/** A header menu that holds several tools. */
+export type ToolGroup = 'encode' | 'address' | 'utils'
+
+/** The header menus, in the order they are shown after the tools of their own. */
+export const TOOL_GROUPS: readonly { id: ToolGroup; label: string }[] = [
+  { id: 'encode', label: 'Encode' },
+  { id: 'address', label: 'Address' },
+  { id: 'utils', label: 'Utils' },
+]
 
 /** The features, in the header menu. */
 export const TOOLS: readonly Tool[] = [
@@ -47,6 +59,11 @@ export const TOOLS: readonly Tool[] = [
     view: 'swap', label: 'Swap', title: 'Swap on exact pools',
     description: 'Swap into one exact Uniswap pool, or through a chain of pools mixing v2, v3 and v4: paste each v4 PoolId or v2/v3 pool address, check its state, and swap through the Universal Router.',
     href: () => routeHref({ view: 'swap' }), roles: ['trader'],
+  },
+  {
+    view: 'smart-swap', label: 'Smart swap', title: 'Swap through your whitelist of pools',
+    description: 'Keep a whitelist of trusted Uniswap v2, v3 and v4 pools, in this browser or shared with your team. Pick two tokens: every route of up to four whitelisted pools is quoted and ranked, and the best one is swapped through the Universal Router.',
+    href: (chainId) => routeHref({ view: 'smart-swap', chainId }), roles: ['trader'],
   },
   {
     view: 'tx',
@@ -82,32 +99,77 @@ export const TOOLS: readonly Tool[] = [
   {
     view: 'text', label: 'Text case', title: 'Convert text to each case',
     description: 'Convert text between camelCase, snake_case, kebab-case, title case and more, and checksum Ethereum addresses (EIP-55).',
-    href: () => routeHref({ view: 'text' }), roles: ['developer'],
+    href: () => routeHref({ view: 'text' }), roles: ['developer'], group: 'utils',
   },
   {
     view: 'pool-address', label: 'Pool address', title: 'Sort tokens and compute Uniswap pool addresses and PoolIds',
     description: 'Sort two token addresses the way Uniswap orders them, compute the address of a Uniswap v3 pool from its factory, or the PoolId of a Uniswap v4 pool from its PoolKey.',
-    href: () => routeHref({ view: 'pool-address' }), roles: ['developer'],
+    href: () => routeHref({ view: 'pool-address' }), roles: ['developer'], group: 'address',
   },
   {
     view: 'compare', label: 'Compare', title: 'Compare two texts',
     description: 'Paste two texts and see which lines were added, removed or kept.',
-    href: () => routeHref({ view: 'compare' }), roles: ['developer'],
+    href: () => routeHref({ view: 'compare' }), roles: ['developer'], group: 'utils',
   },
   {
     view: 'calculator', label: 'Calculator', title: 'Calculate like a search box, with exact decimals',
     description: 'A calculator with exact decimals, hex and binary output, and Ethereum units such as wei, gwei and ether.',
-    href: () => routeHref({ view: 'calculator' }), roles: ['developer'],
+    href: () => routeHref({ view: 'calculator' }), roles: ['developer'], group: 'utils',
   },
   {
     view: 'convert', label: 'Convert', title: 'Convert units of data and transfer time',
     description: 'Convert units of data (bytes, KiB, MiB) and transfer time, and Ethereum units such as wei to ether.',
-    href: () => routeHref({ view: 'convert' }), roles: ['developer'],
+    href: () => routeHref({ view: 'convert' }), roles: ['developer'], group: 'utils',
   },
   {
     view: 'epoch', label: 'Epoch', title: 'Convert Unix timestamps and dates',
     description: 'Convert Unix timestamps in seconds or milliseconds to dates in UTC and local time, and back.',
-    href: () => routeHref({ view: 'epoch' }), roles: ['developer'],
+    href: () => routeHref({ view: 'epoch' }), roles: ['developer'], group: 'utils',
+  },
+  {
+    view: 'hash', label: 'Hash', title: 'Hash text and get selectors and event topics',
+    description: 'Hash text or hex with keccak256, sha256 and ripemd160, and get the 4-byte selector and event topic of a Solidity signature.',
+    href: () => routeHref({ view: 'hash' }), roles: ['developer'], group: 'encode',
+  },
+  {
+    view: 'abi-encode', label: 'ABI encoder', title: 'ABI-encode and decode values by type',
+    description: 'Encode values by their Solidity types like abi.encode and abi.encodePacked, or decode ABI data by a list of types, without an ABI.',
+    href: () => routeHref({ view: 'abi-encode' }), roles: ['developer'], group: 'encode',
+  },
+  {
+    view: 'hex', label: 'Hex / bytes', title: 'Convert between hex, numbers, text and bytes',
+    description: 'Convert bytes between hex, a number, UTF-8 text, a byte array and bytes32, and slice or pad them.',
+    href: () => routeHref({ view: 'hex' }), roles: ['developer'], group: 'encode',
+  },
+  {
+    view: 'raw-tx', label: 'Raw transaction', title: 'Decode a raw signed transaction',
+    description: 'Read a serialized Ethereum transaction of any type into its fields, and recover its hash and the address that signed it.',
+    href: () => routeHref({ view: 'raw-tx' }), roles: ['developer'], group: 'encode',
+  },
+  {
+    view: 'create-address', label: 'Contract address', title: 'Compute CREATE and CREATE2 contract addresses',
+    description: 'Compute the address a contract will be deployed at, from the deployer and nonce (CREATE) or from a salt and the init code (CREATE2).',
+    href: () => routeHref({ view: 'create-address' }), roles: ['developer'], group: 'address',
+  },
+  {
+    view: 'storage-slot', label: 'Storage slot', title: 'Compute and read storage slots',
+    description: 'Compute the storage slot of a mapping entry, an array element, an ERC-1967 proxy slot or an EIP-7201 namespace, and read it from a contract.',
+    href: () => routeHref({ view: 'storage-slot' }), roles: ['developer'], group: 'address',
+  },
+  {
+    view: 'merkle', label: 'Merkle tree', title: 'Build Merkle trees and proofs',
+    description: 'Build a Merkle tree for an allowlist or airdrop like OpenZeppelin StandardMerkleTree, get the proof of each leaf, and verify proofs.',
+    href: () => routeHref({ view: 'merkle' }), roles: ['developer'], group: 'address',
+  },
+  {
+    view: 'ens', label: 'ENS', title: 'Resolve ENS names and addresses',
+    description: 'Resolve an ENS name to its address, avatar and text records, or find the primary ENS name of an address, read from Ethereum mainnet.',
+    href: () => routeHref({ view: 'ens' }), roles: ['developer'], group: 'address',
+  },
+  {
+    view: 'gas', label: 'Gas tracker', title: 'Track gas fees',
+    description: 'See the base fee and the priority fee to offer for a slow, normal or fast transaction on each network, and what a transaction would cost.',
+    href: () => routeHref({ view: 'gas' }), roles: ['developer'], group: 'utils',
   },
 ]
 

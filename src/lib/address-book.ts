@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { fetchRows, sheetEnabled, setSheetError, sheetErrorText, useSheetError, writeRows, type SheetRow } from './address-book-sheet'
 import { refreshAbiLibrary } from './abi-store'
+import { poolWhitelistWatched, refreshPoolWhitelist } from './pool-whitelist'
 import { requestSheetToken, type SheetScope } from './sheet-token'
 
 // Labels and highlights the user gives to addresses. Each one is either local, kept in this browser
@@ -361,6 +362,8 @@ export function startAddressBookSync() {
   const readAll = () => {
     void refreshAddressBook()
     if (ticks++ % ABI_EVERY === 0) void refreshAbiLibrary()
+    // The pool whitelist is read only while a page shows it (that page also reads it when it opens).
+    if (poolWhitelistWatched()) void refreshPoolWhitelist()
   }
   readAll()
   setInterval(() => {

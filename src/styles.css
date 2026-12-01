@@ -173,6 +173,21 @@ a { color: var(--accent-text); }
 }
 .main-nav a:hover { background: var(--surface-hover); color: var(--text); }
 .main-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); }
+/* A header menu of tools: a button styled like the links, opening a menu fixed to the window (see components/app-header.tsx). */
+.nav-group { display: inline-flex; flex: none; }
+.nav-group-button {
+  display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-full);
+  background: none; color: var(--text-muted); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; cursor: pointer;
+}
+.nav-group-button:hover, .nav-group-button[aria-expanded="true"] { background: var(--surface-hover); color: var(--text); }
+.nav-group-button[aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); }
+/* The icon draws at 20px elsewhere; here it sits small beside the label and turns over while the menu is open. */
+.nav-group-chevron { display: inline-flex; color: var(--text-subtle); transition: transform var(--dur) var(--ease); }
+.nav-group-chevron svg { width: 14px; height: 14px; }
+.nav-group-button[aria-expanded="true"] .nav-group-chevron { transform: rotate(180deg); }
+.nav-group-button[aria-current="page"] .nav-group-chevron { color: inherit; }
+.popover.nav-menu { width: 240px; }
+.nav-menu .settings-link[aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); }
 /* Same pill and weight as the header buttons; `select.input` so it outranks the generic `.input` radius. */
 /* Network picker: a pill that opens our own list (see components/chain-select.tsx). */
 .chain-trigger {
@@ -352,6 +367,19 @@ select.input { padding-right: var(--space-6); }
   border-radius: var(--radius-full); background: var(--surface); border: 1px solid var(--border);
   font-size: var(--text-md); font-weight: var(--weight-semibold);
 }
+.token-pick { cursor: pointer; color: var(--text); }
+.token-pick svg { width: 16px; height: 16px; color: var(--text-muted); }
+.token-pick:hover, .token-pick[aria-expanded="true"] { border-color: var(--border-strong); }
+.popover.token-menu { width: min(320px, calc(100vw - var(--space-7))); padding: var(--space-2); gap: var(--space-2); }
+.token-menu-list { max-height: min(360px, 60vh); overflow-y: auto; display: flex; flex-direction: column; }
+.token-option {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; text-align: left;
+  padding: var(--space-2); border: 0; border-radius: var(--radius-md); background: none; cursor: pointer; color: var(--text);
+}
+.token-option:hover { background: var(--surface-hover); }
+.token-option[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.token-option-text { display: flex; flex-direction: column; min-width: 0; font-weight: var(--weight-semibold); }
+.token-option-text .muted { font-size: var(--text-xs); font-weight: var(--weight-regular, 400); }
 .swap-panel-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 20px; font-size: var(--text-xs); color: var(--text-muted); }
 .link-btn { border: 0; padding: 0; background: none; color: var(--accent-text); font-weight: var(--weight-semibold); font-size: var(--text-xs); cursor: pointer; }
 .link-btn:hover { text-decoration: underline; }
@@ -465,7 +493,7 @@ select.input { padding-right: var(--space-6); }
 }
 @media (max-width: 720px) {
   .topbar { padding: var(--space-3) var(--space-4) var(--space-2); }
-  .main-nav a { min-height: 44px; }
+  .main-nav a, .nav-group-button { min-height: 44px; }
 }
 @media (max-width: 520px) {
   .chain-trigger { width: 112px; }
