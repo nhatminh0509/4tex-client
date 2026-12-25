@@ -15,7 +15,7 @@ import { inputsKey, loadFunctionInputs, saveFunctionInputs } from '../lib/functi
 import { defaultRpcUrls } from '../lib/rpc-config'
 import { useT } from '../lib/i18n'
 import { getV4Chain } from '../v4/chains'
-import { ArgumentCalls } from './argument-calls'
+import { ArgumentCalls, editsAreValid } from './argument-calls'
 import { ParamTable } from './tx-view/value-view'
 import { SimulatedEvents } from './tx-view/event-list'
 import { CopyButton, shortHex } from './ui'
@@ -128,7 +128,7 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
   const copyCast = async () => {
     setResult(undefined)
     // An inner call's value that does not parse is not in the arguments yet; the browser points at it.
-    if (!(document.getElementById(formId) as HTMLFormElement | null)?.reportValidity()) return
+    if (!editsAreValid(formId)) return
     let command: string
     try {
       const { args, amount, sender } = collect()

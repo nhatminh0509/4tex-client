@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stringToHex } from 'viem'
+import { getAddress, stringToHex } from 'viem'
 import { describeRequest, readableMessage } from './describe'
 
 const ADDRESS = '0x00000000000000000000000000000000000000aa'
@@ -37,6 +37,14 @@ describe('describeRequest', () => {
     const d = describeRequest('eth_sendTransaction', [{ from: ADDRESS, to: TO, value: '0xde0b6b3a7640000', data: '0xa9059cbb' + '00'.repeat(64), gas: '0x5208' }], 'ETH')
     expect(d.title).toBe('Send a transaction')
     expect(d.rows).toEqual([['From', ADDRESS], ['To', TO], ['Value', '1 ETH'], ['Data', '0xa9059cbb… (68 bytes)'], ['Gas limit', '21000']])
+  })
+
+  it('gives the contract call of a transaction, and none for a transfer or a contract creation', () => {
+    const data = `0xa9059cbb${'00'.repeat(64)}`
+    expect(describeRequest('eth_sendTransaction', [{ from: ADDRESS, to: TO, data }]).call).toEqual({ to: getAddress(TO), data })
+    expect(describeRequest('eth_sendTransaction', [{ from: ADDRESS, to: TO, input: data }]).call).toEqual({ to: getAddress(TO), data })
+    expect(describeRequest('eth_sendTransaction', [{ from: ADDRESS, to: TO, data: '0x' }]).call).toBeUndefined()
+    expect(describeRequest('eth_sendTransaction', [{ from: ADDRESS, data }]).call).toBeUndefined()
   })
 
   it('names a contract creation and a plain transfer', () => {

@@ -26,10 +26,13 @@ export const useNestedManual = () => Boolean(useContext(Ctx)?.manual)
 /** The network of the transaction being shown, for components deep in the page that only know an address. */
 export const useTxChainId = () => useContext(Ctx)?.chainId
 
+const NO_CONTRACTS: Record<Address, ResolvedAbi> = {}
+
 /** What the page needs to decode `bytes` values as calls: this transaction's ABIs plus the saved library. */
-export function NestedDecodeProvider({ chainId, contracts, extra, manual = false, children }: {
+export function NestedDecodeProvider({ chainId, contracts = NO_CONTRACTS, extra, manual = false, children }: {
   chainId: number
-  contracts: Record<Address, ResolvedAbi>
+  /** The ABIs of a transaction's contracts; none on a page that shows no transaction. */
+  contracts?: Record<Address, ResolvedAbi>
   /** An ABI outside the library (the decoder's chosen ABI), searched by selector before the library. */
   extra?: { abi: Abi; name?: string }
   /** Decode only the first nested level by itself; deeper calls wait for "Decode". */

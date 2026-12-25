@@ -1,10 +1,12 @@
 import { useEffect, useId, useState } from 'react'
+import { size } from 'viem'
 import { messageOf } from '../lib/abi-encode'
 import { addressHref, routeHref, txHref, type ToolQuery } from '../lib/hash-route'
 import { useT } from '../lib/i18n'
 import { decodeRawTx, type RawTx } from '../lib/raw-tx'
 import { useToolInput } from '../lib/tool-input'
 import { V4_BY_ID } from '../v4/chains'
+import { TransactionCall } from './argument-calls'
 import { ToolIntro } from './tool-kit'
 import { ValueRow } from './ui'
 
@@ -27,7 +29,8 @@ export function RawTxPage({ chainId, query }: { chainId: number; query?: ToolQue
 
   const { tx, error } = result
   // Explorer links use the transaction's own chain when the app knows it.
-  const linkChain = tx?.chainId !== undefined && V4_BY_ID.has(tx.chainId) ? tx.chainId : chainId
+  const ownChain = tx?.chainId !== undefined && V4_BY_ID.has(tx.chainId)
+  const linkChain = ownChain && tx?.chainId !== undefined ? tx.chainId : chainId
 
   return (
     <>
@@ -49,6 +52,8 @@ export function RawTxPage({ chainId, query }: { chainId: number; query?: ToolQue
           {tx.hash ? <ValueRow label={tr('Transaction hash')} value={tx.hash} /> : <span className="subtle">{tr('Not signed: there is no sender or hash.')}</span>}
           {tx.from && <ValueRow label={tr('From')} value={tx.from} />}
           {tx.fields.map(([label, value]) => <ValueRow key={label} label={tr(label)} value={tr(value)} />)}
+          {/* The data of a contract creation is bytecode, not a call. */}
+          {tx.to && tx.data && size(tx.data) >= 4 && <TransactionCall key={tx.data} chainId={linkChain} to={ownChain ? tx.to : undefined} data={tx.data} />}
           <div className="cluster">
             {tx.hash && <a className="btn btn-ghost btn-sm" href={txHref(tx.hash, linkChain)}>{tr('Open in Explorer')}</a>}
             {tx.from && <a className="btn btn-ghost btn-sm" href={addressHref(tx.from, linkChain)}>{tr('Open sender')}</a>}

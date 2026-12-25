@@ -8,7 +8,9 @@ import type { RouterCommand } from '../router/decode-commands'
 import { ParamTable, SourceBadge } from './tx-view/value-view'
 import { RouterCommands } from './tx-view/tx-view'
 import { NestedDecodeProvider } from './tx-view/nested-context'
+import { editableCall } from '../explorer/argument-calls'
 import type { ResolvedAbi } from '../explorer/resolve-abi'
+import { DecodedEditor } from './argument-calls'
 import { CopyButton, shortHex } from './ui'
 import { navigate, routeHref, type DecodeQuery } from '../lib/hash-route'
 import { useT } from '../lib/i18n'
@@ -110,6 +112,15 @@ export function DecoderPage({ chainId, query }: { chainId: number; query?: Decod
     return () => controller.abort()
   }, [request, chainId, client])
 
+  // Editing the decoded values writes the calldata above. It ends when the input or the ABI is changed in any other way.
+  const [editing, setEditing] = useState<{ decoded: Decoded; data: Hex; abi?: Abi }>()
+  const calldata = parsed.input?.kind === 'calldata' ? parsed.input.data : undefined
+  const edited = editing && editing.data === calldata && editing.abi === abi ? editing : undefined
+  const editable = useMemo(
+    () => (calldata && outcome.status === 'decoded' && editableCall(outcome.decoded, calldata) ? outcome.decoded : undefined),
+    [calldata, outcome],
+  )
+
   const canDecode = Boolean(parsed.input) && !pasted.error && !contractError
   const decode = () => {
     if (!parsed.input || pasted.error || contractError) return
@@ -203,16 +214,32 @@ export function DecoderPage({ chainId, query }: { chainId: number; query?: Decod
         </div>
       </section>
 
-      <Result mode={mode} input={parsed.input} inputError={inputError} outcome={outcome} />
+      {edited ? (
+        <section className="card card-raised stack" aria-label={tr('Edit values')}>
+          <div className="card-head">
+            <span className="card-title">{tr('Edit values')}</span>
+            <button type="button" className="btn btn-soft btn-sm" onClick={() => setEditing(undefined)}>{tr('Done')}</button>
+          </div>
+          <span className="subtle">{tr('Editing a value encodes the call again and updates the input above.')}</span>
+          <DecodedEditor decoded={edited.decoded} data={edited.data} onChange={(next) => { setData(next); setEditing({ ...edited, data: next }) }} />
+        </section>
+      ) : (
+        <Result
+          mode={mode} input={parsed.input} inputError={inputError} outcome={outcome}
+          onEdit={editable && calldata && editable.params.length > 0 ? () => setEditing({ decoded: editable, data: calldata, abi }) : undefined}
+        />
+      )}
     </NestedDecodeProvider>
   )
 }
 
-function Result({ mode, input, inputError, outcome }: {
+function Result({ mode, input, inputError, outcome, onEdit }: {
   mode: Mode
   input?: ReturnType<typeof parseManualInput>['input']
   inputError?: string
   outcome: Outcome
+  /** Opens the decoded values for editing; none when they cannot be encoded back to the same input. */
+  onEdit?: () => void
 }) {
   const tr = useT()
   if (inputError) return <div className="card muted" role="alert"><span className="field-error">{inputError}</span></div>
@@ -238,7 +265,10 @@ function Result({ mode, input, inputError, outcome }: {
           <SourceBadge source={decoded.source} name={decoded.abiName} />
           <span className="tag mono" title={mode === 'event' ? tr('Event topic0') : tr('Function or error selector')}>{decoded.selector.slice(0, 10)}</span>
         </div>
-        <CopyButton value={decoded.signature} label={tr('Copy the signature')} />
+        <span className="cluster">
+          {onEdit && <button type="button" className="btn btn-soft btn-sm" onClick={onEdit}>{tr('Edit values')}</button>}
+          <CopyButton value={decoded.signature} label={tr('Copy the signature')} />
+        </span>
       </div>
       <span className="subtle mono break">{decoded.signature}</span>
       {outcome.commands ? <RouterCommands commands={outcome.commands} /> : <ParamTable params={decoded.params} />}

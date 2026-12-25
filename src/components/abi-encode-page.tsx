@@ -5,7 +5,9 @@ import { decodeValues, encodeValues, messageOf, parseTypeList, typeOf } from '..
 import type { ToolQuery } from '../lib/hash-route'
 import { useT } from '../lib/i18n'
 import { useToolInput } from '../lib/tool-input'
+import { ArgumentCalls } from './argument-calls'
 import { optionOf, Segmented, ToolIntro } from './tool-kit'
+import { NestedDecodeProvider } from './tx-view/nested-context'
 import { ValueRow } from './ui'
 
 type Tab = 'encode' | 'decode'
@@ -32,10 +34,10 @@ function useTypes(text: string): { params?: readonly AbiParameter[]; error?: str
 const labelOf = (param: AbiParameter, i: number) => `${param.name || `#${i + 1}`} · ${typeOf(param)}`
 
 /** ABI-encodes values by a list of types (abi.encode and abi.encodePacked), and decodes ABI data by a list of types. */
-export function AbiEncodePage({ query }: { chainId: number; query?: ToolQuery }) {
+export function AbiEncodePage({ chainId, query }: { chainId: number; query?: ToolQuery }) {
   const tr = useT()
   const uid = useId()
-  const { fields, set } = useToolInput('abi-encode', query, DEFAULTS)
+  const { fields, set, setFields } = useToolInput('abi-encode', query, DEFAULTS)
   const tab = optionOf(TABS, fields.tab)
   const types = useTypes(fields.types)
   const params = types.params ?? []
@@ -59,14 +61,15 @@ export function AbiEncodePage({ query }: { chainId: number; query?: ToolQuery })
     }
   }, [tab, params, fields.data])
 
-  const setValue = (i: number, value: string) => {
-    const next = params.map((_, j) => texts[j] ?? '')
-    next[i] = value.replace(/\n/g, ' ')
-    set('values', next.join('\n').replace(/\n+$/, ''))
-  }
+  const valuesOf = (next: readonly string[]) => next.map((text) => text.replace(/\n/g, ' ')).join('\n').replace(/\n+$/, '')
+  const setValue = (i: number, value: string) => set('values', valuesOf(params.map((_, j) => (j === i ? value : texts[j] ?? ''))))
+  // The parameters named as their fields are labelled, so an inner call names the field that carries it.
+  const named = useMemo(() => (types.params ?? []).map((p, i) => ({ ...p, name: p.name || `#${i + 1}` })), [types.params])
+  // The encode tab holds one line per value, so a string with line breaks cannot be edited there unchanged.
+  const editable = decoded?.values?.every((v) => !v.includes('\n')) ? decoded.values : undefined
 
   return (
-    <>
+    <NestedDecodeProvider chainId={chainId}>
       <ToolIntro title="ABI encoder">{tr('Encode values by their Solidity types the way abi.encode and abi.encodePacked do, or decode ABI data by its types.')}</ToolIntro>
       <Segmented label="Mode" options={TABS} value={tab} onChange={(id) => set('tab', id)} />
 
@@ -90,6 +93,7 @@ export function AbiEncodePage({ query }: { chainId: number; query?: ToolQuery })
             />
           </div>
         ))}
+        {tab === 'encode' && <ArgumentCalls inputs={named} texts={texts} onChange={(next) => set('values', valuesOf(next))} />}
 
         {tab === 'decode' && (
           <div className="field">
@@ -116,10 +120,19 @@ export function AbiEncodePage({ query }: { chainId: number; query?: ToolQuery })
 
       {decoded && (
         <section className="card card-raised stack" aria-label={tr('Result')}>
-          {'error' in decoded ? <span className="field-error" role="alert">{decoded.error}</span>
-            : decoded.values.map((value, i) => <ValueRow key={i} label={labelOf(params[i], i)} value={value} />)}
+          {'error' in decoded ? <span className="field-error" role="alert">{decoded.error}</span> : (
+            <>
+              {decoded.values.map((value, i) => <ValueRow key={i} label={labelOf(params[i], i)} value={value} />)}
+              <ArgumentCalls inputs={named} texts={decoded.values} />
+              {editable && (
+                <div className="cluster" style={{ justifyContent: 'flex-end' }}>
+                  <button type="button" className="btn btn-soft btn-sm" onClick={() => setFields((prev) => ({ ...prev, tab: 'encode', values: valuesOf(editable) }))}>{tr('Edit values')}</button>
+                </div>
+              )}
+            </>
+          )}
         </section>
       )}
-    </>
+    </NestedDecodeProvider>
   )
 }

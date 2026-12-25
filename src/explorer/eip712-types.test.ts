@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hashTypedData, keccak256, toHex } from 'viem'
-import { emptyMessage, encodeType, normalizeStruct } from './eip712-types'
+import { emptyMessage, encodeType, normalizeStruct, structParams } from './eip712-types'
 
 const MAKER = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8' as const
 const DOMAIN = { name: 'Exchange', version: '1', chainId: 1, verifyingContract: '0xCcCCccccCCCCcCCCCCCcCcCccCcCCCcCcccccccC' } as const
@@ -41,5 +41,20 @@ describe('emptyMessage and normalizeStruct', () => {
     expect(hashTypedData({ domain: DOMAIN, types: ORDER_TYPES, primaryType: 'Order', message: message as never }))
       .toBe(hashTypedData({ domain: DOMAIN, types: ORDER_TYPES, primaryType: 'Order', message: { maker: MAKER, amount: 1000000n, fee: { bps: 30, to: MAKER } } }))
     expect(() => normalizeStruct(ORDER_TYPES, 'Order', { maker: MAKER, amount: 'abc', fee: { bps: 1, to: MAKER } })).toThrow(/amount/)
+  })
+})
+
+describe('structParams', () => {
+  it('gives the fields as ABI parameters, with structs as tuples', () => {
+    const types = { Batch: [{ name: 'owner', type: 'address' }, { name: 'calls', type: 'Call[]' }], Call: [{ name: 'to', type: 'address' }, { name: 'data', type: 'bytes' }] }
+    expect(structParams(types, 'Batch')).toEqual([
+      { name: 'owner', type: 'address' },
+      { name: 'calls', type: 'tuple[]', components: [{ name: 'to', type: 'address' }, { name: 'data', type: 'bytes' }] },
+    ])
+  })
+
+  it('does not fail on a struct that contains itself', () => {
+    const types = { Node: [{ name: 'data', type: 'bytes' }, { name: 'children', type: 'Node[]' }] }
+    expect(structParams(types, 'Node')).toEqual([{ name: 'data', type: 'bytes' }, { name: 'children', type: 'string' }])
   })
 })

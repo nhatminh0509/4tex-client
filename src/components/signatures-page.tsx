@@ -6,12 +6,14 @@ import { config } from '../wagmi'
 import { navigate, routeHref, SIGN_TABS, type SignQuery, type SignTab } from '../lib/hash-route'
 import { useT } from '../lib/i18n'
 import { V4_BY_ID } from '../v4/chains'
-import { emptyMessage, encodeType, type TypedTypes } from '../explorer/eip712-types'
+import { emptyMessage, encodeType, structParams, type TypedTypes } from '../explorer/eip712-types'
 import { readDomain, type DomainRead } from '../explorer/eip712-domain'
 import { signatureParts } from '../explorer/signature-parts'
 import { parseTypedData, toTypedData, typedDataHashes, typedDataJson, viemTypedData, type Eip712Domain, type TypedData, type TypedDataHashes } from '../explorer/typed-data'
 import { messageFromValues, parseTypesInput, rootTypes, valuesFromMessage, type FieldValues, type TypesFormat, type TypesInput } from '../explorer/types-input'
 import { recoverSigner, verifySignature, type SignedPayload, type Verification } from '../explorer/verify-signature'
+import { ArgumentCalls, EditsForm, editsAreValid } from './argument-calls'
+import { NestedDecodeProvider } from './tx-view/nested-context'
 import { CopyButton, ValueRow } from './ui'
 
 // Signs messages and EIP-712 typed data with the connected wallet, checks signatures, and splits them into r, s and v.
@@ -255,15 +257,22 @@ const fieldPlaceholder = (types: TypedTypes, type: string): string => {
   return type
 }
 
-/** The form of a struct: one input per field, nested structs as indented groups, arrays as one JSON input. */
-function StructFields({ types, typeName, path, values, onChange, idPrefix }: {
+/**
+ * The form of a struct: one input per field, nested structs as indented groups, arrays as one JSON input. Calldata in
+ * a field (the `data` of a Safe transaction) is decoded below the struct's fields, with editable values.
+ */
+function StructFields({ types, typeName, path, values, onChange, idPrefix, formId }: {
   types: TypedTypes
   typeName: string
   path: string
   values: FieldValues
   onChange: (key: string, value: string) => void
   idPrefix: string
+  formId: string
 }) {
+  const params = useMemo(() => structParams(types, typeName), [types, typeName])
+  const keys = params.map((p) => (path ? `${path}.${p.name}` : p.name ?? ''))
+  const texts = keys.map((key) => values[key] ?? '')
   return (
     <>
       {(types[typeName] ?? []).map((f) => {
@@ -273,7 +282,7 @@ function StructFields({ types, typeName, path, values, onChange, idPrefix }: {
           return (
             <div key={key} className="stack" style={{ borderLeft: '2px solid var(--border)', paddingLeft: 'var(--space-3)' }}>
               <span className="field-label">{label}</span>
-              <StructFields types={types} typeName={f.type} path={key} values={values} onChange={onChange} idPrefix={idPrefix} />
+              <StructFields types={types} typeName={f.type} path={key} values={values} onChange={onChange} idPrefix={idPrefix} formId={formId} />
             </div>
           )
         }
@@ -285,6 +294,11 @@ function StructFields({ types, typeName, path, values, onChange, idPrefix }: {
           </div>
         )
       })}
+      <ArgumentCalls inputs={params} texts={texts} formId={formId} onChange={(next) => {
+        // An edit changes the one field that carries the edited call.
+        const i = next.findIndex((text, j) => text !== texts[j])
+        if (i >= 0) onChange(keys[i], next[i])
+      }} />
     </>
   )
 }
@@ -387,7 +401,7 @@ function TypedDataTab({ chainId, query = {}, onQuery, onConnect, onVerify }: {
   const targetChain = data ? domainChainId(data.domain) : undefined
   const wrongChain = isConnected && targetChain !== undefined && walletChainId !== targetChain
   const sign = async () => {
-    if (!data || !address) return
+    if (!data || !address || !editsAreValid(`${uid}-edits`)) return
     setBusy(true)
     try {
       // Wallets refuse typed data whose domain names another chain than the one they are on.
@@ -457,7 +471,10 @@ function TypedDataTab({ chainId, query = {}, onQuery, onConnect, onVerify }: {
       {types && primaryType && (
         <section className="card stack" aria-label={tr('Message')}>
           <h2>{tr('3. Message')} <span className="subtle mono">{primaryType}</span></h2>
-          <StructFields types={types} typeName={primaryType} path="" values={values} onChange={editField} idPrefix={`${uid}-m`} />
+          <EditsForm id={`${uid}-edits`} />
+          <NestedDecodeProvider chainId={V4_BY_ID.has(readChain) ? readChain : chainId}>
+            <StructFields types={types} typeName={primaryType} path="" values={values} onChange={editField} idPrefix={`${uid}-m`} formId={`${uid}-edits`} />
+          </NestedDecodeProvider>
         </section>
       )}
 

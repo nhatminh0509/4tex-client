@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react'
-import { createPublicClient, http, type AbiFunction, type Address, type Hex } from 'viem'
+import { createPublicClient, getAddress, http, isAddress, type AbiFunction, type Address, type Hex } from 'viem'
 import { useAccount, usePublicClient } from 'wagmi'
 import { simulateTransaction, type SimulationOutcome } from '../bridge/simulate'
 import { simulatedEvents } from '../explorer/simulate-events'
@@ -11,6 +11,9 @@ import type { SimulationEvents } from '../explorer/simulate-events'
 import { SimulatedEvents } from './tx-view/event-list'
 import { V4_BY_ID } from '../v4/chains'
 import { listAbis, useAbiStoreVersion } from '../lib/abi-store'
+import { mergeAbis } from '../explorer/resolve-abi'
+import { CalldataEditor, CalldataInnerCalls, EditsForm, editsAreValid } from './argument-calls'
+import { NestedDecodeProvider } from './tx-view/nested-context'
 import { CopyButton, Icon, ValueRow } from './ui'
 
 const SOURCE_NAMES: Record<SimulationInput['source'], string> = { cast: 'cast command', tx: 'transaction JSON', viem: 'viem error log', form: 'the form' }
@@ -37,6 +40,7 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
   const [running, setRunning] = useState(false)
   const abi = useMemo(() => parseAbiList(abiText), [abiText])
   const functions = useMemo(() => abiFunctions(abi.abis), [abi])
+  const extraAbi = useMemo(() => (abi.abis.length ? { abi: mergeAbis(...abi.abis) } : undefined), [abi])
   const pasted: ParsedInput | undefined = useMemo(() => (text.trim() ? parseSimulationInput(text) : undefined), [text])
   const form = useMemo(() => parseFormInput(fields), [fields])
   const sender = form.ok ? senderOf(form.input, connected) : undefined
@@ -61,7 +65,7 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
   }
 
   const simulate = async () => {
-    if (!form.ok || abi.error) return
+    if (!form.ok || abi.error || !editsAreValid(`${uid}-edits`)) return
     const { input } = form
     // A call that names its RPC runs there; any other call runs on the network selected in the app.
     const runner = input.rpcUrl ? createPublicClient({ transport: http(input.rpcUrl) }) : client
@@ -108,6 +112,7 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
         {pasted && !pasted.ok && <p className="muted" role="alert">{tr(pasted.error)}</p>}
       </div>
 
+      <NestedDecodeProvider chainId={chainId} extra={extraAbi}>
       <CallForm
           pasted={pasted?.ok ? pasted.input : undefined}
           fields={fields}
@@ -122,7 +127,9 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
           running={running}
           onSimulate={simulate}
           idPrefix={uid}
+          explorer={V4_BY_ID.get(chainId)?.chain.blockExplorers?.default.url}
       />
+      </NestedDecodeProvider>
       {run && <Result run={run} />}
       {run?.sim && (
         <div className="cluster">
@@ -138,7 +145,7 @@ export function SimulatorPage({ chainId }: { chainId: number }) {
 
 const UNITS = ['wei', 'gwei', 'ether'] as const
 
-function CallForm({ pasted, fields, onChange, error, noSender, canSimulate, running, onSimulate, abiText, onAbi, abiError, functions, idPrefix }: {
+function CallForm({ pasted, fields, onChange, error, noSender, canSimulate, running, onSimulate, abiText, onAbi, abiError, functions, idPrefix, explorer }: {
   /** The input the form was filled from, when a paste parsed. Without one the form is filled by hand. */
   pasted?: SimulationInput
   fields: FormFields
@@ -153,6 +160,7 @@ function CallForm({ pasted, fields, onChange, error, noSender, canSimulate, runn
   abiError?: string
   functions: AbiFunction[]
   idPrefix: string
+  explorer?: string
 }) {
   const tr = useT()
   const abiVersion = useAbiStoreVersion()
@@ -181,6 +189,7 @@ function CallForm({ pasted, fields, onChange, error, noSender, canSimulate, runn
     const encoded = encodeCall(fn, nextArgs)
     onChange({ ...fields, call: { signature: signatureOf(fn), args: nextArgs }, data: 'data' in encoded ? encoded.data : fields.data })
   }
+  const target = isAddress(fields.to.trim(), { strict: false }) ? getAddress(fields.to.trim()) : undefined
   const setData = (data: string) => onChange({ ...fields, data, call: callOf(functions, data) })
   const text = (key: Exclude<keyof FormFields, 'unit' | 'overrides' | 'tokens' | 'call'>, label: string, placeholder: string) => (
     <div className="field">
@@ -285,6 +294,11 @@ function CallForm({ pasted, fields, onChange, error, noSender, canSimulate, runn
         <label htmlFor={`${idPrefix}-data`} className="field-label">{tr('Data (calldata)')}</label>
         <textarea id={`${idPrefix}-data`} className="input mono" rows={3} spellCheck={false} value={fields.data} placeholder="0x…" onChange={(e) => setData(e.target.value)} />
       </div>
+      <EditsForm id={`${idPrefix}-edits`} />
+      {/* A function picked from the ABI has its arguments above, so only the calls inside them are shown. */}
+      {fn
+        ? <CalldataInnerCalls fn={fn} data={fields.data} formId={`${idPrefix}-edits`} explorer={explorer} onChange={setData} />
+        : <CalldataEditor data={fields.data} target={target} formId={`${idPrefix}-edits`} explorer={explorer} onChange={setData} />}
       {error && <p className="field-error" role="alert">{tr(error)}</p>}
       {noSender && <p className="muted">{tr('No sender: the call runs without a from, so msg.sender is the zero address.')}</p>}
       <div className="cluster">

@@ -58,6 +58,20 @@ function typeParam(types: TypedTypes, name: string, type: string): AbiParameter 
 }
 
 /**
+ * The fields of a struct as ABI parameters. A field whose struct contains itself has no ABI type; it is given as a
+ * string, which nothing is read from.
+ */
+export function structParams(types: TypedTypes, typeName: string): AbiParameter[] {
+  return (types[typeName] ?? []).map((field) => {
+    try {
+      return typeParam(types, field.name, field.type)
+    } catch {
+      return { name: field.name, type: 'string' }
+    }
+  })
+}
+
+/**
  * The values of a struct checked and converted for hashing: integers become bigints, addresses are checksummed, bytes
  * are checked for length. Numbers may be written as strings. Throws on the first bad field, naming it.
  */

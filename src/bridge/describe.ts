@@ -1,9 +1,15 @@
-import { formatEther, hexToBytes, isHex } from 'viem'
+import { formatEther, getAddress, hexToBytes, isAddress, isHex, size, type Address, type Hex } from 'viem'
 
 // A readable account of what a dapp asks the wallet to do, shown to the user before the request goes on.
 // It explains; it does not decide: the wallet still shows the request itself for approval.
 
-export type RequestDescription = { title: string; rows: [label: string, value: string][]; raw: string }
+export type RequestDescription = {
+  title: string
+  rows: [label: string, value: string][]
+  raw: string
+  /** The contract call a transaction makes; none for a plain transfer or a contract creation. */
+  call?: { to: Address; data: Hex }
+}
 
 const asString = (value: unknown) => (typeof value === 'string' ? value : undefined)
 
@@ -34,6 +40,13 @@ function describeTypedData(json: string | undefined): [string, string][] {
   } catch {
     return [['Data', 'not valid JSON']]
   }
+}
+
+function callOf(tx: Record<string, unknown>): RequestDescription['call'] {
+  const to = asString(tx.to)
+  const data = asString(tx.data) ?? asString(tx.input)
+  if (!to || !isAddress(to, { strict: false }) || !data || !isHex(data) || data.length % 2 !== 0 || size(data) < 4) return undefined
+  return { to: getAddress(to), data }
 }
 
 function describeTransaction(tx: Record<string, unknown>, nativeSymbol: string): [string, string][] {
@@ -85,7 +98,7 @@ export function describeRequest(method: string, params: unknown, nativeSymbol = 
   }
   if (method === 'eth_sendTransaction') {
     const tx = (list[0] ?? {}) as Record<string, unknown>
-    return { title: 'Send a transaction', rows: [['From', asString(tx.from) ?? ''], ...describeTransaction(tx, nativeSymbol)], raw }
+    return { title: 'Send a transaction', rows: [['From', asString(tx.from) ?? ''], ...describeTransaction(tx, nativeSymbol)], raw, call: callOf(tx) }
   }
   return { title: method, rows: [], raw }
 }

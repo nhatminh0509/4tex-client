@@ -13,6 +13,7 @@ import {
 } from '../bridge/impersonation'
 import type { BridgeSession, BridgeSessions, PendingProposal, PendingRequest } from '../bridge/sessions'
 import { walletKitProjectId } from '../bridge/walletkit'
+import { TransactionCall } from './argument-calls'
 import { CopyButton, shortHex } from './ui'
 
 const chainName = (id: number) => V4_BY_ID.get(id)?.chain.name ?? t('Chain {id}', { id })
@@ -143,6 +144,7 @@ function RequestCard({ request, bridge, impersonating }: { request: PendingReque
           </div>
         ))}
       </div>
+      {description.call && <TransactionCall chainId={chainId} to={description.call.to} data={description.call.data} />}
       <details>
         <summary className="subtle">{tr('Raw request ({method})', { method: request.method })}</summary>
         <pre className="mono bridge-raw">{description.raw}</pre>
@@ -298,6 +300,7 @@ function SimulationLog() {
                 {(outcome.status === 'reverted' || outcome.status === 'failed') && (
                   <div className={`notice ${outcome.status === 'reverted' ? 'notice-danger' : 'notice-warning'} mono`}>{outcome.reason}</div>
                 )}
+                {entry.description.call && <TransactionCall chainId={entry.chainId} to={entry.description.call.to} data={entry.description.call.data} />}
                 <details>
                   <summary className="subtle">{tr('Raw request ({method})', { method: entry.method })}</summary>
                   <pre className="mono bridge-raw">{entry.description.raw}</pre>
