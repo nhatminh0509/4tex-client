@@ -1,19 +1,23 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useAccount } from 'wagmi'
-import { isAddress, type Address } from 'viem'
+import { isAddress, type Address, type Hex } from 'viem'
 import { V4_BY_ID } from '../v4/chains'
 import { lowerAddress } from '../lib/address-case'
 import { loadBridgeMetadata, parseBridgeMetadata, resetBridgeMetadata, saveBridgeMetadata } from '../lib/bridge-metadata'
 import { saveReviewRequests, useReviewRequests } from '../lib/bridge-review'
+import { BRIDGE_TABS, type BridgeTab } from '../lib/hash-route'
 import { t, useT } from '../lib/i18n'
 import { setBridgeChain, startBridge, useBridgeSnapshot, useBridgeStatus } from '../bridge/bridge-store'
 import { describeRequest } from '../bridge/describe'
+import { withEditedCalldata, type EditedCalldata } from '../bridge/forward'
+import { frameHost, useFrameSnapshot } from '../bridge/frame-store'
 import {
   clearSimulations, setImpersonatedAddress, useImpersonatedAddress, useSimulations, type SimulationEntry,
 } from '../bridge/impersonation'
-import type { BridgeSession, BridgeSessions, PendingProposal, PendingRequest } from '../bridge/sessions'
+import type { BridgeSession, BridgeSessions, PendingProposal } from '../bridge/sessions'
 import { walletKitProjectId } from '../bridge/walletkit'
-import { TransactionCall } from './argument-calls'
+import { TransactionCall, editsAreValid } from './argument-calls'
+import { DappFrame } from './bridge-iframe'
 import { CopyButton, shortHex } from './ui'
 
 const chainName = (id: number) => V4_BY_ID.get(id)?.chain.name ?? t('Chain {id}', { id })
@@ -124,39 +128,94 @@ function ProposalCard({ proposal, bridge, address, impersonating }: { proposal: 
   )
 }
 
-/** A signature or transaction a connected dapp asks for, waiting for the user before it reaches the wallet. */
-function RequestCard({ request, bridge, impersonating }: { request: PendingRequest; bridge: BridgeSessions; impersonating: boolean }) {
+type ReviewedRequest = {
+  method: string
+  chainId: string
+  /** The parameters of each wallet call: more than one for a batch of transactions. */
+  calls: unknown[]
+  dappName: string
+  dappUrl?: string
+  /** What the user should know about where it comes from. */
+  warning?: string
+}
+
+/**
+ * A signature or transaction a connected dapp asks for, waiting for the user before it reaches the wallet. The values
+ * in a transaction's calldata can be changed first; the card then shows the transaction as it will be sent.
+ */
+function RequestCard({ request, impersonating, onApprove, onReject }: {
+  request: ReviewedRequest
+  impersonating: boolean
+  onApprove: (calldata: EditedCalldata) => void
+  onReject: () => void
+}) {
   const tr = useT()
+  const uid = useId()
+  const formIdOf = (index: number) => `${uid}-edits-${index}`
+  const [edits, setEdits] = useState<EditedCalldata>([])
+  const edit = (index: number, data: Hex | undefined) => setEdits((now) => request.calls.map((_, i) => (i === index ? data : now[i])))
+  const card = useRef<HTMLElement>(null)
+  // The dapp in the iframe is on this page too, so the user may be looking at a part of it far from here.
+  useEffect(() => {
+    const top = card.current?.getBoundingClientRect().top ?? 0
+    if (top < 0 || top > window.innerHeight / 2) card.current?.scrollIntoView({ block: 'start' })
+  }, [])
   const chainId = Number(request.chainId.split(':')[1])
-  const description = describeRequest(request.method, request.params, V4_BY_ID.get(chainId)?.chain.nativeCurrency.symbol)
+  const calls = request.calls.map((params, index) => withEditedCalldata(request.method, params, edits[index]))
+  const descriptions = calls.map((params) => describeRequest(request.method, params, V4_BY_ID.get(chainId)?.chain.nativeCurrency.symbol))
+  const total = descriptions.length
+  const title = total === 1 ? descriptions[0].title : tr('Send {n} transactions', { n: total })
   return (
-    <section className="card card-raised stack" aria-label={`${description.title} for ${request.dappName || tr('a dapp')}`}>
+    <section ref={card} className="card card-raised stack bridge-request" aria-label={`${title} for ${request.dappName || tr('a dapp')}`}>
       <div className="card-head" style={{ marginBottom: 0 }}>
-        <h2 className="card-title">{description.title}</h2>
+        <h2 className="card-title">{title}</h2>
         <span className="tag tag-accent">{chainOfCaip(request.chainId)}</span>
       </div>
       <span className="subtle break">{tr('Asked by {dapp}', { dapp: request.dappName || tr('a dapp') })}{request.dappUrl && ` · ${request.dappUrl}`}</span>
-      <div className="rows">
-        {description.rows.map(([label, value]) => (
-          <div className="row-kv" key={label}>
-            <span>{label}</span>
-            <span className="mono bridge-value">{value}</span>
+      {request.warning && <div className="notice notice-danger">{request.warning}</div>}
+      {descriptions.map((description, index) => (
+        <div className="stack" key={index}>
+          {total > 1 && <strong>{tr('Transaction {step} of {total}', { step: index + 1, total })}</strong>}
+          <div className="rows">
+            {description.rows.map(([label, value]) => (
+              <div className="row-kv" key={label}>
+                <span>{label}</span>
+                <span className="mono bridge-value">{value}</span>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      {description.call && <TransactionCall chainId={chainId} to={description.call.to} data={description.call.data} />}
-      <details>
-        <summary className="subtle">{tr('Raw request ({method})', { method: request.method })}</summary>
-        <pre className="mono bridge-raw">{description.raw}</pre>
-      </details>
+          {description.call && (
+            <TransactionCall
+              chainId={chainId}
+              to={description.call.to}
+              data={description.call.data}
+              edit={{ formId: formIdOf(index), changed: calls[index] !== request.calls[index], onChange: (data) => edit(index, data) }}
+            />
+          )}
+          {calls[index] !== request.calls[index] && (
+            <div className="notice notice-warning">
+              {tr('You changed this call: it goes on with your values, and the gas is estimated again. The dapp may still show what it asked for.')}
+            </div>
+          )}
+          <details>
+            <summary className="subtle">{tr('Raw request ({method})', { method: request.method })}</summary>
+            <pre className="mono bridge-raw">{description.raw}</pre>
+          </details>
+        </div>
+      ))}
+      {total > 1 && !impersonating && (
+        <div className="notice notice-warning">
+          {tr('The dapp expects these to succeed or fail together, but your wallet sends them one by one, each after the one before is confirmed. If one fails, the ones already sent stay.')}
+        </div>
+      )}
       <p className="subtle" style={{ margin: 0 }}>
         {impersonating
           ? tr('The bridge holds no key for the impersonated address: a transaction is only simulated, a signature is refused. The dapp is told either way.')
           : tr('Sending it to your wallet does not sign it: your wallet asks you to confirm it again.')}
       </p>
       <div className="cluster" style={{ justifyContent: 'flex-end' }}>
-        <button className="btn" onClick={() => bridge.rejectRequest(request.key)}>{tr('Reject')}</button>
-        <button className="btn btn-accent" onClick={() => bridge.approveRequest(request.key)}>
+        <button className="btn" onClick={onReject}>{tr('Reject')}</button>
+        <button className="btn btn-accent" onClick={() => { if (calls.every((_, index) => editsAreValid(formIdOf(index)))) onApprove(edits) }}>
           {!impersonating ? tr('Send to wallet') : request.method === 'eth_sendTransaction' ? tr('Simulate') : tr('Continue')}
         </button>
       </div>
@@ -268,7 +327,10 @@ function SimulationLog() {
             return (
               <li className="tx-item" key={entry.id}>
                 <div className="cluster" style={{ justifyContent: 'space-between' }}>
-                  <strong>{entry.description.title}</strong>
+                  <strong>
+                    {entry.description.title}
+                    {entry.step && ` · ${tr('{step} of {total}', { step: entry.step.index + 1, total: entry.step.total })}`}
+                  </strong>
                   <OutcomeTag outcome={outcome} />
                 </div>
                 <span className="subtle">
@@ -457,18 +519,28 @@ function MetadataForm({ started }: { started: boolean }) {
   )
 }
 
+const TAB_LABELS: Record<BridgeTab, string> = { walletconnect: 'WalletConnect', iframe: 'Iframe' }
+
 /**
- * The Wallet Connect bridge: this app acts as a WalletConnect wallet for another dapp, holding no key. The user
- * pastes the dapp's pairing link, approves each session, and every request is forwarded to the wallet connected
- * here, which asks for approval again. Or the dapp is shown any address, whose transactions are simulated.
+ * The bridge: this app acts as a wallet for another dapp, holding no key. The dapp connects over WalletConnect,
+ * with the pairing link the user pastes, or is opened in an iframe on this page. Every request is forwarded to the
+ * wallet connected here, which asks for approval again. Or the dapp is shown any address, whose transactions are
+ * simulated.
  */
-export function BridgePage({ chainId, onConnect }: { chainId: number; onConnect: () => void }) {
+export function BridgePage({ chainId, tab, onTabChange, onConnect }: {
+  chainId: number
+  tab: BridgeTab
+  onTabChange: (tab: BridgeTab) => void
+  onConnect: () => void
+}) {
   const tr = useT()
   const status = useBridgeStatus()
   const bridge = status.state === 'ready' ? status.bridge : undefined
   const { proposals, sessions, requests } = useBridgeSnapshot(bridge)
-  const { address } = useAccount()
+  const frame = useFrameSnapshot()
+  const { address, chainId: walletChainId } = useAccount()
   const impersonated = useImpersonatedAddress()
+  const impersonating = Boolean(impersonated)
   const simulations = useSimulations()
   // The account a new session is approved with.
   const sessionAddress = impersonated ?? address
@@ -479,48 +551,100 @@ export function BridgePage({ chainId, onConnect }: { chainId: number; onConnect:
     if (walletKitProjectId) startBridge(loadBridgeMetadata())
   }, [])
 
+  // Both tabs are one tree with parts hidden, so a dapp open in the iframe keeps running while the other tab is
+  // shown, and a request from either way of connecting shows on both.
+  const inFrame = tab === 'iframe'
   return (
     <>
       <div className="intro">
         <h1>{tr('Wallet Connect Bridge')}</h1>
         <p className="muted">
-          {tr('Connect another dapp to the wallet you use here, or show it any address. This page acts as a WalletConnect wallet but holds no key: requests go to your connected wallet, which asks you to approve them, or, for an impersonated address, transactions are only simulated.')}
+          {inFrame
+            ? tr('Open a dapp inside this page and it connects by itself, if it supports Safe: it takes your account for a Safe wallet. This page holds no key: requests go to your connected wallet, or, for an impersonated address, transactions are only simulated.')
+            : tr('Connect another dapp to the wallet you use here, or show it any address. This page acts as a WalletConnect wallet but holds no key: requests go to your connected wallet, which asks you to approve them, or, for an impersonated address, transactions are only simulated.')}
         </p>
       </div>
+      <nav className="tx-tabs" role="tablist" aria-label={tr('Ways to connect a dapp')}>
+        {BRIDGE_TABS.map((id) => (
+          <button key={id} role="tab" aria-selected={tab === id} onClick={() => onTabChange(id)}>{TAB_LABELS[id]}</button>
+        ))}
+      </nav>
 
-      {!walletKitProjectId && (
-        <div className="notice notice-warning">{tr('The bridge is off: set VITE_WALLETKIT_PROJECT_ID in .env and restart the dev server.')}</div>
-      )}
-
-      <IdentityCard chainId={chainId} onConnect={onConnect} />
-
-      {status.state === 'starting' && <div className="card muted cluster" role="status"><span className="spinner" aria-hidden /> {tr('Starting the bridge')}</div>}
-      {status.state === 'error' && (
-        <div className="notice notice-danger cluster" style={{ justifyContent: 'space-between' }}>
-          <span>{status.error}</span>
-          <button className="btn btn-sm" onClick={() => startBridge(loadBridgeMetadata())}>{tr('Retry')}</button>
+      <div className={inFrame ? 'bridge-layout bridge-layout-frame' : 'bridge-layout'}>
+        <div className="bridge-account">
+          {bridge && requests.map((r) => (
+            <RequestCard
+              key={r.key}
+              request={{ ...r, calls: [r.params] }}
+              impersonating={impersonating}
+              onApprove={(calldata) => bridge.approveRequest(r.key, calldata)}
+              onReject={() => bridge.rejectRequest(r.key)}
+            />
+          ))}
+          {frame.requests.map((r) => (
+            <RequestCard
+              key={r.key}
+              request={{
+                ...r,
+                dappName: r.origin,
+                warning: r.foreign ? tr('This comes from another site than the one you opened. Reject it unless you know why.') : undefined,
+              }}
+              impersonating={impersonating}
+              onApprove={(calldata) => frameHost.approveRequest(r.key, calldata)}
+              onReject={() => frameHost.rejectRequest(r.key)}
+            />
+          ))}
+          {frame.confirming && (
+            <div className="notice notice-info cluster" role="status">
+              <span className="spinner" aria-hidden />
+              <span>{tr('Waiting for transaction {step} of {total} to be confirmed. The next one opens your wallet after that.', frame.confirming)}</span>
+            </div>
+          )}
+          <IdentityCard chainId={chainId} onConnect={onConnect} />
         </div>
-      )}
 
-      {bridge && requests.map((r) => <RequestCard key={r.key} request={r} bridge={bridge} impersonating={Boolean(impersonated)} />)}
-      {bridge && proposals.map((p) => <ProposalCard key={p.id} proposal={p} bridge={bridge} address={sessionAddress} impersonating={Boolean(impersonated)} />)}
-      {bridge && <PairForm bridge={bridge} />}
-      <ReviewToggle />
-      {(impersonated || simulations.length > 0) && <SimulationLog />}
+        <div className="bridge-frame" hidden={!inFrame}>
+          <DappFrame
+            address={sessionAddress}
+            chainId={impersonated ? chainId : walletChainId}
+            onUseWalletConnect={() => onTabChange('walletconnect')}
+          />
+        </div>
 
-      {bridge && (
-        <section className="card">
-          <div className="card-head">
-            <h2 className="card-title">{tr('Connected dapps')}</h2>
-            <span className="subtle">{sessions.length}</span>
-          </div>
-          {sessions.length === 0
-            ? <p className="subtle" style={{ margin: 0 }}>{tr('No dapp is connected through the bridge.')}</p>
-            : <ul className="tx-list">{sessions.map((s) => <SessionRow key={s.topic} session={s} bridge={bridge} />)}</ul>}
-        </section>
-      )}
+        <div className="bridge-more">
+          {!inFrame && (
+            <>
+              {!walletKitProjectId && (
+                <div className="notice notice-warning">{tr('The bridge is off: set VITE_WALLETKIT_PROJECT_ID in .env and restart the dev server.')}</div>
+              )}
+              {status.state === 'starting' && <div className="card muted cluster" role="status"><span className="spinner" aria-hidden /> {tr('Starting the bridge')}</div>}
+              {status.state === 'error' && (
+                <div className="notice notice-danger cluster" style={{ justifyContent: 'space-between' }}>
+                  <span>{status.error}</span>
+                  <button className="btn btn-sm" onClick={() => startBridge(loadBridgeMetadata())}>{tr('Retry')}</button>
+                </div>
+              )}
+              {bridge && proposals.map((p) => <ProposalCard key={p.id} proposal={p} bridge={bridge} address={sessionAddress} impersonating={impersonating} />)}
+              {bridge && <PairForm bridge={bridge} />}
+            </>
+          )}
+          <ReviewToggle />
+          {(impersonated || simulations.length > 0) && <SimulationLog />}
 
-      <MetadataForm started={status.state === 'ready'} />
+          {!inFrame && bridge && (
+            <section className="card">
+              <div className="card-head">
+                <h2 className="card-title">{tr('Connected dapps')}</h2>
+                <span className="subtle">{sessions.length}</span>
+              </div>
+              {sessions.length === 0
+                ? <p className="subtle" style={{ margin: 0 }}>{tr('No dapp is connected through the bridge.')}</p>
+                : <ul className="tx-list">{sessions.map((s) => <SessionRow key={s.topic} session={s} bridge={bridge} />)}</ul>}
+            </section>
+          )}
+          {!inFrame && <MetadataForm started={status.state === 'ready'} />}
+        </div>
+      </div>
     </>
   )
 }

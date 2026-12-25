@@ -1,14 +1,18 @@
+import type { Hex } from 'viem'
 import { BRIDGE_METHODS } from './namespaces'
 
 // Forwards a dapp's request to the wallet connected in this app. The bridge holds no key and signs nothing
 // itself: every signature and transaction is the connected wallet's, approved in that wallet. The bridge only
-// refuses what it must not pass on, and passes the rest on with its parameters unchanged.
+// refuses what it must not pass on, and passes the rest on with its parameters unchanged, except for calldata the
+// user edited while reviewing the request.
 
 /** The wallet connected in this app, as the bridge sees it. `request` is that wallet's own EIP-1193 provider. */
 export type ForwardWallet = {
   address?: string
   chainId?: number
   request?: (args: { method: string; params?: unknown }) => Promise<unknown>
+  /** Handles several transactions together, each on top of the ones before. Without it they are sent one by one. */
+  batch?: (txs: unknown[]) => Promise<unknown>
 }
 
 /** What the bridge knows about the session a request came in on; undefined once the session is gone. */
@@ -51,11 +55,38 @@ export function toRpcError(e: unknown): RpcError {
   return { code: typeof err?.code === 'number' ? err.code : INTERNAL_ERROR, message: message.split('\n')[0] }
 }
 
+/** The calldata the user changed in each transaction of a request, by position; undefined where it stays as asked. */
+export type EditedCalldata = readonly (Hex | undefined)[]
+
+/** The user's decision on a request: rejected, or approved, with the calldata they changed if any. */
+export type ReviewDecision = { approved: false } | { approved: true; calldata?: EditedCalldata }
+
 /**
  * Asks the user, in the bridge, whether a request may go on to the wallet. Only requests that would reach the
  * wallet are reviewed; refused ones and the ones the bridge answers itself never are.
  */
-export type ReviewRequest = () => Promise<boolean>
+export type ReviewRequest = () => Promise<ReviewDecision>
+
+/**
+ * A transaction with other calldata; the same object when that changes nothing. The dapp's gas limit was for its own
+ * calldata and may be too low for this one, so it is left out and the wallet estimates again.
+ */
+export function withCalldata(tx: unknown, data: Hex | undefined): unknown {
+  if (data === undefined || typeof tx !== 'object' || tx === null) return tx
+  const edited: Record<string, unknown> = { ...tx }
+  const asked = edited.data ?? edited.input
+  if (typeof asked === 'string' && asked.toLowerCase() === data.toLowerCase()) return tx
+  // `input` is another name for `data`: a wallet given both, and different, refuses the transaction.
+  for (const key of ['input', 'gas', 'gasLimit']) delete edited[key]
+  return { ...edited, data }
+}
+
+/** The parameters of a wallet call with the calldata the user changed; only a transaction has any. */
+export function withEditedCalldata(method: string, params: unknown, data: Hex | undefined): unknown {
+  if (method !== 'eth_sendTransaction' || !Array.isArray(params)) return params
+  const tx = withCalldata(params[0], data)
+  return tx === params[0] ? params : [tx, ...params.slice(1)]
+}
 
 /**
  * Answers a request: refused, answered by the bridge, or forwarded to the wallet. With `review`, a request that
@@ -70,16 +101,81 @@ export async function forwardRequest(
 ): Promise<ForwardOutcome> {
   let checked = checkRequest(request, session, await getWallet())
   if (!('forward' in checked)) return checked
+  let { params } = request
   if (review) {
-    if (!(await review())) return fail(USER_REJECTED, 'The request was rejected in the bridge.')
-    checked = checkRequest(request, session, await getWallet())
+    const decision = await review()
+    if (!decision.approved) return fail(USER_REJECTED, 'The request was rejected in the bridge.')
+    params = withEditedCalldata(request.method, params, decision.calldata?.[0])
+    checked = checkRequest({ ...request, params }, session, await getWallet())
     if (!('forward' in checked)) return checked
   }
   try {
-    return { result: await checked.forward({ method: request.method, params: request.params }) }
+    return { result: await checked.forward({ method: request.method, params }) }
   } catch (e) {
     return { error: toRpcError(e) }
   }
+}
+
+/** Waits until the transaction at `index` of a batch has taken effect; throws when it did not. */
+export type ConfirmTransaction = (hash: string, index: number) => Promise<void>
+
+/**
+ * Forwards transactions a dapp asked for as one batch. An ordinary wallet cannot make them succeed or fail
+ * together, so each is sent only after the one before it was confirmed, and the first failure stops the rest.
+ * `getSession` is read again before each one: once the session is gone, nothing more is sent.
+ */
+export async function forwardBatch(
+  txs: unknown[],
+  chainId: string,
+  getSession: () => ForwardSession | undefined,
+  getWallet: () => Promise<ForwardWallet>,
+  confirm: ConfirmTransaction,
+  review?: ReviewRequest,
+): Promise<ForwardOutcome> {
+  const toRequest = (tx: unknown): ForwardRequest => ({ method: 'eth_sendTransaction', params: [tx], chainId })
+  let requests = txs.map(toRequest)
+  const refusalBy = (wallet: ForwardWallet) =>
+    requests.map((r) => checkRequest(r, getSession(), wallet)).find((c): c is ForwardOutcome => !('forward' in c))
+
+  let wallet = await getWallet()
+  let refusal = refusalBy(wallet)
+  if (refusal) return refusal
+  if (review) {
+    const decision = await review()
+    if (!decision.approved) return fail(USER_REJECTED, 'The request was rejected in the bridge.')
+    txs = txs.map((tx, index) => withCalldata(tx, decision.calldata?.[index]))
+    requests = txs.map(toRequest)
+    wallet = await getWallet()
+    refusal = refusalBy(wallet)
+    if (refusal) return refusal
+  }
+  if (wallet.batch) {
+    try {
+      return { result: await wallet.batch(txs) }
+    } catch (e) {
+      return { error: toRpcError(e) }
+    }
+  }
+
+  const stoppedAt = (index: number, error: RpcError): ForwardOutcome => ({
+    error: {
+      code: error.code,
+      message: `Stopped at transaction ${index + 1} of ${txs.length}: ${error.message}${index > 0 ? ' The transactions before it were already sent.' : ''}`,
+    },
+  })
+  let result: unknown
+  for (const [index, request] of requests.entries()) {
+    const outcome = await forwardRequest(request, getSession(), getWallet)
+    if ('error' in outcome) return stoppedAt(index, outcome.error)
+    result = outcome.result
+    if (index === requests.length - 1) break
+    try {
+      await confirm(String(result), index)
+    } catch (e) {
+      return stoppedAt(index, toRpcError(e))
+    }
+  }
+  return { result }
 }
 
 type Checked = ForwardOutcome | { forward: NonNullable<ForwardWallet['request']> }

@@ -82,7 +82,7 @@ export const TOOLS: readonly Tool[] = [
   },
   {
     view: 'bridge', label: 'WC Bridge', title: 'Wallet Connect Bridge',
-    description: 'Connect a dapp to your wallet over WalletConnect, or simulate the transactions of any address, without holding a key.',
+    description: 'Connect a dapp to your wallet over WalletConnect or in an iframe, or simulate the transactions of any address, without holding a key.',
     href: () => routeHref({ view: 'bridge' }), roles: ['developer'],
   },
   {

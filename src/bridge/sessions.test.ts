@@ -300,6 +300,16 @@ describe('requests waiting for review', () => {
     expect(bridge.getSnapshot().requests).toEqual([])
   })
 
+  it('sends the calldata the user changed while the request waited', async () => {
+    const { bridge, wallet, topic } = await reviewingBridge()
+    const tx = { from: ADDRESS, to: OTHER, data: '0xaaaaaaaa', gas: '0x5208' }
+    const done = bridge.handleRequest(sessionRequest(topic, 'eth_sendTransaction', [tx]) as never)
+    await tick()
+    bridge.approveRequest(`${topic}:7`, ['0xbbbbbbbb'])
+    await done
+    expect(wallet.received).toEqual([{ method: 'eth_sendTransaction', params: [{ from: ADDRESS, to: OTHER, data: '0xbbbbbbbb' }] }])
+  })
+
   it('answers a rejected request without reaching the wallet', async () => {
     const { bridge, calls, wallet, topic } = await reviewingBridge()
     const done = bridge.handleRequest(sessionRequest(topic, 'personal_sign', ['0xdead', ADDRESS]) as never)

@@ -1,6 +1,6 @@
 import type { IWalletKit, WalletKitTypes } from '@reown/walletkit'
 import { getSdkError } from '@walletconnect/utils'
-import { forwardRequest, toRpcError, type ForwardOutcome, type ForwardWallet } from './forward'
+import { forwardRequest, toRpcError, type EditedCalldata, type ForwardOutcome, type ForwardWallet, type ReviewDecision } from './forward'
 import { buildNamespaces, checkProposal, type ProposalCheck } from './namespaces'
 
 // The bridge's sessions with other dapps: pairing from a URI the user pastes, the proposals waiting for the
@@ -112,17 +112,17 @@ export function createBridgeSessions(
   const dropProposal = (id: number) => update({ proposals: snapshot.proposals.filter((p) => p.id !== id) })
 
   // The user's decision on each pending request, by its key.
-  const decisions = new Map<string, (approved: boolean) => void>()
-  const decide = (key: string, approved: boolean) => {
+  const decisions = new Map<string, (decision: ReviewDecision) => void>()
+  const decide = (key: string, decision: ReviewDecision) => {
     const resolve = decisions.get(key)
     if (!resolve) return
     decisions.delete(key)
     update({ requests: snapshot.requests.filter((r) => r.key !== key) })
-    resolve(approved)
+    resolve(decision)
   }
   /** A gone session can no longer be answered for: its pending requests are rejected. */
   const rejectPendingOf = (topic: string) => {
-    snapshot.requests.filter((r) => r.topic === topic).forEach((r) => decide(r.key, false))
+    snapshot.requests.filter((r) => r.topic === topic).forEach((r) => decide(r.key, { approved: false }))
   }
 
   kit.on('session_proposal', (proposal) => {
@@ -148,7 +148,7 @@ export function createBridgeSessions(
       chainId,
     }
     const review = reviewRequests()
-      ? () => new Promise<boolean>((resolve) => {
+      ? () => new Promise<ReviewDecision>((resolve) => {
           decisions.set(pending.key, resolve)
           update({ requests: [...snapshot.requests, pending] })
         })
@@ -172,10 +172,10 @@ export function createBridgeSessions(
 
   return {
     handleRequest,
-    /** Lets a pending request go on to the wallet, which asks the user again. */
-    approveRequest: (key: string) => decide(key, true),
+    /** Lets a pending request go on to the wallet, which asks the user again, with the calldata the user changed if any. */
+    approveRequest: (key: string, calldata?: EditedCalldata) => decide(key, { approved: true, calldata }),
     /** Answers a pending request with a rejection; the wallet never sees it. */
-    rejectRequest: (key: string) => decide(key, false),
+    rejectRequest: (key: string) => decide(key, { approved: false }),
     /**
      * Tells every session about a change of the connected wallet: a new account is given to the dapp (it was
      * approved with the old one), and a new chain is announced when the session covers it.

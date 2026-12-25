@@ -20,6 +20,10 @@ export type AddressTab = (typeof ADDRESS_TABS)[number]
 /** The sections of an address page; `transactions` is the default and is left out of the URL. */
 export const ADDRESS_SECTIONS = ['transactions', 'contract'] as const
 export type AddressSection = (typeof ADDRESS_SECTIONS)[number]
+/** The ways the bridge connects a dapp; `walletconnect` is the default and is left out of the URL. */
+export const BRIDGE_TABS = ['walletconnect', 'iframe'] as const
+export type BridgeTab = (typeof BRIDGE_TABS)[number]
+
 /** The tabs of the signatures tool; `message` is the default and is left out of the URL. */
 export const SIGN_TABS = ['message', 'typed', 'verify', 'recover', 'split'] as const
 export type SignTab = (typeof SIGN_TABS)[number]
@@ -35,7 +39,7 @@ export type ToolQuery = Readonly<Record<string, string>>
 export type Route =
   | { view: 'home' } | { view: 'swap'; pools?: readonly string[]; chainId?: number } | { view: 'smart-swap'; chainId?: number; tokenIn?: Address; tokenOut?: Address } | { view: 'tx'; hash?: Hex; chainId?: number; tab?: TxTab } | { view: 'address'; address?: Address; chainId?: number; tab?: AddressTab; section?: AddressSection }
   | { view: 'nft'; contract?: Address; tokenId?: bigint; chainId?: number }
-  | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge' } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert'; query?: ConvertQuery } | { view: 'simulate' } | { view: 'compare' } | { view: 'sign'; tab?: SignTab; query?: SignQuery } | { view: 'pool-address' }
+  | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge'; tab?: BridgeTab } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert'; query?: ConvertQuery } | { view: 'simulate' } | { view: 'compare' } | { view: 'sign'; tab?: SignTab; query?: SignQuery } | { view: 'pool-address' }
   | { view: 'simulation'; sim?: SimulationQuery; chainId?: number; tab?: TxTab }
   | { [V in InputToolView]: { view: V; query?: ToolQuery } }[InputToolView]
 
@@ -111,7 +115,7 @@ export function parseRoute(hash: string): Route {
     return { view: 'smart-swap', chainId: chainParam(query), tokenIn: token('in'), tokenOut: token('out') }
   }
   if (parts[0] === 'decode') return { view: 'decode', query: decodeParams(query) }
-  if (parts[0] === 'bridge') return { view: 'bridge' }
+  if (parts[0] === 'bridge') return { view: 'bridge', tab: tabParam(query, BRIDGE_TABS) }
   if (parts[0] === 'abis') return { view: 'abis' }
   if (parts[0] === 'addresses') return { view: 'addresses' }
   if (parts[0] === 'rpc') return { view: 'rpc' }
@@ -181,7 +185,7 @@ export function routeHref(route: Route): string {
     return `#/smart-swap${text ? `?${text}` : ''}`
   }
   if (route.view === 'decode') return `#/decode${decodeQueryString(route.query)}`
-  if (route.view === 'bridge') return '#/bridge'
+  if (route.view === 'bridge') return route.tab === 'iframe' ? '#/bridge?tab=iframe' : '#/bridge'
   if (route.view === 'abis') return '#/abis'
   if (route.view === 'addresses') return '#/addresses'
   if (route.view === 'rpc') return '#/rpc'

@@ -168,16 +168,62 @@ export function CalldataInnerCalls({ fn, data, onChange, ...props }: EditorProps
   return editable ? <ArgumentCalls inputs={editable.fn.inputs} texts={editable.texts} onChange={(texts) => onChange(encodeTexts(editable.fn, texts))} {...props} /> : null
 }
 
+type TransactionEdit = {
+  /** The form the values belong to; check it with `editsAreValid` before using the calldata. */
+  formId: string
+  /** Whether the calldata shown is already changed, so there is something to undo. */
+  changed: boolean
+  /** Called with the calldata as edited, or with undefined to go back to the original one. */
+  onChange: (data: Hex | undefined) => void
+}
+
+/** Calldata shown decoded, with a button that turns its values into fields when it can be encoded again exactly. */
+function EditableCall({ data, target, explorer, edit }: { data: Hex; target?: Address; explorer?: string; edit: TransactionEdit }) {
+  const tr = useT()
+  const { decoded } = useNestedCall(data, target)
+  const canEdit = useMemo(() => Boolean(decoded?.params.length && editableCall(decoded, data)), [decoded, data])
+  const [open, setOpen] = useState(false)
+  // Undoing starts the fields over, so a text that does not parse goes too: it never reached the calldata.
+  const [round, setRound] = useState(0)
+  const editing = open && canEdit
+  const toggle = () => {
+    if (!editing) setOpen(true)
+    else if (editsAreValid(edit.formId)) setOpen(false)
+  }
+  const undo = () => {
+    edit.onChange(undefined)
+    setRound(round + 1)
+  }
+  return (
+    <>
+      <EditsForm id={edit.formId} />
+      {(canEdit || edit.changed) && (
+        <div className="cluster" style={{ justifyContent: 'flex-end' }}>
+          {(editing || edit.changed) && <button type="button" className="btn btn-ghost btn-sm" onClick={undo}>{tr('Undo changes')}</button>}
+          {canEdit && <button type="button" className="btn btn-soft btn-sm" onClick={toggle}>{editing ? tr('Done') : tr('Edit values')}</button>}
+        </div>
+      )}
+      {editing
+        ? <CalldataEditor key={round} data={data} target={target} formId={edit.formId} explorer={explorer} onChange={edit.onChange} />
+        : <Value value={data} type="bytes" explorer={explorer} hint={target} />}
+    </>
+  )
+}
+
 /**
- * The call of a transaction that cannot be edited (signed, or asked for by a dapp), decoded with the calls inside it.
+ * The call of a transaction made elsewhere (signed, or asked for by a dapp), decoded with the calls inside it. Its
+ * values can be changed with `edit`, for a transaction that is not signed yet.
  * Leave `to` out when `chainId` is not known to be the transaction's own: another contract may have that address.
  */
-export function TransactionCall({ chainId, to, data }: { chainId: number; to?: Address; data: Hex }) {
+export function TransactionCall({ chainId, to, data, edit }: { chainId: number; to?: Address; data: Hex; edit?: TransactionEdit }) {
+  const explorer = V4_BY_ID.get(chainId)?.chain.blockExplorers?.default.url
   return (
     <ChainScope.Provider value={chainId}>
       <NestedDecodeProvider chainId={chainId}>
         <AddAbiProvider chainId={chainId} hasAbi={() => false}>
-          <Value value={data} type="bytes" explorer={V4_BY_ID.get(chainId)?.chain.blockExplorers?.default.url} hint={to} />
+          {edit
+            ? <EditableCall data={data} target={to} explorer={explorer} edit={edit} />
+            : <Value value={data} type="bytes" explorer={explorer} hint={to} />}
         </AddAbiProvider>
       </NestedDecodeProvider>
     </ChainScope.Provider>

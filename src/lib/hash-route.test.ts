@@ -142,6 +142,13 @@ describe('bridge route', () => {
     expect(parseRoute('#/bridge')).toEqual({ view: 'bridge' })
     expect(routeHref({ view: 'bridge' })).toBe('#/bridge')
   })
+
+  it('keeps the iframe tab in the link, and ignores a tab it does not know', () => {
+    expect(routeHref({ view: 'bridge', tab: 'iframe' })).toBe('#/bridge?tab=iframe')
+    expect(parseRoute('#/bridge?tab=iframe')).toEqual({ view: 'bridge', tab: 'iframe' })
+    expect(routeHref({ view: 'bridge', tab: 'walletconnect' })).toBe('#/bridge')
+    expect(parseRoute('#/bridge?tab=other')).toEqual({ view: 'bridge' })
+  })
 })
 
 describe('abis route', () => {

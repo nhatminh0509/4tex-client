@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { forwardRequest, toRpcError, type ForwardWallet } from './forward'
+import { forwardBatch, forwardRequest, toRpcError, withCalldata, type ForwardWallet, type ReviewDecision } from './forward'
 
 const ADDRESS = '0x00000000000000000000000000000000000000Aa'
 const OTHER = '0x00000000000000000000000000000000000000bb'
@@ -95,8 +95,8 @@ describe('review in the bridge', () => {
   it('asks before forwarding, and forwards only what the user approves', async () => {
     const { get, received } = wallet()
     let asked = 0
-    const approve = async () => { asked++; return true }
-    const deny = async () => { asked++; return false }
+    const approve = async () => { asked++; return { approved: true } as const }
+    const deny = async () => { asked++; return { approved: false } as const }
     expect(await forwardRequest(req('personal_sign', ['0xdead', ADDRESS]), SESSION, get, approve)).toEqual({ result: 'answer:personal_sign' })
     expect(await forwardRequest(req('personal_sign', ['0xbeef', ADDRESS]), SESSION, get, deny))
       .toEqual({ error: { code: 4001, message: 'The request was rejected in the bridge.' } })
@@ -107,7 +107,7 @@ describe('review in the bridge', () => {
   it('never asks about what the bridge answers itself or refuses', async () => {
     const { get } = wallet()
     let asked = 0
-    const review = async () => { asked++; return true }
+    const review = async () => { asked++; return { approved: true } as const }
     await forwardRequest(req('eth_accounts'), SESSION, get, review)
     await forwardRequest(req('eth_chainId'), SESSION, get, review)
     await forwardRequest(req('eth_sign', [ADDRESS, '0x']), SESSION, get, review)
@@ -119,8 +119,52 @@ describe('review in the bridge', () => {
     const received: unknown[] = []
     let chainId = 8453
     const get = async (): Promise<ForwardWallet> => ({ address: ADDRESS, chainId, request: async (args) => { received.push(args); return 'x' } })
-    const review = async () => { chainId = 1; return true }
+    const review = async () => { chainId = 1; return { approved: true } as const }
     expect(await forwardRequest(req('personal_sign', ['0xdead', ADDRESS]), SESSION, get, review)).toMatchObject({ error: { code: 4901 } })
     expect(received).toEqual([])
+  })
+})
+
+describe('calldata edited in the review', () => {
+  const approve = (...calldata: Extract<ReviewDecision, { approved: true }>['calldata'] & {}) => async (): Promise<ReviewDecision> => ({ approved: true, calldata })
+  const tx = { from: ADDRESS, to: OTHER, value: '0x1', data: '0xaaaaaaaa', gas: '0x5208', maxFeePerGas: '0x3' }
+
+  it('sends the edited calldata without the gas limit meant for the original, and changes nothing else', async () => {
+    const { get, received } = wallet()
+    await forwardRequest(req('eth_sendTransaction', [tx]), SESSION, get, approve('0xbbbbbbbb'))
+    expect(received).toEqual([{ method: 'eth_sendTransaction', params: [{ from: ADDRESS, to: OTHER, value: '0x1', maxFeePerGas: '0x3', data: '0xbbbbbbbb' }] }])
+    expect(tx.data).toBe('0xaaaaaaaa')
+  })
+
+  it('leaves one calldata in a transaction that named it input', () => {
+    expect(withCalldata({ to: OTHER, input: '0xaaaaaaaa', gasLimit: '0x1' }, '0xbbbbbbbb')).toEqual({ to: OTHER, data: '0xbbbbbbbb' })
+    expect(withCalldata({ to: OTHER, data: '0xaaaaaaaa', input: '0xaaaaaaaa' }, '0xbbbbbbbb')).toEqual({ to: OTHER, data: '0xbbbbbbbb' })
+  })
+
+  it('keeps the transaction as asked, gas included, when nothing was changed or the change was put back', async () => {
+    for (const calldata of [undefined, '0xAAAAAAAA'] as const) {
+      const { get, received } = wallet()
+      await forwardRequest(req('eth_sendTransaction', [tx]), SESSION, get, approve(calldata))
+      expect(received).toEqual([{ method: 'eth_sendTransaction', params: [tx] }])
+    }
+  })
+
+  it('never changes what is signed', async () => {
+    const { get, received } = wallet()
+    await forwardRequest(req('personal_sign', ['0xdead', ADDRESS]), SESSION, get, approve('0xbbbbbbbb'))
+    expect(received).toEqual([{ method: 'personal_sign', params: ['0xdead', ADDRESS] }])
+  })
+
+  it('changes only the edited transaction of a batch, sent one by one or handled together', async () => {
+    const txs = ['0xaaaaaaaa', '0xcccccccc'].map((data) => ({ from: ADDRESS, to: OTHER, data }))
+    const edited = [txs[0], { ...txs[1], data: '0xbbbbbbbb' }]
+    const one = wallet()
+    await forwardBatch(txs, 'eip155:8453', () => SESSION, one.get, async () => {}, approve(undefined, '0xbbbbbbbb'))
+    expect(one.received.map((r) => (r.params as unknown[])[0])).toEqual(edited)
+
+    const batches: unknown[][] = []
+    const together = wallet({ batch: async (all) => { batches.push(all) } })
+    await forwardBatch(txs, 'eip155:8453', () => SESSION, together.get, async () => {}, approve(undefined, '0xbbbbbbbb'))
+    expect(batches).toEqual([edited])
   })
 })

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { PublicClient } from 'viem'
 import { getConnection, getPublicClient, watchConnection } from 'wagmi/actions'
 import { config } from '../wagmi'
 import { V4_BY_ID, V4_CHAINS } from '../v4/chains'
@@ -9,7 +10,7 @@ import {
   createImpersonatedWallet, getImpersonatedAddress, recordSimulation, subscribeImpersonation, type ImpersonationDeps,
 } from './impersonation'
 import { createBridgeSessions, type BridgeSessions, type BridgeSnapshot } from './sessions'
-import type { SimClient } from './simulate'
+import { simulateBatch } from './simulate-batch'
 import { createWalletKit, type WalletMetadata } from './walletkit'
 
 // One bridge per page, started on demand by the bridge page. It answers for the wallet connected in this app,
@@ -31,12 +32,16 @@ async function connectedWallet(): Promise<ForwardWallet> {
   return { address, chainId, request: (args) => provider.request(args) }
 }
 
+/** The RPC client of a network this app knows. */
+export function rpcClient(chainId: number): PublicClient {
+  const client = getPublicClient(config, { chainId })
+  if (!client) throw new Error(`No RPC for chain ${chainId}.`)
+  return client as PublicClient
+}
+
 const impersonationDeps: ImpersonationDeps = {
-  client: (chainId) => {
-    const client = getPublicClient(config, { chainId })
-    if (!client) throw new Error(`No RPC for chain ${chainId}.`)
-    return client as SimClient
-  },
+  client: rpcClient,
+  simulateBatch: (chainId, from, txs) => simulateBatch(rpcClient(chainId), from, txs),
   nameCall: async (chainId, data) => (await decodeManual({ kind: 'calldata', data }, { chainId }))?.signature,
   nativeSymbol: (chainId) => V4_BY_ID.get(chainId)?.chain.nativeCurrency.symbol,
   record: recordSimulation,
@@ -46,14 +51,14 @@ const impersonationDeps: ImpersonationDeps = {
 let appChainId: number | undefined
 
 /** The wallet a request goes to: the impersonated address when there is one, else the connected wallet. */
-async function currentWallet(): Promise<ForwardWallet> {
+export async function currentWallet(): Promise<ForwardWallet> {
   const impersonated = getImpersonatedAddress()
   if (impersonated) return appChainId ? createImpersonatedWallet(impersonated, appChainId, impersonationDeps) : {}
   return connectedWallet()
 }
 
 /** The account and chain the dapps should see now. */
-function currentIdentity(): { address?: string; chainId?: number } {
+export function currentIdentity(): { address?: string; chainId?: number } {
   const impersonated = getImpersonatedAddress()
   if (impersonated) return { address: impersonated, chainId: appChainId }
   const { address, chainId } = getConnection(config)

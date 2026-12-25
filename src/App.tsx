@@ -97,7 +97,7 @@ export function App() {
     <ChainScope.Provider value={chainId}>
       <AppHeader chainId={chainId} onChainChange={changeChain} onConnect={connect.show} />
       <main className="page">
-        <div className={`column ${route.view === 'swap' || route.view === 'smart-swap' || route.view === 'bridge' ? '' : 'column-wide'}`}>
+        <div className={`column ${route.view === 'swap' || route.view === 'smart-swap' || (route.view === 'bridge' && route.tab !== 'iframe') ? '' : 'column-wide'}`}>
           {/* One search box for the explorer: a hash or an address opens its page below it. */}
           {(route.view === 'tx' || route.view === 'address') && (
             <ExplorerSearch chainId={chainId} initial={route.view === 'tx' ? route.hash : route.address ? lowerAddress(route.address) : undefined} />
@@ -111,7 +111,7 @@ export function App() {
             : route.view === 'sign' ? <SignaturesPage chainId={chainId} onConnect={connect.show} tab={route.tab ?? 'message'} query={route.query} onTabChange={(tab) => navigate({ view: 'sign', tab }, { replace: true })} />
             : route.view === 'bridge' ? (
               <Suspense fallback={<div className="card muted cluster" role="status"><span className="spinner" aria-hidden /> {tr('Loading the bridge')}</div>}>
-                <BridgePage chainId={chainId} onConnect={connect.show} />
+                <BridgePage chainId={chainId} onConnect={connect.show} tab={route.tab ?? 'walletconnect'} onTabChange={(tab) => navigate({ view: 'bridge', tab }, { replace: true })} />
               </Suspense>
             )
             : route.view === 'abis' ? <AbiLibrary chainId={chainId} />

@@ -12,6 +12,7 @@ function deps(call: SimClient['call'] = async () => ({ data: '0x' })) {
   const recorded: Omit<SimulationEntry, 'id' | 'at'>[] = []
   const d: ImpersonationDeps = {
     client: () => ({ call, estimateGas: async () => 50000n }),
+    simulateBatch: async (_chainId, _from, txs) => txs.map(() => ({ status: 'success', returnData: '0x' })),
     nameCall: async () => 'transfer(address,uint256)',
     nativeSymbol: () => 'ETH',
     record: (e) => recorded.push(e),
@@ -27,6 +28,20 @@ describe('impersonated wallet', () => {
     const wallet = createImpersonatedWallet(ADDRESS, 8453, d)
     expect(await forwardRequest(req('eth_accounts'), SESSION, async () => wallet)).toEqual({ result: [ADDRESS] })
     expect(await forwardRequest(req('eth_chainId'), SESSION, async () => wallet)).toEqual({ result: '0x2105' })
+  })
+
+  it('simulates a batch together, records it in order, and names the first transaction that would fail', async () => {
+    const { d, recorded } = deps()
+    const wallet = createImpersonatedWallet(ADDRESS, 8453, {
+      ...d,
+      simulateBatch: async () => [{ status: 'success', returnData: '0x' }, { status: 'reverted', reason: 'NoAllowance()' }],
+    })
+    await expect(wallet.batch!([{ from: ADDRESS, to: TO }, { from: ADDRESS, to: TO, value: '0x1' }])).rejects.toMatchObject({
+      code: 4001, message: expect.stringContaining('transaction 2 of 2 would fail: NoAllowance()'),
+    })
+    // The log puts each new entry on top, so the first transaction is recorded last.
+    expect(recorded.map((r) => r.step)).toEqual([{ index: 1, total: 2 }, { index: 0, total: 2 }])
+    expect(recorded.map((r) => r.outcome.status)).toEqual(['reverted', 'success'])
   })
 
   it('simulates a transaction instead of sending it, records the outcome, and tells the dapp', async () => {

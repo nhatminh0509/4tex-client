@@ -59,6 +59,8 @@ export type SimulationEntry = {
   description: RequestDescription
   /** The called function, when the calldata could be named. */
   functionName?: string
+  /** Its place in the batch the dapp sent it in. */
+  step?: { index: number; total: number }
   outcome: SimulationOutcome | { status: 'signature-refused' }
 }
 
@@ -86,11 +88,16 @@ export function useSimulations(): SimulationEntry[] {
 export type ImpersonationDeps = {
   /** An RPC client for the chain, to simulate on. */
   client: (chainId: number) => SimClient
+  /** Simulates transactions one on top of the other, with one outcome each. */
+  simulateBatch: (chainId: number, from: Address, txs: DappTransaction[]) => Promise<SimulationOutcome[]>
   /** Names the function a calldata calls, when it can. */
   nameCall?: (chainId: number, data: Hex) => Promise<string | undefined>
   nativeSymbol?: (chainId: number) => string | undefined
   record: (entry: Omit<SimulationEntry, 'id' | 'at'>) => void
 }
+
+const calldataOf = (tx: DappTransaction): Hex | undefined =>
+  typeof tx.data === 'string' && isHex(tx.data) && tx.data.length >= 10 ? tx.data : undefined
 
 const rejected = (message: string) => Object.assign(new Error(message), { code: 4001 })
 
@@ -99,21 +106,39 @@ const rejected = (message: string) => Object.assign(new Error(message), { code: 
  * method, chain, signer), so it sees only signatures and transactions for this address.
  */
 export function createImpersonatedWallet(address: Address, chainId: number, deps: ImpersonationDeps): ForwardWallet {
+  const nameOf = async (tx: DappTransaction) => {
+    const data = calldataOf(tx)
+    return data && deps.nameCall ? deps.nameCall(chainId, data).catch(() => undefined) : undefined
+  }
+  const notSent = (result: string) =>
+    rejected(`Simulated only, not sent: ${result}. The bridge is impersonating this address and cannot send for it.`)
   return {
     address,
     chainId,
+    batch: async (list) => {
+      const txs = list.map((tx) => (tx ?? {}) as DappTransaction)
+      const [outcomes, names] = await Promise.all([deps.simulateBatch(chainId, address, txs), Promise.all(txs.map(nameOf))])
+      // The log shows the newest entry first, so the last transaction goes in first and the batch reads in order.
+      for (let index = txs.length - 1; index >= 0; index--) {
+        deps.record({
+          address, chainId, method: 'eth_sendTransaction',
+          description: describeRequest('eth_sendTransaction', [txs[index]], deps.nativeSymbol?.(chainId)),
+          functionName: names[index], step: { index, total: txs.length }, outcome: outcomes[index],
+        })
+      }
+      const failedAt = outcomes.findIndex((o) => o.status !== 'success')
+      const failure = outcomes[failedAt]
+      throw notSent(failure && failure.status !== 'success'
+        ? `transaction ${failedAt + 1} of ${txs.length} would fail: ${failure.reason}`
+        : `all ${txs.length} transactions would succeed`)
+    },
     request: async ({ method, params }) => {
       const description = describeRequest(method, params, deps.nativeSymbol?.(chainId))
       if (method === 'eth_sendTransaction') {
         const tx = ((Array.isArray(params) ? params[0] : undefined) ?? {}) as DappTransaction
-        const data = typeof tx.data === 'string' && isHex(tx.data) && tx.data.length >= 10 ? tx.data : undefined
-        const [outcome, functionName] = await Promise.all([
-          simulateTransaction(deps.client(chainId), address, tx),
-          data && deps.nameCall ? deps.nameCall(chainId, data).catch(() => undefined) : undefined,
-        ])
+        const [outcome, functionName] = await Promise.all([simulateTransaction(deps.client(chainId), address, tx), nameOf(tx)])
         deps.record({ address, chainId, method, description, functionName, outcome })
-        const result = outcome.status === 'success' ? 'it would succeed' : `it would fail: ${outcome.reason}`
-        throw rejected(`Simulated only, not sent: ${result}. The bridge is impersonating this address and cannot send for it.`)
+        throw notSent(outcome.status === 'success' ? 'it would succeed' : `it would fail: ${outcome.reason}`)
       }
       deps.record({ address, chainId, method, description, outcome: { status: 'signature-refused' } })
       throw rejected('The bridge is impersonating this address and cannot sign for it.')
