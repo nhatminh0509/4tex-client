@@ -263,6 +263,7 @@ function AddressBody({ chainId, address, onConnect, tab, onTabChange, section, o
               key={tab}
               fns={tab === 'read' ? fns.read : fns.write}
               prefill={prefill}
+              onPrefillEdit={(texts) => setPrefill((p) => p && { ...p, texts })}
               mode={tab}
               chainId={chainId}
               address={address}

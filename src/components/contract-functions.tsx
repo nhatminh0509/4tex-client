@@ -15,6 +15,7 @@ import { inputsKey, loadFunctionInputs, saveFunctionInputs } from '../lib/functi
 import { defaultRpcUrls } from '../lib/rpc-config'
 import { useT } from '../lib/i18n'
 import { getV4Chain } from '../v4/chains'
+import { ArgumentCalls } from './argument-calls'
 import { ParamTable } from './tx-view/value-view'
 import { SimulatedEvents } from './tx-view/event-list'
 import { CopyButton, shortHex } from './ui'
@@ -79,10 +80,11 @@ type FunctionProps = {
 type Collected = { args: unknown[]; amount?: bigint; sender?: Address }
 
 /** One function's form: its arguments, a value when payable, a sender when simulated, and the result. */
-function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, defaultFrom, initialTexts }: FunctionProps & { fn: AbiFunction; initialTexts?: string[] }) {
+function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, defaultFrom, initialTexts, onTextsChange }: FunctionProps & { fn: AbiFunction; initialTexts?: string[]; onTextsChange?: (texts: string[]) => void }) {
   const tr = useT()
   // Overloads share a name, so field ids come from React rather than from the function name.
   const uid = useId()
+  const formId = `${uid}-form`
   const client = usePublicClient({ chainId })
   const { address: account, chainId: walletChainId, isConnected } = useAccount()
   const { switchChainAsync } = useSwitchChain()
@@ -90,6 +92,10 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
   const storageKey = inputsKey(chainId, address, functionSignature(fn))
   const [saved] = useState(() => loadFunctionInputs(storageKey, fn.inputs.length))
   const [texts, setTexts] = useState<string[]>(() => initialTexts ?? saved?.texts ?? fn.inputs.map(() => ''))
+  const editTexts = (next: string[]) => {
+    setTexts(next)
+    onTextsChange?.(next)
+  }
   const [value, setValue] = useState(() => saved?.value ?? '')
   const [from, setFrom] = useState(() => {
     if (saved?.from) return saved.from
@@ -121,6 +127,8 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
 
   const copyCast = async () => {
     setResult(undefined)
+    // An inner call's value that does not parse is not in the arguments yet; the browser points at it.
+    if (!(document.getElementById(formId) as HTMLFormElement | null)?.reportValidity()) return
     let command: string
     try {
       const { args, amount, sender } = collect()
@@ -197,38 +205,42 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
   const button = mode === 'read' ? tr('Query') : mode === 'simulate' ? tr('Simulate') : !isConnected ? tr('Connect a wallet') : walletChainId !== chainId ? tr('Switch network and write') : tr('Write')
 
   return (
-    <form className="stack fn-form" onSubmit={submit}>
-      {fn.inputs.map((input, i) => (
-        <div className="field" key={i}>
-          <label className="field-label" htmlFor={`${uid}-${i}`}>{input.name || `arg${i}`} <span className="mono">({input.type})</span></label>
-          <input
-            id={`${uid}-${i}`}
-            className="input mono"
-            value={texts[i]}
-            placeholder={placeholderFor(input)}
-            onChange={(e) => setTexts(texts.map((t, j) => (j === i ? e.target.value : t)))}
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </div>
-      ))}
-      {payable && (
-        <div className="field">
-          <label className="field-label" htmlFor={`${uid}-value`}>{tr('Value ({symbol})', { symbol: nativeSymbol })}</label>
-          <input id={`${uid}-value`} className="input mono" value={value} placeholder="0" onChange={(e) => setValue(e.target.value)} autoComplete="off" />
-        </div>
-      )}
-      {mode === 'simulate' && (
-        <div className="field">
-          <label className="field-label" htmlFor={`${uid}-from`}>{tr('From (any address; empty sends no sender)')}</label>
-          <input id={`${uid}-from`} className="input mono" value={from} placeholder="0x…" onChange={(e) => setFrom(e.target.value)} autoComplete="off" spellCheck={false} />
-        </div>
-      )}
+    // Only the fields are inside the form: the buttons of decoded values (copy, expand, decode) would otherwise submit it.
+    <div className="stack fn-form">
+      <form id={formId} className="stack" onSubmit={submit}>
+        {fn.inputs.map((input, i) => (
+          <div className="field" key={i}>
+            <label className="field-label" htmlFor={`${uid}-${i}`}>{input.name || `arg${i}`} <span className="mono">({input.type})</span></label>
+            <input
+              id={`${uid}-${i}`}
+              className="input mono"
+              value={texts[i]}
+              placeholder={placeholderFor(input)}
+              onChange={(e) => editTexts(texts.map((t, j) => (j === i ? e.target.value : t)))}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
+        ))}
+        {payable && (
+          <div className="field">
+            <label className="field-label" htmlFor={`${uid}-value`}>{tr('Value ({symbol})', { symbol: nativeSymbol })}</label>
+            <input id={`${uid}-value`} className="input mono" value={value} placeholder="0" onChange={(e) => setValue(e.target.value)} autoComplete="off" />
+          </div>
+        )}
+        {mode === 'simulate' && (
+          <div className="field">
+            <label className="field-label" htmlFor={`${uid}-from`}>{tr('From (any address; empty sends no sender)')}</label>
+            <input id={`${uid}-from`} className="input mono" value={from} placeholder="0x…" onChange={(e) => setFrom(e.target.value)} autoComplete="off" spellCheck={false} />
+          </div>
+        )}
+      </form>
+      <ArgumentCalls inputs={fn.inputs} texts={texts} formId={formId} explorer={explorer} onChange={editTexts} />
       <div className="cluster" style={{ justifyContent: 'space-between' }}>
         <span className="subtle mono">{functionSelector(fn)}</span>
         <span className="cluster">
           <button className="btn btn-ghost btn-sm" type="button" onClick={() => void copyCast()}>{copied ? tr('Copied') : tr('Copy cast')}</button>
-          <button className={mode === 'write' ? 'btn btn-accent' : 'btn btn-soft'} type="submit" disabled={busy}>
+          <button className={mode === 'write' ? 'btn btn-accent' : 'btn btn-soft'} type="submit" form={formId} disabled={busy}>
             {busy && <span className="spinner" aria-hidden />} {button}
           </button>
         </span>
@@ -247,11 +259,11 @@ function FunctionForm({ fn, mode, chainId, address, explorer, onConnect, default
           {tr('Sent.')} <a href={txHref(result.hash, chainId)} className="mono">{shortHex(result.hash, 10, 8)}</a>
         </div>
       )}
-    </form>
+    </div>
   )
 }
 
-function FunctionItem({ prefill, ...props }: FunctionProps & { fn: AbiFunction; index: number; prefill?: Prefill }) {
+function FunctionItem({ prefill, onPrefillEdit, ...props }: FunctionProps & { fn: AbiFunction; index: number; prefill?: Prefill; onPrefillEdit?: (texts: string[]) => void }) {
   const { fn, index } = props
   // A prefill for this function opens it and fills its arguments; a later prefill with a new nonce does so again.
   const matched = prefill && functionSignature(prefill.fn) === functionSignature(fn) ? prefill : undefined
@@ -267,13 +279,16 @@ function FunctionItem({ prefill, ...props }: FunctionProps & { fn: AbiFunction; 
         {fn.stateMutability === 'payable' && <span className="tag tag-warning">payable</span>}
       </summary>
       {/* Mounted only while open, so a read without arguments queries when it is opened. */}
-      {open && <FunctionForm {...props} key={nonce ?? 'form'} initialTexts={matched?.texts} />}
+      {open && <FunctionForm {...props} key={nonce ?? 'form'} initialTexts={matched?.texts} onTextsChange={matched && onPrefillEdit} />}
     </details>
   )
 }
 
-/** A contract's functions for one tab, with a filter when there are many; `prefill` opens one with its arguments filled. */
-export function FunctionList({ fns, prefill, ...props }: FunctionProps & { fns: AbiFunction[]; prefill?: Prefill }) {
+/**
+ * A contract's functions for one tab, with a filter when there are many; `prefill` opens one with its arguments filled.
+ * `onPrefillEdit` gets that function's arguments as they are edited, to keep them in `prefill` when the tab changes.
+ */
+export function FunctionList({ fns, prefill, onPrefillEdit, ...props }: FunctionProps & { fns: AbiFunction[]; prefill?: Prefill; onPrefillEdit?: (texts: string[]) => void }) {
   const tr = useT()
   const { mode } = props
   const [query, setQuery] = useState('')
@@ -289,7 +304,7 @@ export function FunctionList({ fns, prefill, ...props }: FunctionProps & { fns: 
       )}
       <div className="fn-list">
         {shown.map((fn) => (
-          <FunctionItem key={`${mode}:${functionSignature(fn)}`} fn={fn} index={fns.indexOf(fn)} prefill={prefill} {...props} />
+          <FunctionItem key={`${mode}:${functionSignature(fn)}`} fn={fn} index={fns.indexOf(fn)} prefill={prefill} onPrefillEdit={onPrefillEdit} {...props} />
         ))}
         {shown.length === 0 && <p className="subtle" style={{ margin: 0 }}>{tr('No function matches "{query}".', { query: query.trim() })}</p>}
       </div>

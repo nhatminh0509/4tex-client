@@ -725,6 +725,7 @@ details:not([open]).tuple-fold > .tuple-fold-head::before { content: '▸'; }
 .fn-item[open] > .fn-head::before { content: '▾'; }
 .fn-head:hover { background: var(--surface-hover); }
 .fn-form { padding: 0 var(--space-3) var(--space-3); }
+.fn-form > form:empty { display: none; }
 .fn-result { padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-sunken); }
 .net-total { margin: 2px 0 var(--space-1); font-size: var(--text-sm); }
 /* Money flow: what an address sent and received, side by side; one above the other on a narrow screen. */

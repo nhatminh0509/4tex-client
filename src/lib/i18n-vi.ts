@@ -542,6 +542,8 @@ export const VI: Record<string, string> = {
   'Owner': 'Chủ sở hữu',
   'Paired. The dapp\'s connection request appears above in a moment.': 'Đã ghép cặp. Yêu cầu kết nối của dapp sẽ hiện ở trên trong giây lát.',
   'Parse calldata': 'Phân tích calldata',
+  'Calls inside the arguments': 'Các lời gọi bên trong tham số',
+  'Calls inside the arguments: editing a value updates the field that carries it.': 'Các lời gọi bên trong tham số: sửa một giá trị sẽ cập nhật ô chứa nó.',
   'Parsed as {signature}; its arguments are filled in below.': 'Đã phân tích thành {signature}; các tham số được điền bên dưới.',
   'Paste a transaction hash above to see its details.': 'Dán hash giao dịch ở trên để xem chi tiết.',
   'Paste a transaction\'s input to open its function with the arguments filled in.': 'Dán input của một giao dịch để mở hàm của nó với các tham số đã điền.',
