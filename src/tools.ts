@@ -171,6 +171,11 @@ export const TOOLS: readonly Tool[] = [
     description: 'See the base fee and the priority fee to offer for a slow, normal or fast transaction on each network, and what a transaction would cost.',
     href: () => routeHref({ view: 'gas' }), roles: ['developer'], group: 'utils',
   },
+  {
+    view: 'chain-sync', label: 'Chain sync', title: 'Check that currentBlock is synced on each chain',
+    description: 'Paste chain documents copied from MongoDB and see, for each chain, how far currentBlock is behind the newest block its RPCs report and whether it is synced.',
+    href: () => routeHref({ view: 'chain-sync' }), roles: ['developer'], group: 'utils',
+  },
 ]
 
 /** The pages that configure the app, listed in the Settings menu rather than the header. */

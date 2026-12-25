@@ -12,11 +12,12 @@ export type RpcTest = {
 
 const TIMEOUT_MS = 8_000
 
-async function call(url: string, method: string, signal: AbortSignal, fetchFn: typeof fetch): Promise<unknown> {
+/** One JSON-RPC request to an endpoint. Throws when it cannot be reached, answers with an error, or takes too long. */
+export async function rpcCall(url: string, method: string, params: readonly unknown[] = [], signal: AbortSignal = AbortSignal.timeout(TIMEOUT_MS), fetchFn: typeof fetch = fetch): Promise<unknown> {
   const res = await fetchFn(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: [] }),
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
     signal,
   })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -34,7 +35,7 @@ export async function testRpc(url: string, expectedChainId: number, fetchFn: typ
   const started = performance.now()
   const timeout = AbortSignal.timeout(TIMEOUT_MS)
   try {
-    const [id, block] = await Promise.all([call(url, 'eth_chainId', timeout, fetchFn), call(url, 'eth_blockNumber', timeout, fetchFn)])
+    const [id, block] = await Promise.all([rpcCall(url, 'eth_chainId', [], timeout, fetchFn), rpcCall(url, 'eth_blockNumber', [], timeout, fetchFn)])
     const ms = Math.round(performance.now() - started)
     const chainId = Number(BigInt(String(id)))
     return { ok: chainId === expectedChainId, chainId, block: BigInt(String(block)), ms, wrongChain: chainId !== expectedChainId }

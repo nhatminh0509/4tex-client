@@ -65,6 +65,14 @@ describe('swap route', () => {
   })
 })
 
+describe('chain sync route', () => {
+  it('opens the tool and drops anything given in the link', () => {
+    expect(parseRoute('#/chain-sync')).toEqual({ view: 'chain-sync' })
+    expect(parseRoute('#/chain-sync?docs=abc')).toEqual({ view: 'chain-sync' })
+    expect(routeHref({ view: 'chain-sync' })).toBe('#/chain-sync')
+  })
+})
+
 describe('epoch route', () => {
   it('carries the input in the query and round-trips it', () => {
     expect(routeHref({ view: 'epoch', input: '2023-11-14T22:13:20Z' })).toBe('#/epoch?input=2023-11-14T22%3A13%3A20Z')

@@ -35,11 +35,11 @@ export type InputToolView = (typeof INPUT_TOOL_VIEWS)[number]
 /** The input of a utility tool, by parameter name. Empty values are left out of the URL. */
 export type ToolQuery = Readonly<Record<string, string>>
 
-/** `#/` is the home page with every tool; `#/swap?pool=<id>&chain=<id>` is the swap page on a pool, `#/swap?pools=<id>,<id>&chain=<id>` on a chain of pools in order (old `#/multihop` links open it too); `#/smart-swap?chain=<id>&in=<token>&out=<token>` routes between two tokens through the pool whitelist; `#/tx/<hash>?chain=<id>` opens a transaction; `#/address/<address>?chain=<id>` opens an address or contract; `#/nft/<contract>/<tokenId>?chain=<id>` opens one NFT; `#/decode?data=<hex>` is the decoder with its input; `#/bridge` is the Wallet Connect bridge; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings; `#/pool-address` sorts token addresses and computes Uniswap v3 pool addresses and v4 PoolIds; `#/simulation?chain=<id>&to=<address>&data=<hex>&block=<n>…` shows a simulated call as a transaction. */
+/** `#/` is the home page with every tool; `#/swap?pool=<id>&chain=<id>` is the swap page on a pool, `#/swap?pools=<id>,<id>&chain=<id>` on a chain of pools in order (old `#/multihop` links open it too); `#/smart-swap?chain=<id>&in=<token>&out=<token>` routes between two tokens through the pool whitelist; `#/tx/<hash>?chain=<id>` opens a transaction; `#/address/<address>?chain=<id>` opens an address or contract; `#/nft/<contract>/<tokenId>?chain=<id>` opens one NFT; `#/decode?data=<hex>` is the decoder with its input; `#/bridge` is the Wallet Connect bridge; `#/abis` is the ABI library; `#/addresses` is the address book; `#/rpc` is the RPC settings; `#/pool-address` sorts token addresses and computes Uniswap v3 pool addresses and v4 PoolIds; `#/chain-sync` checks pasted chain documents against their chains; `#/simulation?chain=<id>&to=<address>&data=<hex>&block=<n>…` shows a simulated call as a transaction. */
 export type Route =
   | { view: 'home' } | { view: 'swap'; pools?: readonly string[]; chainId?: number } | { view: 'smart-swap'; chainId?: number; tokenIn?: Address; tokenOut?: Address } | { view: 'tx'; hash?: Hex; chainId?: number; tab?: TxTab } | { view: 'address'; address?: Address; chainId?: number; tab?: AddressTab; section?: AddressSection }
   | { view: 'nft'; contract?: Address; tokenId?: bigint; chainId?: number }
-  | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge'; tab?: BridgeTab } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert'; query?: ConvertQuery } | { view: 'simulate' } | { view: 'compare' } | { view: 'sign'; tab?: SignTab; query?: SignQuery } | { view: 'pool-address' }
+  | { view: 'decode'; query?: DecodeQuery } | { view: 'bridge'; tab?: BridgeTab } | { view: 'abis' } | { view: 'addresses' } | { view: 'rpc' } | { view: 'text' } | { view: 'epoch'; input?: string } | { view: 'calculator' } | { view: 'convert'; query?: ConvertQuery } | { view: 'simulate' } | { view: 'compare' } | { view: 'sign'; tab?: SignTab; query?: SignQuery } | { view: 'pool-address' } | { view: 'chain-sync' }
   | { view: 'simulation'; sim?: SimulationQuery; chainId?: number; tab?: TxTab }
   | { [V in InputToolView]: { view: V; query?: ToolQuery } }[InputToolView]
 
@@ -138,6 +138,8 @@ export function parseRoute(hash: string): Route {
     return Object.keys(q).length ? { view: 'convert', query: q } : { view: 'convert' }
   }
   if (parts[0] === 'pool-address') return { view: 'pool-address' }
+  // Its input holds RPC URLs with API keys, so it is never read from or written to the link.
+  if (parts[0] === 'chain-sync') return { view: 'chain-sync' }
   if (isInputToolView(parts[0])) return { view: parts[0], query: toolQuery(query) }
   if (parts[0] === 'simulation') {
     return { view: 'simulation', sim: parseSimulationQuery(new URLSearchParams(query)), chainId: chainParam(query), tab: tabParam(query, TX_TABS) }
@@ -207,6 +209,7 @@ export function routeHref(route: Route): string {
     return `#/convert${qs ? `?${qs}` : ''}`
   }
   if (route.view === 'pool-address') return '#/pool-address'
+  if (route.view === 'chain-sync') return '#/chain-sync'
   if (isInputToolRoute(route)) return `#/${route.view}${toolQueryString(route.query)}`
   if (route.view === 'simulation') {
     const params = new URLSearchParams()

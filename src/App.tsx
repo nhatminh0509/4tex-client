@@ -21,6 +21,7 @@ import { StorageSlotPage } from './components/storage-slot-page'
 import { MerklePage } from './components/merkle-page'
 import { EnsPage } from './components/ens-page'
 import { GasPage } from './components/gas-page'
+import { ChainSyncPage } from './components/chain-sync-page'
 import { SimulationView } from './components/tx-view/simulation-view'
 import { CalculatorPage } from './components/calculator-page'
 import { ConvertPage } from './components/convert-page'
@@ -121,6 +122,7 @@ export function App() {
             : route.view === 'compare' ? <TextComparePage />
             : route.view === 'epoch' ? <EpochPage routeInput={route.input} />
             : route.view === 'pool-address' ? <PoolAddressPage chainId={chainId} />
+            : route.view === 'chain-sync' ? <ChainSyncPage />
             : route.view === 'calculator' ? <CalculatorPage />
             : route.view === 'convert' ? <ConvertPage query={route.query} />
             : isInputToolRoute(route) ? <InputToolPage route={route} chainId={chainId} />

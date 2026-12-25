@@ -9,13 +9,14 @@ import { CopyButton } from './ui'
 
 type Status = RpcTest | 'testing'
 
-function StatusTag({ status }: { status?: Status }) {
+/** What an endpoint answered to `testRpc`. */
+export function RpcStatusTag({ status }: { status?: Status }) {
   const tr = useT()
   if (!status) return null
   if (status === 'testing') return <span className="subtle cluster"><span className="spinner" aria-hidden /> {tr('Testing…')}</span>
   if (status.ok) return <span className="tag tag-success num">{tr('Chain {id}', { id: status.chainId })} · {tr('block')} {status.block?.toLocaleString('en-US')} · {status.ms} ms</span>
   if (status.wrongChain) return <span className="tag tag-danger">{tr('Wrong network: it serves chain {id}', { id: status.chainId })}</span>
-  return <span className="tag tag-danger" title={status.error}>{status.error}</span>
+  return <span className="tag tag-danger" title={tr(status.error ?? '')}>{tr(status.error ?? '')}</span>
 }
 
 /** One endpoint: its masked URL (API keys sit in the path or query), a test result, and the actions given. */
@@ -31,7 +32,7 @@ function Row({ index, url, label, status, onTest, children }: { index?: number; 
           <CopyButton value={url} label={tr('Copy the full URL')} />
         </span>
         <span className="cluster">
-          <StatusTag status={status} />
+          <RpcStatusTag status={status} />
           <button className="btn btn-sm" onClick={onTest} disabled={status === 'testing'}>{tr('Test')}</button>
           {children}
         </span>
